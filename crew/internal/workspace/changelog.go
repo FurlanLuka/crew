@@ -1,0 +1,306 @@
+package workspace
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"sort"
+	"time"
+
+	"github.com/FurlanLuka/crew/crew/internal/changelog"
+	"github.com/FurlanLuka/crew/crew/internal/debug"
+	"github.com/FurlanLuka/crew/crew/internal/task"
+)
+
+// What a changelog needs of its workstream: that it is there, what it is
+// called now, and which of its tasks are still open.
+
+// ErrNoChangelogHere: the ref names no workstream, so nothing is recorded
+// for it, ever. crew's server drops what it held for one.
+var ErrNoChangelogHere = errors.New("no such workstream")
+
+// currentRef is ref under the name its workstream has now: a session a
+// rename has not reached yet still writes under the old one.
+func currentRef(ref Ref) (Ref, *Worktree, error) {
+	ws, err := Load(ref.Workspace)
+	if errors.Is(err, os.ErrNotExist) {
+		return Ref{}, nil, fmt.Errorf("%w: %s", ErrNoChangelogHere, ref)
+	}
+	if err != nil {
+		return Ref{}, nil, err
+	}
+	i := worktreeIndex(ws, ref.Worktree)
+	if i < 0 {
+		i = slices.IndexFunc(ws.Worktrees, func(wt Worktree) bool { return slices.Contains(wt.Was, ref.Worktree) })
+	}
+	if i < 0 {
+		return Ref{}, nil, fmt.Errorf("%w: %s", ErrNoChangelogHere, ref)
+	}
+	wt := ws.Worktrees[i]
+	return Ref{Workspace: ref.Workspace, Worktree: wt.Name}, &wt, nil
+}
+
+// changelogKey is where a workstream's changelog is. A rename that stopped
+// before moving it left it under the old name.
+func changelogKey(ref Ref, wt *Worktree) string {
+	key := string(ref.Slug())
+	if changelog.Exists(key) {
+		return key
+	}
+	for i := len(wt.Was) - 1; i >= 0; i-- {
+		was := Ref{Workspace: ref.Workspace, Worktree: wt.Was[i]}
+		if _, _, err := requireWorkstream(was); err != nil && changelog.Exists(string(was.Slug())) {
+			return string(was.Slug())
+		}
+	}
+	return key
+}
+
+// Changelog reads a workstream's changelog and what was recorded in it.
+func Changelog(ref Ref) (*changelog.File, map[int]changelog.Item, error) {
+	now, wt, err := currentRef(ref)
+	if err != nil {
+		return nil, nil, err
+	}
+	return readChangelog(changelogKey(now, wt), now.String())
+}
+
+func readChangelog(key, ref string) (*changelog.File, map[int]changelog.Item, error) {
+	f, err := changelog.Load(key, ref)
+	if err != nil {
+		return nil, nil, err
+	}
+	items, err := changelog.Items(key, f)
+	return f, items, err
+}
+
+// ArchivedChangelog reads a removed workstream's changelog.
+func ArchivedChangelog(key string) (*changelog.File, map[int]changelog.Item, error) {
+	if !changelog.IsArchived(key) || !changelog.Exists(key) {
+		return nil, nil, fmt.Errorf("no changelog %s", key)
+	}
+	return readChangelog(key, "")
+}
+
+// lockChangelog locks the changelog of ref, whatever its workstream is
+// called by the time the lock is ours.
+func lockChangelog(ref Ref) (Ref, string, func(), error) {
+	for {
+		now, wt, err := currentRef(ref)
+		if err != nil {
+			return Ref{}, "", nil, err
+		}
+		key := changelogKey(now, wt)
+		release, err := changelog.Lock(key)
+		if err != nil {
+			return Ref{}, "", nil, err
+		}
+		again, wt, err := currentRef(ref)
+		if err == nil && again == now && changelogKey(again, wt) == key {
+			return now, key, release, nil
+		}
+		release()
+		if err != nil {
+			return Ref{}, "", nil, err
+		}
+	}
+}
+
+// UpdateChangelog changes a workstream's changelog under its lock. change
+// gets what was recorded too.
+func UpdateChangelog(ref Ref, change func(*changelog.File, map[int]changelog.Item) error) error {
+	now, key, release, err := lockChangelog(ref)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return changelog.UpdateLocked(key, now.String(), func(f *changelog.File) error {
+		items, err := changelog.Items(key, f)
+		if err != nil {
+			return err
+		}
+		return change(f, items)
+	})
+}
+
+// RecordChangelog writes down what happened in one of a workstream's
+// sessions and returns what that session is told next.
+func RecordChangelog(tr TaskRef, b changelog.Batch) (changelog.Brief, error) {
+	var brief changelog.Brief
+	now, key, release, err := lockChangelog(tr.Ref)
+	if err != nil {
+		return brief, err
+	}
+	defer release()
+	session := changelog.SessionKey(tr.N)
+	return brief, changelog.UpdateLocked(key, now.String(), func(f *changelog.File) error {
+		f.Record(session, b)
+		brief = f.BriefFor(session)
+		return nil
+	})
+}
+
+// RemoveChangelogEntry deletes an entry and its words for good.
+func RemoveChangelogEntry(ref Ref, n int) (*changelog.Entry, error) {
+	now, key, release, err := lockChangelog(ref)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return changelog.DropEntryLocked(key, now.String(), n)
+}
+
+// RemoveChangelog deletes a workstream's whole changelog, a removed one's
+// by its key.
+func RemoveChangelog(ref Ref) error {
+	_, key, release, err := lockChangelog(ref)
+	if err != nil {
+		return err
+	}
+	release()
+	return changelog.RemoveAll(key)
+}
+
+// ChangelogJobs is every write-up due now across this machine's
+// workstreams. A changelog that cannot be read is left out, and logged.
+func ChangelogJobs(now time.Time) []changelog.Job {
+	jobs := []changelog.Job{}
+	for _, ref := range AllRefs() {
+		if ref.Worktree == "" {
+			continue
+		}
+		found, err := changelogJobs(ref, now)
+		if err != nil {
+			debug.Log("changelog", "%s: write-ups not listed: %v", ref, err)
+			continue
+		}
+		jobs = append(jobs, found...)
+	}
+	return jobs
+}
+
+func changelogJobs(ref Ref, now time.Time) ([]changelog.Job, error) {
+	tasks, err := task.Load(ref.Slug())
+	if err != nil {
+		return nil, err
+	}
+	isLive := func(n int) bool {
+		t, err := tasks.Find(n)
+		return err == nil && !t.IsClosed()
+	}
+	f, items, err := Changelog(ref)
+	if err != nil {
+		return nil, err
+	}
+	// Written only when something ended, so a quiet machine writes nothing.
+	if f.SettleGone(now, isLive) {
+		err := UpdateChangelog(ref, func(locked *changelog.File, _ map[int]changelog.Item) error {
+			locked.SettleGone(now, isLive)
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		if f, items, err = Changelog(ref); err != nil {
+			return nil, err
+		}
+	}
+	jobs := []changelog.Job{}
+	for _, e := range f.Due(now) {
+		jobs = append(jobs, f.JobFor(e, items))
+	}
+	return jobs, nil
+}
+
+// AllRefs is every workstream on this machine.
+func AllRefs() []Ref {
+	var out []Ref
+	names, err := List()
+	if err != nil {
+		debug.Log("changelog", "workstreams not listed: %v", err)
+	}
+	for _, name := range names {
+		ws, err := Load(name)
+		if err != nil {
+			debug.Log("changelog", "%s: not read: %v", name, err)
+			continue
+		}
+		out = append(out, Refs(ws)...)
+	}
+	return out
+}
+
+// SearchedChangelog is one changelog's search results.
+type SearchedChangelog struct {
+	Ref     string
+	Key     string // set for a removed workstream's
+	Removed bool
+	Found   []changelog.Found
+	File    *changelog.File
+	Items   map[int]changelog.Item
+}
+
+// SearchChangelogs looks through the workstreams wanted, removed ones too.
+// The second result names those that could not be read.
+func SearchChangelogs(words []string, wants func(Ref) bool) ([]SearchedChangelog, []string) {
+	out, unread := []SearchedChangelog{}, []string{}
+	look := func(ref, key string, removed bool, f *changelog.File, items map[int]changelog.Item, err error) {
+		if err != nil {
+			debug.Log("changelog", "%s: not searched: %v", ref, err)
+			unread = append(unread, ref)
+			return
+		}
+		if found := f.Search(words, items); len(found) > 0 {
+			out = append(out, SearchedChangelog{Ref: ref, Key: key, Removed: removed, Found: found, File: f, Items: items})
+		}
+	}
+	for _, ref := range AllRefs() {
+		if ref.Worktree == "" || !wants(ref) {
+			continue
+		}
+		f, items, err := Changelog(ref)
+		look(ref.String(), "", false, f, items, err)
+	}
+	for _, key := range changelog.Keys() {
+		if !changelog.IsArchived(key) {
+			continue
+		}
+		f, items, err := readChangelog(key, "")
+		if err != nil {
+			look(key, key, true, nil, nil, err)
+			continue
+		}
+		if ref, err := ParseRef(f.Ref); err == nil && wants(ref) {
+			look(f.Ref, key, true, f, items, nil)
+		}
+	}
+	return out, unread
+}
+
+// archiveChangelogs keeps removed workstreams' changelogs aside: what was
+// done there is still found. Best effort, after the record is gone, so no
+// session of theirs can begin it again.
+func archiveChangelogs(refs ...Ref) {
+	for _, ref := range refs {
+		if err := changelog.Archive(ref.Slug(), time.Now()); err != nil {
+			debug.Log("changelog", "%s: not archived: %v", ref, err)
+		}
+	}
+}
+
+// holdChangelogs locks both names of a rename, always in one order.
+func holdChangelogs(from, to Ref) (func(), error) {
+	keys := []string{string(from.Slug()), string(to.Slug())}
+	sort.Strings(keys)
+	first, err := changelog.Lock(keys[0])
+	if err != nil {
+		return nil, err
+	}
+	second, err := changelog.Lock(keys[1])
+	if err != nil {
+		first()
+		return nil, err
+	}
+	return func() { second(); first() }, nil
+}

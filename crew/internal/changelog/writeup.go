@@ -1,0 +1,205 @@
+package changelog
+
+import (
+	"errors"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// WriteUp is a model's answer for one entry. Everything in it is checked:
+// numbers have to be ones it was shown, and what the developer settled stays.
+type WriteUp struct {
+	Rev      int           `json:"rev"`
+	Read     []int         `json:"read"`
+	Title    string        `json:"title"`
+	Summary  string        `json:"summary"`
+	Outcome  string        `json:"outcome"`
+	Finished bool          `json:"finished"`
+	Steps    []WrittenStep `json:"steps"`
+	// SameAs: another session carried this very work on, so the two are one
+	// entry. Continues: later work that builds on that one. 0 is neither.
+	SameAs    int `json:"same_as"`
+	Continues int `json:"continues"`
+}
+
+// WrittenStep is a step as the model wrote it.
+type WrittenStep struct {
+	Item int    `json:"item"`
+	Kind string `json:"kind"`
+	Text string `json:"text"`
+}
+
+// ErrStale: the entry was corrected while its write-up was being made. The
+// next round reads it as it is now.
+var ErrStale = errors.New("the entry changed meanwhile")
+
+// ApplyWriteUp puts a write-up on entry n and returns the entry it ended up
+// on. Pure.
+func (f *File) ApplyWriteUp(n int, w WriteUp, items map[int]Item) (*Entry, error) {
+	e := f.Entry(n)
+	if e == nil {
+		return nil, noEntry(n)
+	}
+	if e.Rev != w.Rev {
+		return nil, ErrStale
+	}
+	e.Rev++
+	fresh := []int{}
+	for _, seq := range e.Fresh {
+		if !contains(w.Read, seq) {
+			fresh = append(fresh, seq)
+		}
+	}
+	e.Fresh, e.Restate = fresh, false
+	if title := CleanTitle(w.Title); title != "" && !e.ByYou.Title {
+		e.Title = title
+	}
+	if summary := cleanText(w.Summary, maxSummary); summary != "" {
+		e.Summary = summary
+	}
+	for _, step := range w.Steps {
+		it, ok := items[step.Item]
+		text := cleanText(step.Text, maxStep)
+		if !ok || text == "" || !contains(w.Read, step.Item) || !contains(e.Items, step.Item) {
+			continue
+		}
+		e.Steps = append(e.Steps, Step{At: it.At, Kind: stepKind(step.Kind), Text: text, Item: step.Item})
+	}
+	sortSteps(e.Steps)
+	// Only the last word on an entry says how it ended: more came in, or its
+	// session is back on it, and it did not end.
+	if !e.Closing || len(e.Fresh) > 0 {
+		return e, nil
+	}
+	e.Closing = false
+	if !e.ByYou.State {
+		f.end(e, w, items)
+	}
+	if e.ByYou.Links {
+		return e, nil
+	}
+	if into := f.Entry(w.SameAs); into != nil && into != e && !into.ByYou.Links {
+		f.joinInto(e, into)
+		// The way back out of an earlier correction no longer leads anywhere.
+		f.Undo = nil
+		return into, nil
+	}
+	if from := f.Entry(w.Continues); from != nil && from != e && e.Continues == 0 && from.Started.Before(e.Started) {
+		e.Continues = from.N
+	}
+	return e, nil
+}
+
+func (f *File) end(e *Entry, w WriteUp, items map[int]Item) {
+	if !w.Finished {
+		e.State, e.Done, e.Outcome = Left, nil, ""
+		return
+	}
+	at := e.Updated
+	e.State, e.Done, e.Outcome = Done, &at, outcomeOf(w.Outcome, e, items)
+}
+
+// outcomeOf keeps an outcome crew knows. Merged and Released are facts it
+// recorded or did not: a model's word is not enough for either.
+func outcomeOf(said string, e *Entry, items map[int]Item) string {
+	needs := map[string]Kind{"Merged": Merged, "Released": Released}
+	for _, o := range Outcomes {
+		if !strings.EqualFold(o, strings.TrimSpace(said)) {
+			continue
+		}
+		kind, isFact := needs[o]
+		if !isFact {
+			return o
+		}
+		for _, seq := range e.Items {
+			if items[seq].Kind == kind {
+				return o
+			}
+		}
+	}
+	return "Done"
+}
+
+// joinInto moves everything of e into into and removes e.
+func (f *File) joinInto(e, into *Entry) {
+	into.Items = mergeSeqs(into.Items, e.Items)
+	into.Fresh = mergeSeqs(into.Fresh, e.Fresh)
+	into.Steps = append(into.Steps, e.Steps...)
+	sortSteps(into.Steps)
+	if e.Started.Before(into.Started) {
+		into.Started = e.Started
+	}
+	if e.Updated.After(into.Updated) {
+		into.Updated = e.Updated
+		into.Owner = e.Owner
+		// The later of the two says where the work stands.
+		if !into.ByYou.State {
+			into.State, into.Done, into.Outcome = e.State, e.Done, e.Outcome
+		}
+	}
+	if into.Continues == e.N {
+		into.Continues = 0
+	}
+	if into.Continues == 0 && e.Continues != into.N {
+		into.Continues = e.Continues
+	}
+	for _, o := range f.Entries {
+		if o.Continues == e.N && o != into {
+			o.Continues = into.N
+		}
+	}
+	isOn := false
+	for _, s := range f.Sessions {
+		if s.Current == e.N {
+			s.Current = into.N
+		}
+		if s.Picked == e.N {
+			s.Picked = into.N
+		}
+		isOn = isOn || s.Current == into.N
+	}
+	if isOn && !into.ByYou.State {
+		into.State, into.Done, into.Outcome = Open, nil, ""
+	}
+	into.Rev++
+	into.Restate = true
+	into.Closing = !isOn && into.State == Open
+	f.remove(e.N)
+}
+
+func (f *File) remove(n int) {
+	kept := f.Entries[:0:0]
+	for _, e := range f.Entries {
+		if e.N != n {
+			kept = append(kept, e)
+		}
+	}
+	f.Entries = kept
+}
+
+func stepKind(kind string) string {
+	for _, k := range StepKinds {
+		if strings.EqualFold(k, kind) {
+			return k
+		}
+	}
+	return "found"
+}
+
+func sortSteps(steps []Step) {
+	sort.SliceStable(steps, func(i, j int) bool { return steps[i].At.Before(steps[j].At) })
+}
+
+func mergeSeqs(a, b []int) []int {
+	out := append(append([]int{}, a...), b...)
+	sort.Ints(out)
+	return out
+}
+
+// blank is what a run of blank lines becomes: one.
+var blank = regexp.MustCompile(`\n{3,}`)
+
+func cleanText(s string, max int) string {
+	return clip(strings.TrimSpace(blank.ReplaceAllString(s, "\n\n")), max)
+}

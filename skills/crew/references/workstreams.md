@@ -65,7 +65,7 @@ crew migrate [--dry-run] [--yes]
   that must not be checked out twice.
 - `rename worktree` is synchronous: the directory, every checkout's `crew/<ws>/<wt>/<p>`
   branch, the setup table, runner logs and dev logs move to the new name; overrides,
-  reserved ports and a recorded failure travel with the record; the prompt is regenerated.
+  reserved ports, the changelog and a recorded failure travel with the record; the prompt is regenerated.
   Refused while its dev servers or a setup runner are alive, on a pre-2.0 workspace, on a
   check target, and when the new name or a branch it would take exists. A checkout on its
   own branch is kept and named in a `!` line. Interrupted, run it again with the same new
@@ -127,7 +127,8 @@ crew migrate [--dry-run] [--yes]
 - `rm worktree` returns at once: the checkout is renamed into `~/.crew/trash` and deleted in
   the background (a full Xcode build can be 100+ GB), and its `crew/<ws>/<wt>/<project>`
   branch is deleted from the repo (commits not on the base stay in the reflog). Disk comes
-  back a little later — `crew trash` shows what is still clearing. `rm worktree
+  back a little later — `crew trash` shows what is still clearing. Its changelog is kept,
+  read-only (`crew changelog search` still finds it). `rm worktree
   check/<project>` removes a kept check.
 - `migrate` moves pre-2.0 flat workspaces to the nested layout: backs up, prints the plan,
   moves checkouts with `git worktree move`. Always `--dry-run` first and show the user the

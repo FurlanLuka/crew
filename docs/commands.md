@@ -1306,6 +1306,193 @@ Output: `Removed tool <name>`
 crew tool rm "Review PR"
 ```
 
+## `crew changelog`
+
+What was done in a workstream: one entry per piece of work, whichever session did it, with what changed step by step and the developer's words it is made of. crew's server records it while the sessions of Chat work and has Claude write each entry's summary; an entry is in progress, left unfinished, or done with how it ended. Look here before asking what was decided or done earlier. An entry is named by its number in the workstream's list; every correction can be undone, a deletion cannot.
+
+### `crew changelog ls`
+
+A workstream's entries: in progress first, then left unfinished, then done, the latest first in each. Inside a session of crew's the workstream can be left out.
+
+```
+crew changelog ls [<ref>]
+```
+
+Output: `<n>\t<in progress|left unfinished|outcome>\t<date>\t<title>`
+
+--json: {ref, removed, paused, entries: [{n, title, summary, state, outcome, started, updated, done, continues, continued_by, places, unread, closing, active, latest}]}; paused is why no summaries are written just now (limit, login, error), "" when they are
+
+```bash
+crew changelog ls store-front/main
+crew changelog ls --json
+```
+
+### `crew changelog show`
+
+One entry in full: its summary, what changed step by step, and everything recorded for it with its number. A removed workstream's is named by the key search prints.
+
+```
+crew changelog show <ref> <n>
+```
+
+Output: `<item>\t<date time>\t<main session|task n>\t<kind>\t<text>`
+
+--json: {ref, removed, entry: {…, steps: [{at, kind, text, item}], items: [{seq, id, at, kind, text, session, conversation, message}], conversations}}
+
+```bash
+crew changelog show store-front/main 3
+```
+
+### `crew changelog search`
+
+Entries that hold every word, in any case: in the title, the summary, the steps or the words recorded. One workstream (--in, or the session's own), its whole project with --project, or everything on this machine with --all; removed workstreams are searched with their project. Chat's page searches every machine it reaches.
+
+```
+crew changelog search <words>… [--in=<ref>] [--project|--all]
+```
+
+Output: `<ref|key>\t<n>\t<in progress|left unfinished|outcome>\t<title>\t<where it was found>`
+
+- `--in=<ref>` — The workstream to search, and the one whose results come first (default: the session's own)
+- `--project` — Every workstream of its project
+- `--all` — Every workstream on this machine
+
+```bash
+crew changelog search phone alerts
+crew changelog search retry webhook --in=store-front/main --project
+crew changelog search certificate --all
+```
+
+### `crew changelog add`
+
+Begin an entry by hand. The main session goes on with it from the developer's next message.
+
+```
+crew changelog add <ref> <title>
+```
+
+Output: `Added: <n> <title> (crew changelog undo <ref>)`
+
+```bash
+crew changelog add store-front/main "Try alerts on a real phone"
+```
+
+### `crew changelog rename`
+
+Give an entry a title no write-up changes.
+
+```
+crew changelog rename <ref> <n> <title>
+```
+
+Output: `Renamed: <n> <title> (crew changelog undo <ref>)`
+
+```bash
+crew changelog rename store-front/main 3 "Phone alerts"
+```
+
+### `crew changelog join`
+
+Make two entries one: everything of <n> goes into <into>, and its summary is written again.
+
+```
+crew changelog join <ref> <n> <into>
+```
+
+Output: `Joined: <into> <title> (crew changelog undo <ref>)`
+
+```bash
+crew changelog join store-front/main 5 3
+```
+
+### `crew changelog split`
+
+Take an entry's work from one recorded item on into an entry of its own; both summaries are written again.
+
+```
+crew changelog split <ref> <n> --from=<item>
+```
+
+Output: `Split: <new n> <title> (crew changelog undo <ref>)`
+
+- `--from=<item>` — The first item of the new entry, by its number in crew changelog show
+
+```bash
+crew changelog split store-front/main 3 --from=41
+```
+
+### `crew changelog unlink`
+
+Remove the earlier entry this one says it continues.
+
+```
+crew changelog unlink <ref> <n>
+```
+
+Output: `Link removed: <n> <title> (crew changelog undo <ref>)`
+
+```bash
+crew changelog unlink store-front/main 7
+```
+
+### `crew changelog done`
+
+Mark an entry as done. A session still on it begins a new one, linked to it, with the developer's next words.
+
+```
+crew changelog done <ref> <n>
+```
+
+Output: `Marked as done: <n> <title> (crew changelog undo <ref>)`
+
+```bash
+crew changelog done store-front/main 3
+```
+
+### `crew changelog continue`
+
+Go on with an entry in the main session, from the developer's next message: the entry itself while it is unfinished, a new one linked to it once it is done.
+
+```
+crew changelog continue <ref> <n>
+```
+
+Output: `Continued: <n> <title> (crew changelog undo <ref>)`
+
+```bash
+crew changelog continue store-front/main 3
+```
+
+### `crew changelog undo`
+
+Take the last correction back. What was recorded since stays.
+
+```
+crew changelog undo <ref> [--change=<id>]
+```
+
+Output: `Undone: <what>`
+
+- `--change=<id>` — Only if this is still the last one (the change of the correction's --json)
+
+```bash
+crew changelog undo store-front/main
+```
+
+### `crew changelog rm`
+
+Delete an entry with everything recorded for it, or a whole changelog (a removed workstream's by its key). It cannot be undone, and no backup keeps a copy; without --yes it says what would go.
+
+```
+crew changelog rm <ref> [<n>] [--yes]
+```
+
+Output: `Deleted <what>`
+
+```bash
+crew changelog rm store-front/main 4 --yes
+```
+
 ## `crew export`
 
 Write projects and workspace membership to a file for another machine — everything unless --projects narrows it; - as the file writes the bundle to stdout (narration to stderr). Projects carry their dev servers, bindings, setup and env commands and origin remote; workspaces carry which projects, in which mode. Worktrees, ports and overrides stay local. A project is written by its git remote — no path — so the other machine clones it; one whose checkout has no remote still exports (config only) and is named as such.

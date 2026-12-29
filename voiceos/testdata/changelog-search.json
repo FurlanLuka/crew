@@ -1,0 +1,34 @@
+{
+  "scope": "project",
+  "results": [
+    {
+      "ref": "store-front/main",
+      "key": "",
+      "removed": false,
+      "n": 1,
+      "title": "Phone alerts for asks",
+      "summary": "A phone gets an alert when a session asks something.",
+      "state": "done",
+      "outcome": "Merged",
+      "started": "2026-12-01T09:30:00Z",
+      "updated": "2026-12-01T09:42:00Z",
+      "done": "2026-12-01T09:42:00Z",
+      "continues": null,
+      "continued_by": [],
+      "places": [
+        "main"
+      ],
+      "unread": 0,
+      "closing": false,
+      "active": false,
+      "latest": "Send me an alert on the phone when a session asks something",
+      "match": {
+        "where": "title",
+        "text": "Phone alerts for asks",
+        "at": "2026-12-01T09:30:00Z"
+      }
+    }
+  ],
+  "more": 0,
+  "unreadable": []
+}

@@ -1,0 +1,105 @@
+{
+	"main": {
+		"batch": "3f1c-1",
+		"events": [
+			{
+				"type": "you",
+				"at": "2026-12-01T09:30:00.000Z",
+				"id": "m1",
+				"text": "Send me an alert on the phone when a session asks something",
+				"conversation": "c0de-1",
+				"message": "m1"
+			},
+			{
+				"type": "mark",
+				"at": "2026-12-01T09:30:20.000Z",
+				"is": "new",
+				"title": "Phone alerts for asks"
+			},
+			{
+				"type": "item",
+				"at": "2026-12-01T09:30:20.000Z",
+				"id": "a1#0",
+				"kind": "said",
+				"text": "I'll add alerts for questions first.",
+				"conversation": "c0de-1",
+				"message": "a1"
+			},
+			{
+				"type": "item",
+				"at": "2026-12-01T09:41:00.000Z",
+				"id": "a2#1",
+				"kind": "commit",
+				"text": "Alerts for asks",
+				"conversation": "c0de-1",
+				"message": "a2"
+			},
+			{
+				"type": "item",
+				"at": "2026-12-01T09:42:00.000Z",
+				"id": "a3#0",
+				"kind": "merged",
+				"text": "#121 Alerts for asks",
+				"conversation": "c0de-1",
+				"message": "a3"
+			},
+			{ "type": "turn_ended", "at": "2026-12-01T09:42:10.000Z", "answered": ["m1"] }
+		]
+	},
+	"task": {
+		"batch": "3f1c-2",
+		"events": [
+			{
+				"type": "you",
+				"at": "2026-12-01T10:00:00.000Z",
+				"id": "m2",
+				"text": "The retry button does nothing",
+				"conversation": "c0de-2",
+				"message": "m2"
+			},
+			{ "type": "mark", "at": "2026-12-01T10:00:30.000Z", "is": "new", "title": "Retry button" },
+			{
+				"type": "item",
+				"at": "2026-12-01T10:00:30.000Z",
+				"id": "b1#0",
+				"kind": "said",
+				"text": "The click was swallowed by the card behind it.",
+				"conversation": "c0de-2",
+				"message": "b1"
+			},
+			{ "type": "turn_ended", "at": "2026-12-01T10:01:00.000Z" }
+		]
+	},
+	"moved_on": {
+		"batch": "3f1c-3",
+		"events": [
+			{
+				"type": "you",
+				"at": "2026-12-01T10:05:00.000Z",
+				"id": "m3",
+				"text": "Now the settings page",
+				"conversation": "c0de-1",
+				"message": "m3"
+			},
+			{ "type": "mark", "at": "2026-12-01T10:05:10.000Z", "is": "new", "title": "Settings page" }
+		]
+	},
+	"write_up": {
+		"rev": 1,
+		"read": [1, 2, 3, 4],
+		"title": "Phone alerts for asks",
+		"summary": "A phone gets an alert when a session asks something.",
+		"outcome": "Merged",
+		"finished": true,
+		"steps": [
+			{
+				"item": 1,
+				"kind": "asked",
+				"text": "You asked for an alert when a session asks something."
+			},
+			{ "item": 4, "kind": "shipped", "text": "The alerts were merged." }
+		],
+		"same_as": 0,
+		"continues": 0
+	}
+}

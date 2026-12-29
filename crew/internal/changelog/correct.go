@@ -1,0 +1,388 @@
+package changelog
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"reflect"
+	"sort"
+	"time"
+)
+
+// Undo takes the last correction back: the entries it changed as they were,
+// and those it made. What was recorded since stays.
+type Undo struct {
+	ID       int            `json:"id"`
+	What     string         `json:"what"`
+	Before   []*Entry       `json:"before"`
+	Created  []int          `json:"created"`
+	Sessions map[string]Was `json:"sessions"`
+}
+
+// Was is where a session stood before the correction, and where it put it.
+type Was struct {
+	Current, Picked           int
+	AfterCurrent, AfterPicked int
+}
+
+// correct runs one correction and keeps its way back, found by comparing:
+// a correction only has to do its own work.
+func (f *File) correct(what string, change func() error) error {
+	before, err := copyEntries(f.Entries)
+	if err != nil {
+		return err
+	}
+	stood := map[string]Was{}
+	for key, s := range f.Sessions {
+		stood[key] = Was{Current: s.Current, Picked: s.Picked}
+	}
+	if err := change(); err != nil {
+		return err
+	}
+	u := &Undo{ID: f.NextUndo, What: what, Created: []int{}, Sessions: map[string]Was{}}
+	for n, old := range before {
+		if now := f.Entry(n); now == nil || !reflect.DeepEqual(old, now) {
+			u.Before = append(u.Before, old)
+		}
+	}
+	sort.Slice(u.Before, func(i, j int) bool { return u.Before[i].N < u.Before[j].N })
+	for _, e := range f.Entries {
+		if before[e.N] == nil {
+			u.Created = append(u.Created, e.N)
+		}
+	}
+	for key, s := range f.Sessions {
+		was := stood[key]
+		if s.Current != was.Current || s.Picked != was.Picked {
+			was.AfterCurrent, was.AfterPicked = s.Current, s.Picked
+			u.Sessions[key] = was
+		}
+	}
+	f.NextUndo++
+	f.Undo = u
+	return nil
+}
+
+func copyEntries(entries []*Entry) (map[int]*Entry, error) {
+	data, err := json.Marshal(entries)
+	if err != nil {
+		return nil, err
+	}
+	var list []*Entry
+	if err := json.Unmarshal(data, &list); err != nil {
+		return nil, err
+	}
+	out := map[int]*Entry{}
+	for _, e := range list {
+		out[e.N] = e
+	}
+	return out, nil
+}
+
+// ErrNothingToUndo: no correction to take back, or not the one named.
+var ErrNothingToUndo = errors.New("nothing to undo")
+
+// TakeBack undoes the last correction; id is the one meant (0: whichever is
+// last), so an old Undo button never takes back a newer correction.
+func (f *File) TakeBack(id int) (string, error) {
+	u := f.Undo
+	if u == nil {
+		return "", ErrNothingToUndo
+	}
+	if id != 0 && id != u.ID {
+		return "", fmt.Errorf("%w: something else was corrected since", ErrNothingToUndo)
+	}
+	known := map[int]bool{}
+	for _, e := range u.Before {
+		for _, seq := range e.Items {
+			known[seq] = true
+		}
+	}
+	since := map[int][]int{} // the entry that goes back → what was recorded since
+	rev := map[int]int{}
+	home := func(n int) int {
+		for _, e := range u.Before {
+			if e.N == n {
+				return n
+			}
+		}
+		if len(u.Before) > 0 {
+			return u.Before[0].N
+		}
+		return 0
+	}
+	touched := append([]int{}, u.Created...)
+	for _, e := range u.Before {
+		touched = append(touched, e.N)
+	}
+	for _, n := range touched {
+		e := f.Entry(n)
+		if e == nil {
+			continue
+		}
+		rev[n] = e.Rev
+		for _, seq := range e.Items {
+			if !known[seq] {
+				since[home(n)] = append(since[home(n)], seq)
+			}
+		}
+		if home(n) == 0 && len(e.Items) > 0 {
+			return "", fmt.Errorf("%w: %q has been worked on since", ErrNothingToUndo, e.Title)
+		}
+	}
+	for _, n := range touched {
+		f.remove(n)
+	}
+	for _, e := range u.Before {
+		back := *e
+		if rev[e.N] > back.Rev {
+			back.Rev = rev[e.N]
+		}
+		back.Rev++
+		if extra := since[e.N]; len(extra) > 0 {
+			back.Items = mergeSeqs(back.Items, extra)
+			back.Fresh = mergeSeqs(back.Fresh, extra)
+		}
+		f.Entries = append(f.Entries, &back)
+	}
+	sort.Slice(f.Entries, func(i, j int) bool { return f.Entries[i].N < f.Entries[j].N })
+	for key, was := range u.Sessions {
+		s := f.session(key)
+		if s.Current == was.AfterCurrent {
+			s.Current = was.Current
+		}
+		if s.Picked == was.AfterPicked {
+			s.Picked = was.Picked
+		}
+	}
+	for _, s := range f.Sessions {
+		if s.Current != 0 && f.Entry(s.Current) == nil {
+			s.Current = home(s.Current)
+		}
+		if s.Picked != 0 && f.Entry(s.Picked) == nil {
+			s.Picked = 0
+		}
+	}
+	f.Undo = nil
+	return u.What, nil
+}
+
+func (f *File) mustEntry(n int) (*Entry, error) {
+	if f.Removed != nil {
+		return nil, fmt.Errorf("%s was removed: its changelog can be read, not changed", f.Ref)
+	}
+	if e := f.Entry(n); e != nil {
+		return e, nil
+	}
+	return nil, noEntry(n)
+}
+
+// Add begins an entry by hand; the main session goes on with it from the
+// developer's next words.
+func (f *File) Add(title string, now time.Time) (*Entry, error) {
+	if f.Removed != nil {
+		return nil, fmt.Errorf("%s was removed: its changelog can be read, not changed", f.Ref)
+	}
+	clean := CleanTitle(title)
+	if clean == "" {
+		return nil, errors.New("an entry needs a title")
+	}
+	var e *Entry
+	err := f.correct("Added", func() error {
+		e = f.newEntry(clean, now.UTC(), Main)
+		e.ByYou.Title = true
+		f.session(Main).Picked = e.N
+		return nil
+	})
+	return e, err
+}
+
+// Rename gives entry n a title no write-up changes.
+func (f *File) Rename(n int, title string) (*Entry, error) {
+	e, err := f.mustEntry(n)
+	if err != nil {
+		return nil, err
+	}
+	clean := CleanTitle(title)
+	if clean == "" {
+		return nil, errors.New("an entry needs a title")
+	}
+	return e, f.correct("Renamed", func() error {
+		e.Title, e.ByYou.Title = clean, true
+		e.Rev++
+		return nil
+	})
+}
+
+// Join makes two entries one: n's work goes into into.
+func (f *File) Join(n, into int) (*Entry, error) {
+	e, err := f.mustEntry(n)
+	if err != nil {
+		return nil, err
+	}
+	target, err := f.mustEntry(into)
+	if err != nil {
+		return nil, err
+	}
+	if e == target {
+		return nil, errors.New("an entry cannot be joined with itself")
+	}
+	return target, f.correct("Joined", func() error {
+		f.joinInto(e, target)
+		return nil
+	})
+}
+
+// Split takes entry n's work from item on out into an entry of its own.
+func (f *File) Split(n, item int, items map[int]Item) (*Entry, error) {
+	e, err := f.mustEntry(n)
+	if err != nil {
+		return nil, err
+	}
+	at := -1
+	for i, seq := range e.Items {
+		if seq == item {
+			at = i
+		}
+	}
+	if at < 0 {
+		return nil, fmt.Errorf("entry %d has no item %d", n, item)
+	}
+	if at == 0 {
+		return nil, errors.New("that is where the entry begins: there is nothing before it to keep")
+	}
+	var part *Entry
+	err = f.correct("Split", func() error {
+		first := items[item]
+		title := firstWords(textsFrom(e.Items[at:], items))
+		if title == "" {
+			title = e.Title
+		}
+		part = f.newEntry(title, first.At, first.Session)
+		part.State, part.Done, part.Outcome, part.Updated, part.Owner, part.Closing = e.State, e.Done, e.Outcome, e.Updated, e.Owner, e.Closing
+		part.Items = append(part.Items, e.Items[at:]...)
+		e.Items = append([]int{}, e.Items[:at]...)
+		e.Fresh, part.Fresh = parted(e.Fresh, part.Items)
+		kept := []Step{}
+		for _, s := range e.Steps {
+			if contains(part.Items, s.Item) {
+				part.Steps = append(part.Steps, s)
+			} else {
+				kept = append(kept, s)
+			}
+		}
+		e.Steps = kept
+		// Whoever is on it is at its end, which is the new entry's.
+		for _, s := range f.Sessions {
+			if s.Current == n {
+				s.Current = part.N
+			}
+		}
+		last := items[e.Items[len(e.Items)-1]]
+		e.Updated, e.Owner = last.At, last.Session
+		if e.State == Open {
+			e.Closing = true
+		}
+		e.ByYou.Links, part.ByYou.Links = true, true
+		e.Restate, part.Restate = true, true
+		e.Rev++
+		return nil
+	})
+	return part, err
+}
+
+// Unlink removes what entry n says it continues.
+func (f *File) Unlink(n int) (*Entry, error) {
+	e, err := f.mustEntry(n)
+	if err != nil {
+		return nil, err
+	}
+	if e.Continues == 0 {
+		return nil, fmt.Errorf("entry %d continues no other", n)
+	}
+	return e, f.correct("Link removed", func() error {
+		e.Continues, e.ByYou.Links = 0, true
+		e.Rev++
+		return nil
+	})
+}
+
+// MarkDone finishes entry n on the developer's word.
+func (f *File) MarkDone(n int, now time.Time) (*Entry, error) {
+	e, err := f.mustEntry(n)
+	if err != nil {
+		return nil, err
+	}
+	if e.State == Done {
+		return nil, fmt.Errorf("entry %d is done already", n)
+	}
+	return e, f.correct("Marked as done", func() error {
+		at := now.UTC()
+		e.State, e.Done, e.Outcome, e.Closing = Done, &at, "Done", false
+		e.ByYou.State = true
+		e.Rev++
+		return nil
+	})
+}
+
+// GoOn has the main session go on with entry n from the developer's next
+// words: the entry itself while it is unfinished, else a new one after it.
+func (f *File) GoOn(n int, now time.Time) (*Entry, error) {
+	e, err := f.mustEntry(n)
+	if err != nil {
+		return nil, err
+	}
+	next := e
+	err = f.correct("Continued", func() error {
+		if e.State == Done {
+			next = f.newEntry(e.Title, now.UTC(), Main)
+			next.Continues = n
+		} else {
+			e.State, e.Closing = Open, false
+			e.Rev++
+		}
+		f.session(Main).Picked = next.N
+		return nil
+	})
+	return next, err
+}
+
+// drop takes entry n out of every record. What came before it cannot be
+// undone any more: the undo could hold its words.
+func (f *File) drop(n int) {
+	f.remove(n)
+	f.Undo = nil
+	for _, e := range f.Entries {
+		if e.Continues == n {
+			e.Continues = 0
+		}
+	}
+	for _, s := range f.Sessions {
+		if s.Current == n {
+			s.Current = 0
+		}
+		if s.Picked == n {
+			s.Picked = 0
+		}
+	}
+}
+
+func textsFrom(seqs []int, items map[int]Item) []Item {
+	var out []Item
+	for _, seq := range seqs {
+		out = append(out, items[seq])
+	}
+	return out
+}
+
+func parted(list, taken []int) (left, right []int) {
+	left, right = []int{}, []int{}
+	for _, v := range list {
+		if contains(taken, v) {
+			right = append(right, v)
+		} else {
+			left = append(left, v)
+		}
+	}
+	return left, right
+}

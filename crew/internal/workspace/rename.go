@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/FurlanLuka/crew/crew/internal/changelog"
 	"github.com/FurlanLuka/crew/crew/internal/debug"
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/exec"
@@ -79,6 +80,13 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 			return Ref{}, nil, fmt.Errorf("an earlier rename of %s to %s has not finished: %w — fix that, then rename again", dev.DisplayRef(f.MovedFrom), from, err)
 		}
 	}
+	// Held until the record says the new name: what a running session records
+	// meanwhile waits, then follows it.
+	unlockChangelog, err := holdChangelogs(from, to)
+	if err != nil {
+		return Ref{}, nil, err
+	}
+	defer unlockChangelog()
 	debug.Log("git", "rename %s → %s", from, to)
 	if err := moveCheckouts(from, to, members); err != nil {
 		return Ref{}, nil, err
@@ -89,6 +97,11 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	ws.Worktrees[i].Was = append(ws.Worktrees[i].Was, from.Worktree)
 	if err := Save(ws); err != nil {
 		return Ref{}, nil, err
+	}
+	// After the record: a rename that stops in between leaves the changelog
+	// where Was still finds it (changelogKey).
+	if err := changelog.Move(string(from.Slug()), string(to.Slug())); err != nil {
+		debug.Log("changelog", "rename: %s's changelog not moved: %v", to, err)
 	}
 	// Only now is the new name the workstream's: what names the old one
 	// follows, and the moved file is no longer a rename in progress.
@@ -152,6 +165,9 @@ func renameAllowed(ws *Workspace, members []WorkspaceProject, from, to Ref) erro
 	}
 	if err := refuseLeftoverTasks(from, to); err != nil {
 		return err
+	}
+	if changelog.Exists(string(from.Slug())) && changelog.Exists(string(to.Slug())) {
+		return fmt.Errorf("a changelog is already kept under %s, not this workstream's — crew changelog rm it, or move it aside first", to)
 	}
 	return nil
 }

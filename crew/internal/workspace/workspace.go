@@ -566,6 +566,9 @@ func Remove(name string) error {
 	}
 	trash.Sweep()
 	os.Remove(config.WorkspaceFile(name))
+	if ws != nil {
+		archiveChangelogs(Refs(ws)...)
+	}
 	return nil
 }
 

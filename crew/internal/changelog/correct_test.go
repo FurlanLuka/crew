@@ -1,0 +1,343 @@
+package changelog
+
+import (
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+)
+
+// two is Alerts (items 1-3, with steps) and Retries (4-5), the main session on
+// the second.
+func two(t *testing.T) *play {
+	p := newPlay(t)
+	p.send(Main, you("A"), begins("Alerts"), said("a1"), said("a2"), ended("A"))
+	p.send(Main, you("B"), begins("Retries"), said("b1"), ended("B"))
+	p.f.Entry(1).Steps = []Step{{Item: 1, Text: "asked", At: p.items[1].At}, {Item: 3, Text: "built", At: p.items[3].At}}
+	return p
+}
+
+func entriesJSON(t *testing.T, f *File) string {
+	t.Helper()
+	for _, e := range f.Entries {
+		e.Rev = 0 // moves on its own
+	}
+	data, err := json.Marshal(f.Entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// Every correction taken back leaves the entries, and where the sessions
+// are, as they were.
+func TestTakeBack_PutsEveryCorrectionBack(t *testing.T) {
+	for name, change := range map[string]func(p *play) error{
+		"rename":   func(p *play) error { _, err := p.f.Rename(1, "Phone alerts"); return err },
+		"join":     func(p *play) error { _, err := p.f.Join(2, 1); return err },
+		"split":    func(p *play) error { _, err := p.f.Split(1, 2, p.items); return err },
+		"unlink":   func(p *play) error { p.f.Entry(2).Continues = 1; _, err := p.f.Unlink(2); return err },
+		"done":     func(p *play) error { _, err := p.f.MarkDone(2, p.at); return err },
+		"continue": func(p *play) error { _, err := p.f.GoOn(1, p.at); return err },
+		"add":      func(p *play) error { _, err := p.f.Add("New", p.at); return err },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := two(t)
+			if name == "unlink" {
+				p.f.Entry(2).Continues = 1
+			}
+			want, sessions := entriesJSON(t, p.f), *p.f.Sessions[Main]
+			if err := change(p); err != nil {
+				t.Fatal(err)
+			}
+			if got := entriesJSON(t, p.f); got == want {
+				t.Fatal("nothing changed")
+			}
+			if _, err := p.f.TakeBack(0); err != nil {
+				t.Fatal(err)
+			}
+			if got := entriesJSON(t, p.f); got != want {
+				t.Fatalf("got\n%s\nwant\n%s", got, want)
+			}
+			if now := p.f.Sessions[Main]; now.Current != sessions.Current || now.Picked != sessions.Picked {
+				t.Fatalf("session %+v, was %+v", now, sessions)
+			}
+			if _, err := p.f.TakeBack(0); !errors.Is(err, ErrNothingToUndo) {
+				t.Fatalf("undone twice: %v", err)
+			}
+		})
+	}
+}
+
+func TestTakeBack_KeepsWhatWasRecordedSince(t *testing.T) {
+	p := two(t)
+	if _, err := p.f.Join(2, 1); err != nil {
+		t.Fatal(err)
+	}
+	p.want("1 open* Alerts: A, a1, a2, B, b1")
+	p.send(Main, you("C"), mark("same"), said("c1"), ended("C"))
+	if _, err := p.f.TakeBack(p.f.Undo.ID); err != nil {
+		t.Fatal(err)
+	}
+	p.want("1 open~ Alerts: A, a1, a2, C, c1", "2 open* Retries: B, b1")
+
+	q := two(t)
+	if _, err := q.f.Split(2, 5, q.items); err != nil {
+		t.Fatal(err)
+	}
+	q.send(Main, you("C"), mark("same"), ended("C"))
+	if _, err := q.f.TakeBack(0); err != nil {
+		t.Fatal(err)
+	}
+	q.want("1 open~ Alerts: A, a1, a2", "2 open* Retries: B, b1, C")
+}
+
+func TestTakeBack_Refused(t *testing.T) {
+	p := two(t)
+	p.f.Rename(1, "One")
+	old := p.f.Undo.ID
+	p.f.Rename(1, "Two")
+	if _, err := p.f.TakeBack(old); !errors.Is(err, ErrNothingToUndo) || p.f.Entry(1).Title != "Two" {
+		t.Fatalf("an older correction was taken back: %v", err)
+	}
+	p.f.Add("By hand", p.at)
+	p.send(Main, you("C"), mark("same"), ended("C"))
+	if _, err := p.f.TakeBack(0); err == nil || p.f.Entry(3) == nil {
+		t.Fatalf("an entry worked on since was dropped: %v", err)
+	}
+}
+
+func TestCorrections_Refused(t *testing.T) {
+	p := two(t)
+	want, _ := json.Marshal(p.f)
+	for name, err := range map[string]error{
+		"join itself":     second(p.f.Join(1, 1)),
+		"join a missing":  second(p.f.Join(1, 9)),
+		"split at first":  second(p.f.Split(1, 1, p.items)),
+		"split elsewhere": second(p.f.Split(1, 4, p.items)),
+		"unlink nothing":  second(p.f.Unlink(1)),
+		"empty title":     second(p.f.Rename(1, " <> ")),
+		"add no title":    second(p.f.Add("", p.at)),
+		"missing entry":   second(p.f.MarkDone(9, p.at)),
+	} {
+		if err == nil {
+			t.Errorf("%s: not refused", name)
+		}
+	}
+	if got, _ := json.Marshal(p.f); string(got) != string(want) {
+		t.Fatalf("a refusal changed the file:\n%s\n%s", got, want)
+	}
+	p.f.archive(p.at)
+	for name, err := range map[string]error{"rename": second(p.f.Rename(1, "x")), "add": second(p.f.Add("x", p.at))} {
+		if err == nil {
+			t.Errorf("%s: a removed workstream's changelog was changed", name)
+		}
+	}
+}
+
+func second(_ *Entry, err error) error { return err }
+
+func TestSplit(t *testing.T) {
+	p := two(t)
+	part, err := p.f.Split(1, 3, p.items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.want("1 open~ Alerts: A, a1", "2 open* Retries: B, b1", "3 open~ Alerts: a2")
+	if len(part.Steps) != 1 || part.Steps[0].Text != "built" || len(p.f.Entry(1).Steps) != 1 {
+		t.Fatalf("steps %+v, %+v", part.Steps, p.f.Entry(1).Steps)
+	}
+}
+
+// Going on with an entry waits for the developer's next words: a turn under
+// way still belongs where it began.
+func TestGoOn_FromTheNextWords(t *testing.T) {
+	p := two(t)
+	p.send(Main, you("more"), mark("same"))
+	if _, err := p.f.GoOn(1, p.at); err != nil {
+		t.Fatal(err)
+	}
+	p.send(Main, said("still retries"), ended("more"))
+	p.want("1 open* Alerts: A, a1, a2", "2 open* Retries: B, b1, more, still retries")
+	if b := p.f.BriefFor(Main); b.Current.N != 1 {
+		t.Fatalf("told %+v", b.Current)
+	}
+	p.send(Main, you("alerts now"), mark("same"), ended("alerts now"))
+	p.want("1 open* Alerts: A, a1, a2, alerts now", "2 open~ Retries: B, b1, more, still retries")
+
+	done, _ := p.f.MarkDone(2, p.at)
+	next, _ := p.f.GoOn(done.N, p.at)
+	if next.N != 3 || next.Continues != 2 {
+		t.Fatalf("%+v", next)
+	}
+	// Never worked on: there is nothing to sum up when the session goes elsewhere.
+	p.send(Main, you("no, this"), backTo(1), ended("no, this"))
+	if e := p.f.Entry(3); e.State != Left || e.Closing {
+		t.Fatalf("%+v", e)
+	}
+}
+
+func TestApplyWriteUp(t *testing.T) {
+	all := []int{1, 2, 3}
+	base := func() WriteUp {
+		return WriteUp{Rev: 1, Read: all, Title: "Phone alerts", Summary: "Built.", Finished: true, Outcome: "built",
+			Steps: []WrittenStep{{3, "built", "Alerts were built."}, {1, "asked", "You asked."}, {4, "built", "of another entry"}, {2, "guessed", "odd kind"}, {77, "built", "nowhere"}}}
+	}
+	t.Run("a closing entry ends", func(t *testing.T) {
+		p := two(t)
+		p.f.Entry(1).Steps = []Step{}
+		e, err := p.f.ApplyWriteUp(1, base(), p.items)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Title != "Phone alerts" || e.State != Done || e.Outcome != "Built" || !e.Done.Equal(e.Updated) || len(e.Fresh) != 0 || e.Closing {
+			t.Fatalf("%+v", e)
+		}
+		var steps []string
+		for _, s := range e.Steps {
+			steps = append(steps, s.Kind+" "+s.Text)
+		}
+		if got := strings.Join(steps, "|"); got != "asked You asked.|found odd kind|built Alerts were built." {
+			t.Fatal(got)
+		}
+	})
+	t.Run("not finished is left", func(t *testing.T) {
+		p := two(t)
+		w := base()
+		w.Finished = false
+		if e, _ := p.f.ApplyWriteUp(1, w, p.items); e.State != Left || e.Done != nil || e.Outcome != "" {
+			t.Fatalf("%+v", e)
+		}
+	})
+	t.Run("a merge nobody recorded is not one", func(t *testing.T) {
+		p := two(t)
+		w := base()
+		w.Outcome = "Merged"
+		if e, _ := p.f.ApplyWriteUp(1, w, p.items); e.Outcome != "Done" {
+			t.Fatal(e.Outcome)
+		}
+		q := two(t)
+		it := q.items[2]
+		it.Kind = Merged
+		q.items[2] = it
+		if e, _ := q.f.ApplyWriteUp(1, w, q.items); e.Outcome != "Merged" {
+			t.Fatal(e.Outcome)
+		}
+	})
+	t.Run("more came in, or its session is back", func(t *testing.T) {
+		p := two(t)
+		w := base()
+		w.Read = []int{1, 2}
+		if e, _ := p.f.ApplyWriteUp(1, w, p.items); e.State != Open || !e.Closing || len(e.Fresh) != 1 {
+			t.Fatalf("%+v", e)
+		}
+		q := two(t)
+		q.send(Main, you("again"), backTo(1), ended("again"))
+		if e, _ := q.f.ApplyWriteUp(1, base(), q.items); e.State != Open || len(e.Fresh) != 1 {
+			t.Fatalf("%+v", e)
+		}
+	})
+	t.Run("a correction in between refuses it", func(t *testing.T) {
+		p := two(t)
+		p.f.Rename(1, "Mine")
+		if _, err := p.f.ApplyWriteUp(1, base(), p.items); !errors.Is(err, ErrStale) {
+			t.Fatal(err)
+		}
+		if len(p.f.Entry(1).Fresh) != 3 {
+			t.Fatal("read it all the same")
+		}
+		w := base()
+		w.Rev = p.f.Entry(1).Rev
+		if e, _ := p.f.ApplyWriteUp(1, w, p.items); e.Title != "Mine" {
+			t.Fatalf("the developer's title was replaced by %q", e.Title)
+		}
+	})
+	t.Run("the same work in another session", func(t *testing.T) {
+		p := newPlay(t)
+		p.send(Main, you("A"), begins("Alerts"), said("a1"), ended("A"))
+		p.send("3", you("T"), begins("Phone alerts"), said("t1"), ended("T"), Event{Type: "cleared"})
+		e, err := p.f.ApplyWriteUp(2, WriteUp{Rev: 1, Read: []int{3, 4}, Summary: "x", Finished: true, Outcome: "Built", SameAs: 1}, p.items)
+		if err != nil || e.N != 1 {
+			t.Fatalf("%+v, %v", e, err)
+		}
+		// The main session is still on it: it did not end.
+		p.want("1 open* Alerts: A, a1, T, t1")
+		if !e.Restate {
+			t.Fatal("not stated again")
+		}
+	})
+	t.Run("later work that goes on from it", func(t *testing.T) {
+		p := two(t)
+		p.send(Main, Event{Type: "cleared"})
+		if e, _ := p.f.ApplyWriteUp(2, WriteUp{Rev: 1, Read: []int{4, 5}, Finished: true, Continues: 1}, p.items); e.Continues != 1 {
+			t.Fatalf("%+v", e)
+		}
+		q := two(t)
+		q.f.Entry(1).ByYou.Links = true
+		if e, _ := q.f.ApplyWriteUp(1, WriteUp{Rev: 1, Read: all, SameAs: 2, Continues: 2}, q.items); e.N != 1 || e.Continues != 0 {
+			t.Fatalf("a link the developer removed came back: %+v", e)
+		}
+	})
+	t.Run("a join by a write-up ends the undo before it", func(t *testing.T) {
+		p := two(t)
+		p.send(Main, Event{Type: "cleared"})
+		p.f.Rename(1, "Mine")
+		p.f.ApplyWriteUp(2, WriteUp{Rev: 1, Read: []int{4, 5}, SameAs: 1}, p.items)
+		p.want("1 left Mine: A, a1, a2, B, b1")
+		if _, err := p.f.TakeBack(0); err == nil {
+			t.Fatal("undone")
+		}
+	})
+}
+
+func TestSearch(t *testing.T) {
+	p := two(t)
+	p.f.Entry(1).Summary = "Retry of the webhook"
+	p.f.Entry(2).Steps = []Step{{Text: "The webhook was found slow", At: start}}
+	names := func(words ...string) string {
+		var out []string
+		for _, r := range p.f.Search(words, p.items) {
+			out = append(out, r.Entry.Title+"/"+r.Match.Where)
+		}
+		return strings.Join(out, " ")
+	}
+	for query, want := range map[string]string{
+		"WEBHOOK":        "Alerts/summary Retries/step",
+		"alerts webhook": "Alerts/title",
+		"alerts nothing": "",
+		"retries b1":     "Retries/title",
+		"a2":             "Alerts/message",
+		"  ":             "",
+	} {
+		if got := names(query); got != want {
+			t.Errorf("%q: %q, want %q", query, got, want)
+		}
+	}
+}
+
+func TestAround(t *testing.T) {
+	long := strings.Repeat("é filler ", 60) + "Needle " + strings.Repeat("more ", 60)
+	got := around(long, []string{"needle"})
+	if !strings.Contains(got, "Needle") || len([]rune(got)) > snippet+2 || !strings.HasPrefix(got, "…") || !strings.HasSuffix(got, "…") {
+		t.Fatal(got)
+	}
+	if got := around("a\n b", nil); got != "a b" {
+		t.Fatal(got)
+	}
+}
+
+func TestDetailOf(t *testing.T) {
+	p := newPlay(t)
+	first, other := you("A"), said("t1")
+	first.Conversation, other.Conversation = "c1", "c2"
+	p.send(Main, first, begins("Alerts"), ended("A"))
+	p.send("3", backTo(1), other, ended())
+	d := p.f.DetailOf(p.f.Entry(1), p.items)
+	if len(d.Conversations) != 2 || d.Conversations[1].Session != "3" || strings.Join(d.Places, " ") != "main 3" || d.Latest != "A" || d.Unread != 2 || !d.Active {
+		t.Fatalf("%+v", d)
+	}
+	if d.Done != nil || d.Updated.Before(start.Add(time.Minute)) {
+		t.Fatalf("%+v", d.View)
+	}
+}

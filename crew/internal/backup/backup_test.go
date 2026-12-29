@@ -24,6 +24,7 @@ func TestKeeps(t *testing.T) {
 		"voiceos/remote/media/a.png":         false,
 		"voiceos/secrets/store/x":            false,
 		"tasks/speak--main.json":             true,
+		"changelog":                          false,
 		"tasks/scratch/a3f91c/api/README.md": false,
 		"projects/speak-api/README.md":       false,
 		"trash/1-x":                          false,

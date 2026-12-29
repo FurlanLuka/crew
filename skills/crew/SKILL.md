@@ -148,6 +148,7 @@ Read the one file the question needs.
 | Binding templates, scope per server, precedence, overrides | [references/bindings.md](references/bindings.md) |
 | Creating, verifying, fixing, renaming, removing; backups | [references/workstreams.md](references/workstreams.md) |
 | Task statuses, budgets, limits, reports, saved tools | [references/tasks.md](references/tasks.md) |
+| What was done or decided earlier (`crew changelog search <words>…`) | [references/changelog.md](references/changelog.md) |
 | `dev` commands, the proxy, HTTPS, other devices | [references/dev-servers.md](references/dev-servers.md) |
 | Launching; the server: keys, machines, phones, Tailscale, dev push, logs | [references/server.md](references/server.md) |
 | Export and import | [references/moving.md](references/moving.md) |

@@ -1,0 +1,64 @@
+{
+  "ref": "store-front/main",
+  "removed": false,
+  "paused": "limit",
+  "entries": [
+    {
+      "n": 3,
+      "title": "Settings page",
+      "summary": "",
+      "state": "open",
+      "outcome": "",
+      "started": "2026-12-01T10:05:00Z",
+      "updated": "2026-12-01T10:05:10Z",
+      "done": null,
+      "continues": null,
+      "continued_by": [],
+      "places": [
+        "main"
+      ],
+      "unread": 1,
+      "closing": false,
+      "active": true,
+      "latest": "Now the settings page"
+    },
+    {
+      "n": 2,
+      "title": "Retry button",
+      "summary": "",
+      "state": "open",
+      "outcome": "",
+      "started": "2026-12-01T10:00:00Z",
+      "updated": "2026-12-01T10:00:30Z",
+      "done": null,
+      "continues": null,
+      "continued_by": [],
+      "places": [
+        "1"
+      ],
+      "unread": 2,
+      "closing": false,
+      "active": true,
+      "latest": "The retry button does nothing"
+    },
+    {
+      "n": 1,
+      "title": "Phone alerts for asks",
+      "summary": "A phone gets an alert when a session asks something.",
+      "state": "done",
+      "outcome": "Merged",
+      "started": "2026-12-01T09:30:00Z",
+      "updated": "2026-12-01T09:42:00Z",
+      "done": "2026-12-01T09:42:00Z",
+      "continues": null,
+      "continued_by": [],
+      "places": [
+        "main"
+      ],
+      "unread": 0,
+      "closing": false,
+      "active": false,
+      "latest": "Send me an alert on the phone when a session asks something"
+    }
+  ]
+}

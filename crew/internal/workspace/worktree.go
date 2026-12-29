@@ -483,7 +483,11 @@ func RemoveWorktree(wsName, name string) error {
 	// The disk work above can take a minute on a large checkout, and another
 	// removal may have saved the workspace meanwhile. Drop this entry from
 	// the file as it is now, not from the snapshot taken before.
-	return dropWorktreeRecord(wsName, name)
+	if err := dropWorktreeRecord(wsName, name); err != nil {
+		return err
+	}
+	archiveChangelogs(ref)
+	return nil
 }
 
 func dropWorktreeRecord(wsName, name string) error {
