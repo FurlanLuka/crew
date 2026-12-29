@@ -11,5 +11,7 @@ if (role === 'remote') {
 
 	await runRemote(command);
 } else {
-	await import('./app.js');
+	const { runAnew } = await import('./hot-reload.js');
+
+	await runAnew(() => import('./app.js'));
 }

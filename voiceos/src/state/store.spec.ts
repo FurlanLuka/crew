@@ -25,6 +25,19 @@ afterEach(() => {
 });
 
 describe('Store', () => {
+	it('ended → what still comes in changes nothing and reaches nobody', () => {
+		const store = new Store();
+		const heard: string[] = [];
+		store.subscribe(({ input }) => heard.push(input.type));
+
+		store.end();
+		const before = store.state;
+		store.dispatch({ type: 'activate', ref: 'store-front/main' });
+
+		expect(store.state).toBe(before);
+		expect(heard).toEqual([]);
+	});
+
 	it('a listener that dispatches → warned, naming both inputs', () => {
 		const readWarnings = captureWarnings();
 		const store = new Store();

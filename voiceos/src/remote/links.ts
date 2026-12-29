@@ -43,6 +43,7 @@ const toConfigs = (state: State): MachineConfig[] =>
 export class MachineLinks {
 	private links = new Map<string, RemoteLink>();
 	private configs: MachineConfig[] = [];
+	private isEnded = false;
 	private local: WorktreeInfo[] | null = null;
 	private remotes: Record<string, WorktreeInfo[]> = {};
 
@@ -54,6 +55,10 @@ export class MachineLinks {
 
 	// Called on every state change: cheap when the machines did not change.
 	sync(): void {
+		if (this.isEnded) {
+			return;
+		}
+
 		const next = toConfigs(this.options.getState());
 		const { start, stop } = diffMachines(this.configs, next);
 
@@ -158,7 +163,10 @@ export class MachineLinks {
 		});
 	}
 
+	// For good: a machine added later starts no link here.
 	stopAll(): void {
+		this.isEnded = true;
+
 		for (const link of this.links.values()) {
 			link.stop();
 		}

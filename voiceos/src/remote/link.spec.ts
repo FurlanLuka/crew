@@ -498,6 +498,18 @@ describe('a remote over a link', () => {
 		});
 	});
 
+	it('all links stopped, a machine added later → none starts', async () => {
+		const { host } = startHost();
+		const { open } = createNetwork(host);
+		const { store, links } = startMain({ open });
+
+		links.stopAll();
+		store.dispatch({ type: 'machines', machines: [VM1, { ...VM1, id: 'vm2', name: 'Other box' }] });
+		await Bun.sleep(5);
+
+		expect(links.get('vm2')).toBeUndefined();
+	});
+
 	it('a restarted main → finds the open ask in the snapshot and can answer it', async () => {
 		const { host, fake } = startHost();
 

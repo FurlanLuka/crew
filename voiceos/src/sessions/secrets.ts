@@ -121,7 +121,7 @@ export const writeSecretSafely = (
 };
 
 // Copies older than a day, swept now and every hour.
-export const startSecretSweep = (dir: string, onSwept: (count: number) => void): void => {
+export const startSecretSweep = (dir: string, onSwept: (count: number) => void): (() => void) => {
 	const sweep = (): void => {
 		const swept = sweepSecrets(dir, Date.now());
 
@@ -131,7 +131,10 @@ export const startSecretSweep = (dir: string, onSwept: (count: number) => void):
 	};
 
 	sweep();
-	setInterval(sweep, 60 * 60 * 1000);
+
+	const timer = setInterval(sweep, 60 * 60 * 1000);
+
+	return () => clearInterval(timer);
 };
 
 export const removeSessionSecrets = (dir: string, ref: string): void => {

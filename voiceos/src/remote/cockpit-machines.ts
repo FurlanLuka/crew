@@ -2,7 +2,7 @@
 // and the state kept in step with machines.json (crew writes it, this reads it).
 
 import { randomUUID } from 'node:crypto';
-import { watch } from 'node:fs';
+import { type FSWatcher, watch } from 'node:fs';
 import { join } from 'node:path';
 import type { CrewAdapter, CrewRunner } from '../crew/adapter.js';
 import { DevWatch } from '../dev/watch.js';
@@ -202,8 +202,10 @@ export const connectMachines = (options: CockpitMachinesOptions) => {
 
 	loadMachines();
 
+	let watcher: FSWatcher | null = null;
+
 	try {
-		watch(options.voiceDir, (_event, file) => {
+		watcher = watch(options.voiceDir, (_event, file) => {
 			if (file === 'machines.json') {
 				loadMachines();
 			}
@@ -221,6 +223,9 @@ export const connectMachines = (options: CockpitMachinesOptions) => {
 		// The page runs its commands on another machine through that machine's link.
 		getLink: (id: string) => links.get(id),
 		deliverSecret,
-		stop: () => links.stopAll(),
+		stop: () => {
+			watcher?.close();
+			links.stopAll();
+		},
 	};
 };
