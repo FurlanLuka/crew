@@ -688,9 +688,23 @@ func TestGoOn_AnsweredTurnByTurn(t *testing.T) {
 	p.send(Main, you("fix the header"))
 	p.f.GoOn(1, p.at.Add(time.Second))
 	p.send(Main, you("alerts now"), ended("more"))
-	p.send(Main, begins("Header"), said("h1"), ended("fix the header"))
+	p.send(Main, begins("Header"), said("h1"), begins("Header"), said("h2"), ended("fix the header"))
 	p.send(Main, mark("same"), said("a3"), ended("alerts now"))
-	p.want("1 open* Alerts: A, a1, a2, alerts now, a3", "2 open~ Retries: B, b1, more", "3 open~ Header: fix the header, h1")
+	p.want("1 open* Alerts: A, a1, a2, alerts now, a3", "2 open~ Retries: B, b1, more", "3 open~ Header: fix the header, h1, h2")
+}
+
+// Stopped before any turn read them, they are still for the pick.
+func TestGoOn_StoppedBeforeTheWordsWereRead(t *testing.T) {
+	p := two(t)
+	p.send(Main, you("more"), mark("same"))
+	p.send(Main, you("fix the header"))
+	p.f.GoOn(1, p.at.Add(time.Second))
+	p.send(Main, you("alerts now"), ended("more"))
+	p.send(Main, begins("Header"), Event{Type: "stopped"})
+	p.want("1 open* Alerts: A, a1, a2, alerts now", "2 open~ Retries: B, b1, more", "3 open~ Header: fix the header")
+	if p.f.Sessions[Main].Picked != 0 {
+		t.Fatal("still picked")
+	}
 }
 
 // Marked as done today, it is today's, however long ago it was worked on and

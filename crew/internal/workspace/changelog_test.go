@@ -477,3 +477,18 @@ func TestRemoveChangelogEntry_TheLastOfOneLeftBehind(t *testing.T) {
 		t.Fatalf("%+v, %v", f, err)
 	}
 }
+
+func TestSearchChangelogs_SaysWhenItCouldNotLook(t *testing.T) {
+	setupTestConfig(t)
+	// A file where the folder should be.
+	os.RemoveAll(config.WorkspacesDir)
+	if err := os.WriteFile(config.WorkspacesDir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, unread := SearchChangelogs([]string{"alerts"}, func(Ref) bool { return true }); len(unread) != 1 {
+		t.Fatalf("%v", unread)
+	}
+	if _, err := ChangelogDue(time.Now()); err == nil {
+		t.Fatal("nothing due, it says")
+	}
+}

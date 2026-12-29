@@ -156,6 +156,9 @@ describe('a correction → crew’s command, on its own machine’s ref', () => 
 });
 
 describe('where the next words go', () => {
+	const offline = {
+		load: () => Promise.reject(new Error('offline')),
+	} as unknown as OsClient;
 	const api = {
 		load: async () => ({
 			machines: [{ id: 'vm1', name: 'build-box', host: '', status: 'connected', detail: null }],
@@ -168,5 +171,11 @@ describe('where the next words go', () => {
 		['the same name on another machine', 'vm1:store-front/main', 'store-front/main on build-box'],
 	])('%s → named so that it cannot be mixed up', async (_, at, want) => {
 		expect(await nameSession(api, { workstream: 'store-front/main', at })).toBe(want);
+	});
+
+	it('the machines cannot be read → its id, and the correction still stands', async () => {
+		const fields = { workstream: 'store-front/main', at: 'vm1:store-front/main' };
+
+		expect(await nameSession(offline, fields)).toBe('store-front/main on vm1');
 	});
 });

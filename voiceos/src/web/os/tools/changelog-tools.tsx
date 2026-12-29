@@ -183,7 +183,8 @@ export const nameSession = async (
 		return toLocalRef(at);
 	}
 
-	const { machines } = await api.load({ kind: 'machines' });
+	// The correction is made by now: its Undo must not hang on a name
+	const { machines } = await api.load({ kind: 'machines' }).catch(() => ({ machines: [] }));
 
 	return `${toLocalRef(at)} on ${titleOf(toCrewMachines(machines), machine)}`;
 };

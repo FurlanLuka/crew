@@ -67,8 +67,8 @@ func Changelog(ref Ref) (*changelog.File, map[int]changelog.Item, error) {
 	return readChangelog(changelogKey(now, wt), now.String())
 }
 
-// leftBehind is the changelog at key when its workstream is gone without crew
-// having removed it: a restore dropped it, or a removal stopped halfway. A
+// leftBehind is whose changelog is at key, when that workstream is gone
+// without crew having removed it: a restore dropped it, or a removal stopped halfway. A
 // record that cannot be read is no proof of that.
 func leftBehind(key string) (Ref, bool) {
 	if changelog.IsArchived(key) || !changelog.Exists(key) {
@@ -415,6 +415,7 @@ func SearchChangelogs(words []string, wants func(Ref) bool) ([]SearchedChangelog
 	refs, projects, err := workstreamRefs()
 	if err != nil {
 		debug.Log("changelog", "workstreams not listed: %v", err)
+		unread = append(unread, "The list of workstreams")
 	}
 	for _, name := range projects {
 		if wants(Ref{Workspace: name}) {

@@ -142,6 +142,7 @@ func (r *recorder) happened(ev Event) {
 
 func (r *recorder) marked(ev Event) {
 	r.s.Running = true
+	before := r.s.Current
 	switch ev.Is {
 	case "same":
 		r.s.Aside = false
@@ -185,8 +186,9 @@ func (r *recorder) marked(ev Event) {
 		r.placeWaiting()
 		return
 	}
-	// The turn turned to something else: what was said meanwhile is why.
-	if isElsewhere && len(r.s.Queued) > 0 {
+	// The turn turned to something else: what was said meanwhile is why. The
+	// same mark again, in its next message, turns to nothing.
+	if isElsewhere && r.s.Current != before && len(r.s.Queued) > 0 {
 		r.dropPick(r.s.Queued)
 		r.placeQueued()
 	}
@@ -339,18 +341,22 @@ func (r *recorder) settle() {
 func (r *recorder) placeWaiting() {
 	items := r.s.Waiting
 	r.s.Waiting = nil
+	r.placeByPick(items)
+}
+
+func (r *recorder) placeQueued() {
+	items := r.s.Queued
+	r.s.Queued = nil
+	r.placeByPick(items)
+}
+
+func (r *recorder) placeByPick(items []Item) {
 	if at := r.firstForPick(items); at >= 0 {
 		// Those from before the pick stay with the work they were about.
 		r.place(items[:at])
 		r.takePicked(items[at].At)
 		items = items[at:]
 	}
-	r.place(items)
-}
-
-func (r *recorder) placeQueued() {
-	items := r.s.Queued
-	r.s.Queued = nil
 	r.place(items)
 }
 
