@@ -93,7 +93,9 @@ const readFinished = (stamped: Stamped, before: State, state: State): Alert[] =>
 			boot: String(stamped.at),
 		});
 
-		return news ? [{ id: `finished:${news.id}`, ref: news.ref, kind: 'finished' }] : [];
+		return news
+			? [{ id: `finished:${news.id}`, ref: news.ref, kind: 'finished', reply: news.text }]
+			: [];
 	});
 };
 

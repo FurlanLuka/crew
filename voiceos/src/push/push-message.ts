@@ -79,7 +79,10 @@ export const toPushText = (state: State, alerts: Alert[], needs: Alert[] = []): 
 		}
 	}
 
-	const listed = [...all.values()];
+	// What waits goes first: only the first few are named.
+	const listed = [...all.values()].toSorted(
+		(a, b) => Number(a.kind === 'finished') - Number(b.kind === 'finished'),
+	);
 	// All of them when they fit, else the last line counts the rest.
 	const shown = listed.length > MAX_LINES ? listed.slice(0, MAX_LINES - 1) : listed;
 	const lines = shown.map((alert) =>

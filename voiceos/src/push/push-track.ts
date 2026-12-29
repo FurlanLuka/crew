@@ -14,6 +14,8 @@ const ASKS: ReadonlySet<AlertKind> = new Set(['permission', 'question', 'plan', 
 
 export interface Alert extends Omit<PushNeed, 'kind'> {
 	kind: AlertKind;
+	// finished: the reply itself. A machine that was out of reach reports it with the turn's end alone.
+	reply?: string;
 }
 
 // The same object for as long as the need waits, a new one when it starts over: a send on its way marks

@@ -2,9 +2,11 @@
 // Never the call a permission or a blocked call is for, the secret wanted, or a plan past its title: a
 // command can carry a secret, and a lock screen is read by whoever is near it.
 import { listTasks } from '../api/read.js';
+import { splitSentences } from '../announce/speech-text.js';
 import { toolWords } from '../os/ask-lines.js';
 import type { PendingAsk, State } from '../shared/protocol.js';
 import { endsInQuestion, stripTags } from '../shared/spoken.js';
+import { readSpokenTag } from '../shared/spoken-tags.js';
 import type { Alert } from './push-track.js';
 
 export interface About {
@@ -23,31 +25,37 @@ const toPlainLine = (text: string): string =>
 		.replace(/\s+/g, ' ')
 		.trim();
 
-// Its last message: the line written to be heard when it has one, else the message.
-const lastSaid = (state: State, ref: string): string | null => {
-	const said = state.sessions[ref]?.stream.findLast((item) => item.kind === 'text');
+// The last line it wrote to be heard in the work at hand, never what it said of the work before. Its other
+// messages are its own notes, which may spell out the very call it asks for; code in a line goes too.
+const lastLine = (state: State, ref: string): string | null => {
+	const stream = state.sessions[ref]?.stream ?? [];
+	const asked = stream.findLastIndex((item) => item.kind === 'user' && !item.isApproval);
+	const line = stream.slice(asked + 1).findLast((item) => item.kind === 'text' && item.spoken);
 
-	return (said && toPlainLine(said.spoken ?? said.text)) || null;
+	return line?.kind === 'text' && line.spoken
+		? toPlainLine(line.spoken.replace(/`[^`]*`/g, '…')) || null
+		: null;
 };
 
 const taskOf = (state: State, ref: string) => listTasks(state).find((task) => task.ref === ref);
 
-const contextOf = (state: State, ref: string): string | null => {
-	const title = taskOf(state, ref)?.title;
-	const said = lastSaid(state, ref);
-
-	return [title, said].filter(Boolean).join(': ') || null;
-};
+const contextOf = (state: State, ref: string): string | null =>
+	[taskOf(state, ref)?.title, lastLine(state, ref)].filter(Boolean).join(': ') || null;
 
 // The question first: a phone shows two or three lines, and a session asks at the end of its own.
 const splitQuestion = (text: string): About => {
-	const sentences = toPlainLine(text).split(/(?<=[.!?])\s+/);
-	const at = sentences.findLastIndex(endsInQuestion);
-	const question = sentences[at];
+	const sentences = splitSentences(toPlainLine(text));
+	const last = sentences.findLastIndex(endsInQuestion);
 
-	return question
-		? { lead: question, context: sentences.toSpliced(at, 1).join(' ') || null }
-		: { lead: sentences.join(' '), context: null };
+	if (last === -1) {
+		return { lead: sentences.join(' '), context: null };
+	}
+
+	// "Push it? Or wait for the review?" is one question.
+	const first = sentences.slice(0, last).findLastIndex((each) => !endsInQuestion(each)) + 1;
+	const rest = [...sentences.slice(0, first), ...sentences.slice(last + 1)];
+
+	return { lead: sentences.slice(first, last + 1).join(' '), context: rest.join(' ') || null };
 };
 
 const askOf = <K extends PendingAsk['kind']>(
@@ -60,7 +68,8 @@ const askOf = <K extends PendingAsk['kind']>(
 	);
 
 const titleOfPlan = (plan: string): string | null => {
-	const heading = /^#{1,3}\s+(.+)$/m.exec(plan)?.[1];
+	// Its first line alone: further down a "#" may be a step, or a comment in a script.
+	const heading = /^\s*#{1,3}[ \t]+(\S.*)/.exec(plan)?.[1];
 
 	return (heading && toPlainLine(heading)) || null;
 };
@@ -82,9 +91,13 @@ export const aboutOf = (state: State, alert: Alert): About => {
 			return { lead: toPlainLine(open?.question ?? '') || 'It has a question for you.', context };
 		}
 		case 'plan': {
+			// Never its last line: that often sums the plan up.
 			const title = titleOfPlan(askOf(state, alert, kind)?.plan ?? '');
 
-			return { lead: 'Its plan is ready for you to approve.', context: title ?? context };
+			return {
+				lead: 'Its plan is ready for you to approve.',
+				context: title ?? taskOf(state, ref)?.title ?? null,
+			};
 		}
 		case 'secret':
 			return {
@@ -111,7 +124,9 @@ export const aboutOf = (state: State, alert: Alert): About => {
 		}
 		case 'finished':
 			return {
-				lead: lastSaid(state, ref) ?? 'Open it to read the reply.',
+				lead:
+					toPlainLine(readSpokenTag(alert.reply ?? '')?.text ?? alert.reply ?? '') ||
+					'Open it to read the reply.',
 				context: taskOf(state, ref)?.title ?? null,
 			};
 	}

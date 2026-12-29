@@ -41,6 +41,24 @@ const FALSE_SENTENCE_END_PATTERN =
 const isSentenceEnd = (word: string): boolean =>
 	SENTENCE_END_PATTERN.test(word) && !FALSE_SENTENCE_END_PATTERN.test(word);
 
+export const splitSentences = (text: string): string[] => {
+	const words = text.split(/\s+/).filter(Boolean);
+	const sentences: string[][] = [[]];
+
+	for (const [index, word] of words.entries()) {
+		sentences.at(-1)?.push(word);
+
+		const next = words[index + 1];
+
+		// "etc. and so on" goes on: a sentence never starts in lower case.
+		if (next && isSentenceEnd(word) && !/^\p{Ll}/u.test(next)) {
+			sentences.push([]);
+		}
+	}
+
+	return sentences.map((sentence) => sentence.join(' ')).filter(Boolean);
+};
+
 const cutAtSentence = (words: string[], cap: number): string => {
 	// A line cut mid-sentence loses its point (often its closing question), so the cut lands on a
 	// sentence end: the last within the cap when that keeps enough, else the next one within twice

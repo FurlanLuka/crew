@@ -108,6 +108,15 @@ describe('toPushText', () => {
 		expect(lines?.at(-1)).toBe('and 2 more');
 	});
 
+	it('some only finished → those that wait are named first', () => {
+		const finished = ['a/main', 'b/main', 'c/main'].map((ref) => alert(ref, 'finished'));
+		const waiting = [alert(REF), alert('checkout-api/main')];
+		const body = toPushText(state, finished, waiting)?.body ?? '';
+
+		expect(body).toStartWith('store-front/main: ');
+		expect(body).toContain('Checkout: ');
+	});
+
 	it('what it asks, then what it was at, each cut by itself', () => {
 		const said = `${'Done. '.repeat(100)}Should I push it?`;
 		const body = toPushText(createFixtureState({ needs: REF, asked: said }), [

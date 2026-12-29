@@ -1,19 +1,38 @@
 import { describe, expect, it } from 'bun:test';
 import { createFixtureState, type FixtureContext } from '../../test/support/state.js';
-import type { PendingAsk, State } from '../shared/protocol.js';
+import type { PendingAsk, State, StreamItem } from '../shared/protocol.js';
 import { aboutOf } from './push-about.js';
 import type { AlertKind } from './push-track.js';
 
 const REF = 'store-front/main';
 
+type Unplaced<I> = I extends unknown ? Omit<I, 'id' | 'at'> : never;
+type StreamItemContent = Unplaced<StreamItem>;
+
 const about = (state: State, kind: AlertKind, id = `${kind}:1`) =>
 	aboutOf(state, { id, ref: REF, kind });
 
-const saying = (said: string, context: FixtureContext = {}): State =>
-	createFixtureState({
-		...context,
-		work: [{ ref: REF, request: 'Tidy up', minutesAgo: 2, idle: true, said }],
-	});
+const streaming = (state: State, items: StreamItemContent[]): State => {
+	const session = state.sessions[REF];
+
+	return session
+		? {
+				...state,
+				sessions: {
+					...state.sessions,
+					[REF]: {
+						...session,
+						stream: items.map((item, at): StreamItem => ({ ...item, id: `i${at}`, at })),
+					},
+				},
+			}
+		: state;
+};
+
+const spoken = (line: string): StreamItemContent => ({ kind: 'text', text: line, spoken: line });
+
+const saying = (line: string, context: FixtureContext = {}): State =>
+	streaming(createFixtureState(context), [{ kind: 'user', text: 'Tidy up' }, spoken(line)]);
 
 describe('aboutOf', () => {
 	it('a reply that asks → its question, then the rest of its line', () => {
@@ -61,7 +80,12 @@ describe('aboutOf', () => {
 		expect(
 			about(withPlan('# Store the events\n\nDrop the orders table.'), 'plan', 'ask:ask-1'),
 		).toEqual({ lead: 'Its plan is ready for you to approve.', context: 'Store the events' });
-		expect(about(withPlan('Drop the orders table.'), 'plan', 'ask:ask-1').context).toBeNull();
+
+		for (const plan of ['Drop the orders table.', 'Run this:\n\n# drop the table', '#\nDrop it.']) {
+			const state = streaming(withPlan(plan), [spoken('I drop the orders table.')]);
+
+			expect(about(state, 'plan', 'ask:ask-1').context).toBeNull();
+		}
 	});
 
 	it('a blocked call → never the call', () => {
@@ -76,28 +100,49 @@ describe('aboutOf', () => {
 	it('a secret → never which one, nor what was said', () =>
 		expect(about(saying('The key is in the env file.'), 'secret').context).toBeNull());
 
-	it('finished → what it said, its line to be heard first', () => {
-		const state = saying('The long reply, with **bold** and [a link](https://example.com).');
-		const session = state.sessions[REF];
+	it('finished → the reply, its line to be heard first, whatever the stream last held', () => {
+		const state = saying('Checking the logs, back shortly.');
+		const finished = (reply: string) =>
+			aboutOf(state, { id: 'finished:1', ref: REF, kind: 'finished', reply }).lead;
 
-		expect(about(state, 'finished').lead).toBe('The long reply, with bold and a link.');
+		expect(finished('<spoken>The search is faster.</spoken>\n\nAll of it.')).toBe(
+			'The search is faster.',
+		);
+		expect(finished('The long reply, with **bold** and [a link](https://example.com).')).toBe(
+			'The long reply, with bold and a link.',
+		);
+	});
 
-		const spoken: State = {
-			...state,
-			sessions: {
-				...state.sessions,
-				...(session && {
-					[REF]: {
-						...session,
-						stream: [
-							{ id: 's', at: 1, kind: 'text', text: 'All of it.', spoken: 'The search is faster.' },
-						],
-					},
-				}),
-			},
-		};
+	it('two questions in a row → both; an abbreviation ends none', () => {
+		const lead = (asked: string) => about(createFixtureState({ needs: REF, asked }), 'reply').lead;
 
-		expect(about(spoken, 'finished').lead).toBe('The search is faster.');
+		expect(lead('It is ready. Should I push it? Or wait for the review?')).toBe(
+			'Should I push it? Or wait for the review?',
+		);
+		expect(lead('Done. Should I use a cache, e.g. Redis?')).toBe(
+			'Should I use a cache, e.g. Redis?',
+		);
+	});
+
+	it('its notes between calls → never shown, nor code in its line', () => {
+		const state = streaming(createFixtureState({ ask: 'permission', askOn: REF }), [
+			{ kind: 'user', text: 'Deploy' },
+			spoken('Trying `curl -H secret` on staging.'),
+			{ kind: 'text', text: "I'll run curl -H secret now." },
+		]);
+
+		expect(about(state, 'permission', 'ask:ask-1').context).toBe('Trying … on staging.');
+	});
+
+	it('said of the work before → not said of this one; an approval is the same work', () => {
+		const state = createFixtureState({ ask: 'permission', askOn: REF });
+		const after = (item: StreamItemContent) =>
+			about(streaming(state, [spoken('The login test is fixed.'), item]), 'permission').context;
+
+		expect(after({ kind: 'user', text: 'Deploy to staging' })).toBeNull();
+		expect(after({ kind: 'user', text: 'Approved', isApproval: true })).toBe(
+			'The login test is fixed.',
+		);
 	});
 
 	describe('a task', () => {
