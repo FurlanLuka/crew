@@ -17,7 +17,6 @@ import {
 	type SessionsQuery,
 } from '../lists.js';
 import { NeedsCard } from '../NeedsCard.js';
-import { isOffline } from '../../../api/needs.js';
 import { lookIn, machineTitle, stateOfTask, type Tone, toneOfTask, isManaged } from '../look.js';
 import { listNeeds, type NeedRow } from '../needs.js';
 import type { Overview } from '../os-context.js';
