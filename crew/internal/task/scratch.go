@@ -67,6 +67,7 @@ func MakeScratch(id string, repos []RepoCheckout) (Scratch, error) {
 			return sc, fmt.Errorf("%s: the main checkout is missing (%s) — crew setup first", r.Name, r.Checkout)
 		}
 		newBranch := !branchExists(r.Checkout, sc.Branch)
+		// Hooks off: a repo's post-checkout hook must not fail or change crew's copy.
 		args := []string{"-c", "core.hooksPath=/dev/null", "worktree", "add", "-q"}
 		if newBranch {
 			args = append(args, "-b", sc.Branch, path, "HEAD")

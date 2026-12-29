@@ -50,7 +50,7 @@ evidence does not settle it, say what is missing instead of fixing a guess.
 ## 4. Fix
 
 - One branch from `origin/main` for the batch, one commit per cause, each with a test that failed before.
-- Follow `CLAUDE.md`: Chat's look at every size, `docs/guides/chat-commands.md` when what can be said changes.
+- Follow `CLAUDE.md` and `voiceos/CLAUDE.md`: Chat's look at every size, `docs/guides/chat-commands.md` when what can be said changes.
 - From `voiceos/`: `bun run typecheck`, `bun run check`, the specs of the folders touched. Screenshots at 1280 and
   390 px for anything visible.
 - End each commit message with one trailer per note it settles, split parts and try-outs included:

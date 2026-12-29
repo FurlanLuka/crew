@@ -21,6 +21,8 @@ const maxLogSize = 1 << 20 // 1 MB
 
 // Log appends a timestamped line to the debug log file.
 // Truncates the file to the last half when it exceeds 1 MB.
+// Names, sources and targets only: a binding value or a URL with userinfo can
+// carry a credential, and this file is kept and printed.
 func Log(category, format string, args ...any) {
 	path := logPath()
 	truncateIfNeeded(path)

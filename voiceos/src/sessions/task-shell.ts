@@ -1,10 +1,10 @@
 // What a task session's Bash commands may not do, read off the command text: installs, dev servers
 // and crew's commands on the real checkout (the main session's), obvious writes into the main
 // checkout (a redirect into it, cd into it, git -C it with a writing subcommand), root, its own
-// claim and limits, and CREW_TASK. A nudge that keeps the task's Claude on its own work, as CLAUDE.md records — not a
+// claim and limits, and CREW_TASK. A nudge that keeps the task's Claude on its own work, not a
 // security boundary: a determined command gets past any reading of shell. Names built by expansion
 // or indirection (${v}_TASK, $'…', a variable holding a command) are out of its reach on purpose:
-// the accepted risk CLAUDE.md records. Pure.
+// an accepted risk. Pure.
 import { resolve as resolvePath } from 'node:path';
 
 export const TASK_ENV = 'CREW_TASK';

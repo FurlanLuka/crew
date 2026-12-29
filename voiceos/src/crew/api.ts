@@ -162,7 +162,8 @@ export interface HandleCrewRequestParams {
 }
 
 // Least privilege: a phone may look, but a lost phone must not be able to mint more phones, open the
-// machine to the network, or put crew back or take it off.
+// machine to the network, or put crew back or take it off. Not a boundary: a phone can still ask Setup for
+// these and answer its permission card, an accepted risk.
 const MAC_ONLY_COMMANDS: ReadonlySet<string> = new Set([
 	'phones_add',
 	'phones_rm',

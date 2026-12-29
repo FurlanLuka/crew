@@ -2,6 +2,7 @@
 // you, the sessions, every task, a session by name (opened, started, managed) and
 // the settings. The address the tab opened on
 // adds one root, so a link to a session opens it in a fresh workspace.
+// What the tools here answer to by voice is listed by hand in docs/guides/chat-commands.md.
 import { root } from '../workspace/define-tool.js';
 import { type ActionSpec, OPEN_BY_NAME } from '../../../shared/os-protocol.js';
 import { SETUP_REF } from '../../../shared/machine-ref.js';
