@@ -5,6 +5,7 @@ import { readMachine, toLocalRef } from '../../../shared/machine-ref.js';
 import { findRefusal, useCrew } from '../../crew/api.js';
 import {
 	canSplitAt,
+	countFoldedSteps,
 	type ChangelogConversation,
 	type ChangelogDetail,
 	type ChangelogItem,
@@ -28,6 +29,7 @@ import {
 	toMoment,
 } from '../../crew/changelog.js';
 import { ResultLine } from '../../crew/common.js';
+import { countOf } from '../../count.js';
 import { useNow } from '../../use-now.js';
 import { useOsActions, useOverview, usePane } from '../os-context.js';
 import { SideFrame } from '../SideFrame.js';
@@ -123,6 +125,58 @@ const StepRow = ({ step, item, at, now, openMoment, onSplit }: StepRowProps) => 
 				</div>
 			)}
 		</li>
+	);
+};
+
+interface StepsProps {
+	entry: ChangelogDetail;
+	at: string;
+	now: number;
+	openMoment: OpenMoment;
+	// null: a removed workstream's, which nothing corrects.
+	onSplit: ((item: number) => void) | null;
+}
+
+const Steps = ({ entry, at, now, openMoment, onSplit }: StepsProps) => {
+	const [isUnfolded, setIsUnfolded] = useState(false);
+	const { steps } = entry;
+	const folded = countFoldedSteps(steps.length);
+	const items = new Map(entry.items.map((item) => [item.seq, item]));
+
+	if (steps.length === 0) {
+		return null;
+	}
+
+	return (
+		<section>
+			<h4 className="cl-h">What changed</h4>
+			{folded > 0 && (
+				<button
+					type="button"
+					className="cl-toggle cl-fold"
+					aria-expanded={isUnfolded}
+					onClick={() => setIsUnfolded((value) => !value)}
+				>
+					<span>{countOf(folded, 'earlier step')}</span>
+					<span className="c-dim">{isUnfolded ? 'Hide' : 'Show'}</span>
+				</button>
+			)}
+			<ol className="cl-steps">
+				{steps.map((step, index) =>
+					isUnfolded || index >= folded ? (
+						<StepRow
+							key={`${step.item}-${index}`}
+							step={step}
+							item={items.get(step.item)}
+							at={at}
+							now={now}
+							openMoment={openMoment}
+							onSplit={onSplit && canSplitAt(entry, step.item) ? () => onSplit(step.item) : null}
+						/>
+					) : null,
+				)}
+			</ol>
+		</section>
 	);
 };
 
@@ -322,7 +376,6 @@ export const EntryView = ({ address, workstream, paused }: EntryViewProps) => {
 	}
 
 	const { entry, removed: isRemoved } = data;
-	const items = new Map(entry.items.map((item) => [item.seq, item]));
 	const unread = describeUnread(entry);
 	const isWaiting = !isRemoved && (entry.unread > 0 || entry.closing);
 	const why = isWaiting ? describePaused(paused) : null;
@@ -352,28 +405,13 @@ export const EntryView = ({ address, workstream, paused }: EntryViewProps) => {
 						))}
 					</section>
 				)}
-				{entry.steps.length > 0 && (
-					<section>
-						<h4 className="cl-h">What changed</h4>
-						<ol className="cl-steps">
-							{entry.steps.map((step, index) => (
-								<StepRow
-									key={`${step.item}-${index}`}
-									step={step}
-									item={items.get(step.item)}
-									at={at}
-									now={now}
-									openMoment={openMoment}
-									onSplit={
-										!isRemoved && canSplitAt(entry, step.item)
-											? () => run('split', { item: String(step.item) })
-											: null
-									}
-								/>
-							))}
-						</ol>
-					</section>
-				)}
+				<Steps
+					entry={entry}
+					at={at}
+					now={now}
+					openMoment={openMoment}
+					onSplit={isRemoved ? null : (item) => run('split', { item: String(item) })}
+				/>
 				<Recorded items={entry.items} now={now} />
 				{entry.conversations.length > 0 && (
 					<section className="cl-stack">

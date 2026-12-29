@@ -239,6 +239,9 @@ button.cl-card:disabled {
 	font: inherit;
 	font-weight: 500;
 }
+.cl-fold {
+	margin-bottom: 6px;
+}
 .cl-messages {
 	display: flex;
 	flex-direction: column;

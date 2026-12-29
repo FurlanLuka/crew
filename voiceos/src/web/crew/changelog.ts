@@ -210,6 +210,14 @@ const PAUSED: Record<string, string> = {
 export const describePaused = (paused: string): string | null =>
 	paused ? (PAUSED[paused] ?? PAUSED.error ?? null) : null;
 
+// A long piece of work opens on what happened last, so that what is under its steps stays in reach.
+// A few too many are shown: folding them would save less than it hides.
+const STEPS_SHOWN = 5;
+const STEPS_UNFOLDED = 8;
+
+export const countFoldedSteps = (steps: number): number =>
+	steps > STEPS_UNFOLDED ? steps - STEPS_SHOWN : 0;
+
 // --- Conversations held before the changelog ---
 
 export const isReadingEarlier = (list: ChangelogList | null): boolean =>

@@ -86,6 +86,37 @@ describe('the changelog', () => {
 		await context.close();
 	});
 
+	it('a long entry → its last steps, the earlier ones folded until asked for', async () => {
+		const entry = entriesOf(FRONT).find((each) => each.n === 1);
+		const [step] = entry?.steps ?? [];
+
+		if (!entry || !step) {
+			throw new Error('the seed has steps');
+		}
+
+		entry.steps = Array.from({ length: 40 }, (_, index) => ({
+			...step,
+			text: `Step ${index + 1}.`,
+		}));
+		const { context, page, list } = await openChangelog({ width: 390, height: 800 });
+
+		await list.getByRole('button', { name: 'Phone alerts for asks' }).click();
+		const card = entryCard(page);
+
+		await card.getByText('Step 40.', { exact: true }).waitFor();
+		expect(await card.locator('.cl-step').count()).toBe(5);
+		await shoot(page, 'folded-390');
+		const fold = card.getByRole('button', { name: '35 earlier steps' });
+
+		await fold.click();
+		await card.getByText('Step 1.', { exact: true }).waitFor();
+		expect(await card.locator('.cl-step').count()).toBe(40);
+		expect(await listOverflow(page)).toEqual([]);
+		await fold.click();
+		expect(await card.locator('.cl-step').count()).toBe(5);
+		await context.close();
+	});
+
 	it('open in the conversation → the stream scrolled to the words and marked', async () => {
 		const [first] = h.server.store.state.sessions[FRONT]?.stream ?? [];
 		const [item] = entriesOf(FRONT).find((entry) => entry.n === 1)?.items ?? [];

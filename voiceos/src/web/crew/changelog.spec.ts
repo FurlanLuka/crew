@@ -6,6 +6,7 @@ import {
 	type ChangelogList,
 	type EarlierConversations,
 	describeBackfill,
+	countFoldedSteps,
 	describeUnreadable,
 	isReadingEarlier,
 	listEarlierSpans,
@@ -276,5 +277,16 @@ describe('earlier conversations', () => {
 		expect(describeUnreadable({ ...over, read: 12, failed: 0 })).toBeNull();
 		expect(describeUnreadable({ ...over, left: 1 })).toBeNull();
 		expect(describeUnreadable(null)).toBeNull();
+	});
+});
+
+describe('countFoldedSteps', () => {
+	it.each([
+		[0, 0],
+		[8, 0],
+		[9, 4],
+		[40, 35],
+	])('%i steps → %i folded away', (steps, folded) => {
+		expect(countFoldedSteps(steps)).toBe(folded);
 	});
 });

@@ -502,7 +502,8 @@ is written. A side question does not close it, and is left out of the changelog.
 
 Open an entry for:
 
-- **What changed**: the steps, in order, with the commits and pull requests that came out of it.
+- **What changed**: the steps, in order, with the commits and pull requests that came out of it. A long entry shows
+  the last five, with the earlier ones folded above them.
 - **Everything recorded**: your words, what the session told you, commits, pull requests and sub-agents, as they
   came. Very long ones are cut at 8,000 characters.
 - **Conversations**: each session and task it happened in. **Open in the conversation** goes to that moment. When
