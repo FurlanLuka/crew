@@ -20,7 +20,6 @@ func TestParseQueryArgsRefuses(t *testing.T) {
 		{[]string{"logs", "--limit=5"}, "unknown flag --limit=5"},
 		{[]string{"logs", "--around=30s"}, "unknown flag --around=30s"},
 		{[]string{"debug-notes", "--cat=router"}, "unknown flag --cat=router"},
-		{[]string{"notes", "--until=1h"}, "unknown flag --until=1h"},
 		{[]string{"logs", "--lines=0"}, "--lines needs a positive number"},
 		{[]string{"logs", "--lines=1001"}, "--lines at most 1000"},
 		{[]string{"logs", "--lines=ten"}, "--lines needs a positive number"},
@@ -31,8 +30,6 @@ func TestParseQueryArgsRefuses(t *testing.T) {
 		{[]string{"logs", "extra"}, "unexpected argument 'extra'"},
 		{[]string{"debug-notes", "show"}, "say which note"},
 		{[]string{"debug-notes", "show", "abc"}, "a note is its number"},
-		{[]string{"notes", "store-front", "--all"}, "one workspace, or --all"},
-		{[]string{"notes", "a", "b"}, "one workspace, or --all"},
 	}
 	for _, c := range cases {
 		_, err := parseQueryArgs(c.args, queryClock)
@@ -51,7 +48,7 @@ func TestParseQueryArgs(t *testing.T) {
 		!reflect.DeepEqual(q.filter.Cats, []string{"router", "kernel"}) || !reflect.DeepEqual(q.machines, []string{"vm1", "main"}) {
 		t.Fatalf("got %+v", q)
 	}
-	defaults := map[string]int{"logs": 80, "debug-notes": 20, "notes": 20}
+	defaults := map[string]int{"logs": 80, "debug-notes": 20}
 	for kind, n := range defaults {
 		q, err := parseQueryArgs([]string{kind}, queryClock)
 		if err != nil || q.lines != n {
@@ -80,8 +77,6 @@ func TestQueryArgv(t *testing.T) {
 			[]string{"voice", "logs", "--since=2026-09-30T08:02:00Z", "--until=2026-09-30T08:05:00Z", "--cat=a,b", "--level=error", "--grep=x y", "--lines=5", "--machine=vm1", "--exclude=main", "--json"}},
 		{[]string{"debug-notes", "--grep=plan"}, false, []string{"voice", "debug-notes", "--grep=plan", "--lines=20"}},
 		{[]string{"debug-notes", "show", "3", "--around=90s"}, true, []string{"voice", "debug-notes", "show", "3", "--around=1m30s", "--json"}},
-		{[]string{"notes", "Store Front", "--since=3d"}, false, []string{"voice", "notes", "Store Front", "--since=2026-09-27T08:30:00Z", "--lines=20"}},
-		{[]string{"notes", "--all"}, false, []string{"voice", "notes", "--all", "--lines=20"}},
 	}
 	for _, c := range cases {
 		q, err := parseQueryArgs(c.args, queryClock)
@@ -137,17 +132,17 @@ func TestRelayOutcome(t *testing.T) {
 		want  outcome
 	}{
 		{"logs answered", queryLogs, ok, nil, outcome{false, "! vm2 unreachable\n", 3}},
-		{"notes answered", queryNotes, ok, nil, outcome{false, "! vm2 unreachable\n", 3}},
+		{"debug notes answered", queryDebugNotes, ok, nil, outcome{false, "! vm2 unreachable\n", 3}},
 		{"logs, no main", queryLogs, noMain, nil, outcome{true, "! the main is not connected; showing only this machine's logs\n", 0}},
-		{"notes, no main", queryNotes, noMain, nil, outcome{false, "Error: the main is not connected — notes and debug notes live on the main\n", 1}},
+		{"debug notes, no main", queryDebugNotes, noMain, nil, outcome{false, "Error: the main is not connected — debug notes live on the main\n", 1}},
 		{"logs, timeout", queryLogs, timeout, nil, outcome{true, "! the main did not answer in 30s; showing only this machine's logs\n", 0}},
-		{"notes, timeout", queryNotes, timeout, nil, outcome{false, "Error: the main did not answer in 30s — notes and debug notes live on the main\n", 1}},
+		{"debug notes, timeout", queryDebugNotes, timeout, nil, outcome{false, "Error: the main did not answer in 30s — debug notes live on the main\n", 1}},
 		{"logs, the main refused", queryLogs, refused, nil, outcome{false, "Error: output over 2 MB; narrow the filters\n", 1}},
-		{"notes, the main refused", queryNotes, refused, nil, outcome{false, "Error: output over 2 MB; narrow the filters\n", 1}},
+		{"debug notes, the main refused", queryDebugNotes, refused, nil, outcome{false, "Error: output over 2 MB; narrow the filters\n", 1}},
 		{"logs, no query socket", queryLogs, voice.QueryReply{}, voice.ErrNoQuerySocket, outcome{true, "! restart the remote daemon with crew server remote\n", 0}},
-		{"notes, no query socket", queryNotes, voice.QueryReply{}, voice.ErrNoQuerySocket, outcome{false, "Error: the remote daemon cannot ask the main; restart the remote daemon with crew server remote — notes and debug notes live on the main\n", 1}},
+		{"debug notes, no query socket", queryDebugNotes, voice.QueryReply{}, voice.ErrNoQuerySocket, outcome{false, "Error: the remote daemon cannot ask the main; restart the remote daemon with crew server remote — debug notes live on the main\n", 1}},
 		{"logs, another dial error", queryLogs, voice.QueryReply{}, dialErr, outcome{true, "! dial unix query.sock: permission denied; showing only this machine's logs\n", 0}},
-		{"notes, another dial error", queryNotes, voice.QueryReply{}, dialErr, outcome{false, "Error: dial unix query.sock: permission denied — notes and debug notes live on the main\n", 1}},
+		{"debug notes, another dial error", queryDebugNotes, voice.QueryReply{}, dialErr, outcome{false, "Error: dial unix query.sock: permission denied — debug notes live on the main\n", 1}},
 	}
 	for _, c := range cases {
 		fallback, stderr, code := relayOutcome(c.kind, c.reply, c.err)

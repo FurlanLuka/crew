@@ -19,7 +19,8 @@ record with its own repos; **main session** is the workstream's one session with
 checkout and dev servers; **task** is `<ref>#<n>`. The old command words (`project`,
 `workspace`, `worktree`, `chat`) stay as aliases (`oldWordNote`, one note at a tty) and their
 7.x `--json` shapes stay pinned by goldens, because a 7.x Voice OS keeps calling the new binary
-until it restarts.
+until it restarts. `voice discord` and `voice notes` are the exception: removed, so it gets a usage
+error for them.
 
 - **Repo** — a git repo in the global pool (`~/.crew/projects.json`): name, path, dev servers,
   **bindings**, an optional **setup** command and an optional **env command** (`EnvCmd`,
@@ -442,7 +443,7 @@ until it restarts.
   (`os/settings/PhoneSettings.tsx`, `your-phone.ts`) is the QR code, the Tailscale checklist and Revoke, each a
   crew command.
   **Queries** (`cmd_server_query.go`, `internal/voice/query*.go`, `remote_query.go`): `crew server
-  logs|debug-notes [show <n>]|notes` are read-only, `parseQueryArgs` pure (unknown flags fail,
+  logs|debug-notes [show <n>]` are read-only, `parseQueryArgs` pure (unknown flags fail,
   times made absolute UTC where typed, `--lines` 1–1000), the path by `DecideRole` (`--local` →
   cockpit = main → daemon = remote → machines.json = main → alone). The main reads its own
   rotated log (`RotatedFiles`: base, `.1`…`.5`, all opened before any is read; `ts` prefix compared
@@ -451,8 +452,7 @@ until it restarts.
   `classifyRemote` answered / older crew / unreachable), merged by time (`GatherLogs`). A remote
   asks the main through `~/.crew/voiceos/remote/query.sock` (`AskMain`: one line each way, 35 s),
   relays its stdout, stderr and code verbatim; with no main, logs fall back to its own files and
-  notes fail. `main` is a reserved machine id. The notes key rule (`ToNotesKey`) and the socket
-  lines are pinned by `voiceos/test/fixtures/shared/`.
+  debug notes fail. `main` is a reserved machine id. The socket lines are pinned by `voiceos/test/fixtures/shared/`.
   **Typed words** go to the session they were typed to and nowhere else: `planTypedSend`
   (`state/typed-send.ts`, pure, behind `api/act.ts`). "By the way"/"btw" to a working or blocked
   session asks aside (`state/delivery.ts`, `decideDelivery`). Typed words never answer what a session
@@ -665,8 +665,8 @@ until it restarts.
   `/reload-plugins [force]`, `/reload-skills`, `/model`, `/mode`, `/stop`, `/debug <text>` (a
   `save_debug_note` action: the note plus a snapshot of the page into `logs/debug-notes.jsonl`),
   `/update` and `/restart` (the `update` and `server_restart` commands on the main); a `/debug` note
-  takes up to `MAX_TEXT_CHARS`, like the box. **Notes** are read-only: nothing in the server reads or
-  writes them, and `crew server notes` reads the `notes/` earlier builds saved.
+  takes up to `MAX_TEXT_CHARS`, like the box. The `notes/` folder earlier builds saved by voice
+  is the developer's: nothing reads, writes or deletes it.
   **Plain sessions** are folder workstreams of the chat project (`workspace/chats.go`:
   `ChatProject`, `AddChat`, `RemoveChat`, `ListChats`): ref `chat/<id>`, `Dir` set, no repos, the
   given name in `Title`. `crew chat add [--dir] [--name]` / `chat rm` / `ls chats` (`cmd_chat.go`)

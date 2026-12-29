@@ -1,20 +1,18 @@
-// What a remote may run on the main: reading the server's logs, notes and debug notes, and nothing
+// What a remote may run on the main: reading the server's logs and debug notes, and nothing
 // that changes anything. Never --local: the main answers for every machine. Pure.
 
-type QueryKind = 'logs' | 'debug-notes' | 'debug-notes show' | 'notes';
+type QueryKind = 'logs' | 'debug-notes' | 'debug-notes show';
 
 // Mirrors queryFlags in crew/cmd_voice_query.go: the two change together. --json is global.
 const QUERY_FLAGS: Record<QueryKind, string[]> = {
 	logs: ['--since', '--until', '--cat', '--level', '--grep', '--lines', '--machine', '--exclude'],
 	'debug-notes': ['--since', '--until', '--grep', '--lines'],
 	'debug-notes show': ['--around'],
-	notes: ['--since', '--grep', '--lines', '--all'],
 };
 
-const BARE_FLAGS = new Set(['--all']);
 const MAX_QUERY_LINES = 1000;
 
-const COMMANDS = new Set(['logs', 'debug-notes', 'notes']);
+const COMMANDS = new Set(['logs', 'debug-notes']);
 
 const isFlagAllowed = (kind: QueryKind, arg: string): boolean => {
 	if (arg === '--json') {
@@ -27,10 +25,6 @@ const isFlagAllowed = (kind: QueryKind, arg: string): boolean => {
 
 	if (!QUERY_FLAGS[kind].includes(name)) {
 		return false;
-	}
-
-	if (BARE_FLAGS.has(name)) {
-		return value === null;
 	}
 
 	if (name === '--lines') {
@@ -52,8 +46,6 @@ const arePositionalsAllowed = (kind: QueryKind, positionals: string[]): boolean 
 			return positionals.length === 0;
 		case 'debug-notes show':
 			return positionals.length === 1 && /^\d+$/.test(positionals[0] ?? '');
-		case 'notes':
-			return positionals.length <= 1;
 	}
 };
 

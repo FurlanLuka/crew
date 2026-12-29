@@ -75,11 +75,9 @@ func RetiredFiles() []string {
 
 func LogFile() string { return filepath.Join(Dir(), "logs", "voiceos.log") }
 
-// DebugNotesFile and NotesDir live on the main, where the server writes them
+// DebugNotesFile lives on the main, where the server writes it
 // (voiceos/src/config.ts).
 func DebugNotesFile() string { return filepath.Join(Dir(), "logs", "debug-notes.jsonl") }
-
-func NotesDir() string { return filepath.Join(Dir(), "notes") }
 
 // keptLogs is how many rotated files the server keeps beside a log (voiceos/src/log.ts).
 const keptLogs = 5

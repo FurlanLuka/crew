@@ -50,7 +50,7 @@ to it? [Working in Chat](../tutorials/2-chat.md) walks through it step by step, 
 - [Confirmations](#confirmations)
 - [Dictating a message](#dictating-a-message)
 - [News](#news)
-- [Notes and debug notes](#notes-and-debug-notes)
+- [Debug notes](#debug-notes)
 - [Discord](#discord)
 - [On a phone or tablet](#on-a-phone-or-tablet)
 - [Other machines](#other-machines)
@@ -712,7 +712,7 @@ words go to the session on screen. A tab you just closed counts for five more mi
 back; after that nothing is written. The session you are talking to says its own lines instead, as it writes
 them ([Talking to a session](#talking-to-a-session)).
 
-## Notes and debug notes
+## Debug notes
 
 **Debug notes** are for when Chat itself gets something wrong: a stream that stopped updating,
 an answer that went to the wrong card, a button that did nothing. Type `/debug` and what went wrong
@@ -722,18 +722,12 @@ note is saved with a snapshot of the moment (the sessions with their status and 
 what was waiting) to `~/.crew/voiceos/logs/debug-notes.jsonl`, next to the log.
 Include them if you report a bug.
 
-**Notes** are the ideas and reminders you took by voice in earlier releases, kept per project in
-plain Markdown files (`~/.crew/voiceos/notes/<project>.md`, general ones in `_general.md`). Nothing
-writes new ones now, and the page has no notes view; ask a session to read the file when you want
-to work from one.
+Read them from a terminal, or have an agent read them:
 
-Read both from a terminal, or have an agent read them:
-
-- `crew server notes store-front` · `crew server notes` (general) · `crew server notes --all`
 - `crew server debug-notes` lists the debug notes, numbered; `crew server debug-notes show 3` prints
   one whole, then the log around it (`--around=2m` for more).
 
-Notes and debug notes live on the main. On a remote these commands ask the main through the link.
+Debug notes live on the main. On a remote these commands ask the main through the link.
 
 ## Discord
 
@@ -906,7 +900,6 @@ to the release.
 | `crew server status` | Prints `up`, `up (not answering)` or `down`, with the port and both links. |
 | `crew server logs [--since=…] [--level=…] [--machine=…]` | The log of every machine, filtered and merged by time (80 lines by default). See [Reading the log](#troubleshooting). |
 | `crew server debug-notes [show <n>]` | Lists your debug notes, or prints one with the log around it. |
-| `crew server notes [<project>\|--all] [--since=] [--grep=] [--lines=<n>]` | Prints your notes. |
 | `crew server keys` | Shows which keys are set and where (never their values): `soniox`, `jev` and `anthropic`. |
 | `crew server keys set <soniox\|jev\|anthropic>` | Sets a key from stdin, for example `pbpaste \| crew server keys set soniox`. Only Soniox is asked for: it is what dictation needs. Talking to Chat takes `jev` and `anthropic` beside it; `crew server keys` lists both as optional. |
 | `crew server machines [ls\|add\|rm\|rename]` | Manages the other machines. |
@@ -950,7 +943,7 @@ workstreams and workspaces are projects.
 | `~/.crew/voiceos/state.json` | The port and pid crew tracks, and each machine's last status. |
 | `~/.crew/voiceos/sessions.json` | Which Claude Code conversation each session resumes. There is no time limit: a session keeps its conversation until you clear it or Claude Code no longer has it. |
 | `~/.crew/voiceos/active.json`, `names.json`, `modes.json`, `groups.json` | Your active sessions, session names, each session's permission mode and your groups. |
-| `~/.crew/voiceos/notes/` | Your notes from earlier releases, one Markdown file per project. |
+| `~/.crew/voiceos/notes/` | Notes you took by voice in earlier releases, one Markdown file per project. crew no longer reads them; they are yours to keep or delete. |
 | `~/.crew/tasks/`, `~/.crew/tools.json` | crew's own records of the tasks and tools Chat shows (`crew task ls`, `crew tool ls`). Each task's scratch copy is under `~/.crew/tasks/scratch/`. |
 | `~/.crew/voiceos/media/` | Images sessions showed, kept for 30 days. |
 | `~/.crew/voiceos/attachments/` | Files you attached, kept for 30 days. |

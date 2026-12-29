@@ -185,10 +185,7 @@ another machine):
   (sessions, asks; what was said and heard on notes from earlier builds) and then the main's log within
   `at ± --around` (30s), saying so when that stretch has rotated out. `--json`:
   `{"notes":[{n,at,view,text}]}` / `{"note":{…},"lines":[…]}`.
-- `crew server notes [<workspace>|--all]` — the notes the developer said to earlier builds (bare: the
-  general ones; a workspace any way the server named it); nothing adds to them now. `--json`:
-  `{"notes":[{workspace,at,text}]}`.
 
-Notes and debug notes live on the main; on a remote they come through the link and fail with the
+Debug notes live on the main; on a remote they come through the link and fail with the
 reason (exit 1) when the main is not connected. Unknown flags are an error. Start from a debug
 note: `crew server debug-notes`, then `show <n>`, then widen with `crew server logs --since=… --until=…`.

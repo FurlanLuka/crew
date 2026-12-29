@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// The pure half of crew server logs|debug-notes|notes: times, filters and the
+// The pure half of crew server logs|debug-notes: times, filters and the
 // parsers of what the server writes. Reading files is query_read.go.
 
 var agoPattern = regexp.MustCompile(`^(?:(\d+)d)?(.*)$`)
@@ -96,7 +96,7 @@ var levelRank = map[string]int{"debug": 0, "info": 1, "warn": 2, "error": 3}
 // Levels is the order --level reads: a level means it and every one after it.
 var Levels = []string{"debug", "info", "warn", "error"}
 
-// LogFilter is what every query filters by; debug notes and notes use the parts they have.
+// LogFilter is what every query filters by; debug notes use the parts they have.
 type LogFilter struct {
 	Since, Until time.Time // zero: open
 	Cats         []string

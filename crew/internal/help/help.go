@@ -963,7 +963,7 @@ var Root = CommandInfo{
 		{
 			Name:         "server",
 			Description:  "crew's server: one process serving crew's page, Chat, where the Claude Code sessions of every workstream are clicked, typed or talked to, with Setup, the session that sets crew up on every machine, and cards for workstreams, repos, machines and settings. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads crew's server from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Chat needs no key to click and type in. A Soniox key adds dictation: Settings → Voice or crew server keys set takes it (on stdin), and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set also takes the two keys that talking to Chat needs beside it, jev (picks what your words do) and anthropic (fills in names and answers and words the news, checked like soniox), neither of them ever asked for: Chat works without them. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.",
-			Usage:        "crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]",
+			Usage:        "crew server [start|stop|restart|status|logs|debug-notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]",
 			OutputFormat: "<up|up (not answering)|down>\\t<port>\\t<localhost url>\\t<proxy url>",
 			Notes: []string{
 				"crew voice … is the same command under its old name, kept for good (crew's server and older machines call it); bare crew voice still starts the server. At a terminal it notes the new name on stderr.",
@@ -1070,20 +1070,6 @@ var Root = CommandInfo{
 							Examples: []string{"crew server debug-notes show 3", "crew server debug-notes show 3 --around=2m --json"},
 						},
 					},
-				},
-				{
-					Name:         "notes",
-					Description:  "The notes said to crew's server in earlier builds (\"note for store front: …\"), one list per project; nothing adds to them now. Bare, the general notes; a project is named as crew's server names it (any case, spaces become dashes); --all lists every project's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.",
-					Usage:        "crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]",
-					OutputFormat: "<workspace>\\t<date time>\\t<text>",
-					Flags: []FlagInfo{
-						{Name: "--all", Description: "Every workspace with notes, one after another"},
-						{Name: "--since=<when>", Description: "As on logs"},
-						{Name: "--grep=<text>", Description: "Notes holding this text, any case"},
-						{Name: "--lines=<n>", Description: "The newest n, per workspace with --all (at most 1000)", Default: "20"},
-					},
-					Notes:    []string{"--json: {\"notes\":[{workspace,at,text}]}. A note's time is the main's local clock."},
-					Examples: []string{"crew server notes store-front", "crew server notes", "crew server notes --all --since=3d"},
 				},
 				{
 					Name:         "remote",
