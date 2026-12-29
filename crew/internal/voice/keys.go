@@ -79,8 +79,14 @@ func KeyPath(name string) string { return filepath.Join(KeysDir(), name+".key") 
 
 // RemovePushFile forgets the phones that get notifications: their addresses and the keys that reach
 // them. It sits beside the API keys, outside ~/.crew.
-func RemovePushFile() error {
-	err := os.Remove(filepath.Join(KeysDir(), "push.json"))
+func RemovePushFile() error { return removeBesideKeys("push.json") }
+
+// RemoveDiscordToken deletes the bot's token an earlier crew kept: nothing reads it any more, and it
+// works until the bot is revoked.
+func RemoveDiscordToken() error { return removeBesideKeys("discord.key") }
+
+func removeBesideKeys(name string) error {
+	err := os.Remove(filepath.Join(KeysDir(), name))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}

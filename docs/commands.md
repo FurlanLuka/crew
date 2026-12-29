@@ -1533,7 +1533,7 @@ Stop every dev server and crew's server, and remove the crew binary. ~/.crew —
 crew uninstall [--purge] [--yes]
 ```
 
-- `--purge` — Also remove every workspace's checkouts, ~/.crew and the phones that get notifications. Uncommitted work in checkouts is lost; the API keys in ~/.config/crew-voiceos stay.
+- `--purge` — Also remove every workspace's checkouts, ~/.crew, the phones that get notifications and the bot token of an earlier Discord setup. Uncommitted work in checkouts is lost; the API keys in ~/.config/crew-voiceos stay.
 - `--yes` — Skip the confirmation prompt
 
 ```bash

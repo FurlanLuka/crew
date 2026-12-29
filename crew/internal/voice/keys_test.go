@@ -282,26 +282,30 @@ func TestKeys_TheRetiredKeysAreRefused(t *testing.T) {
 	}
 }
 
-func TestRemovePushFile_ForgetsThePhonesAndKeepsTheKeys(t *testing.T) {
-	isolateKeys(t)
+func TestRemoveBesideKeys_TakesItsFileAndKeepsTheKeys(t *testing.T) {
+	for name, remove := range map[string]func() error{"push.json": RemovePushFile, "discord.key": RemoveDiscordToken} {
+		t.Run(name, func(t *testing.T) {
+			isolateKeys(t)
 
-	if err := RemovePushFile(); err != nil {
-		t.Fatalf("with no file: %v", err)
-	}
-	if err := SaveKey("soniox", "kept"); err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(KeysDir(), "push.json")
-	if err := os.WriteFile(file, []byte("{}"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := RemovePushFile(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(file); !os.IsNotExist(err) {
-		t.Errorf("push.json is still there: %v", err)
-	}
-	if got := readKey("soniox"); got != "kept" {
-		t.Errorf("the Soniox key is %q", got)
+			if err := remove(); err != nil {
+				t.Fatalf("with no file: %v", err)
+			}
+			if err := SaveKey("soniox", "kept"); err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(KeysDir(), name)
+			if err := os.WriteFile(file, []byte("{}"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := remove(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(file); !os.IsNotExist(err) {
+				t.Errorf("%s is still there: %v", name, err)
+			}
+			if got := readKey("soniox"); got != "kept" {
+				t.Errorf("the Soniox key is %q", got)
+			}
+		})
 	}
 }
