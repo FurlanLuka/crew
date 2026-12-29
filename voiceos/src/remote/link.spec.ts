@@ -675,12 +675,21 @@ describe('a remote over a link', () => {
 	});
 
 	it('a remote too old for typed commands → "remote_outdated" with its version, for the page', async () => {
-		const { host } = startHost({ version: 'test' });
+		const calls: string[][] = [];
+		const { host } = startHost({
+			version: 'test',
+			runCrew: async (args) => {
+				calls.push(args);
+
+				return { code: 0, stdout: '{}', stderr: '' };
+			},
+		});
 
 		await host.refreshWorktrees();
 
 		// An older release's call schema strips the field it does not know, then judges args alone;
-		// a timeout past its 5-minute cap fails that schema, and it drops the whole line.
+		// a timeout past its 5-minute cap, or args past 20 of 1000 characters, fails that schema, and it
+		// drops the whole line.
 		const older = {
 			connect: (connection: Parameters<RemoteHost['connect']>[0]) => {
 				const end = host.connect(connection);
@@ -693,7 +702,10 @@ describe('a remote over a link', () => {
 						if (message.type === 'call') {
 							delete message.command;
 
-							if (Number(message.timeoutMs) > 300_000) {
+							const args = message.args as string[];
+							const isTooLong = args.length > 20 || args.some((arg) => arg.length > 1000);
+
+							if (Number(message.timeoutMs) > 300_000 || isTooLong) {
 								return;
 							}
 						}
@@ -715,6 +727,10 @@ describe('a remote over a link', () => {
 		expect(failure).toBeInstanceOf(CallFailure);
 		expect(failure).toMatchObject({ reason: 'remote_outdated', version: 'test' });
 		expect((failure as Error).message).toContain('it updates from this Mac');
+
+		// What its allow-list takes still goes in full.
+		await links.get('vm1')?.runCommand({ type: 'dev_start', ref: 'store/wrk1' });
+		expect(calls).toEqual([['dev', 'start', 'store/wrk1', '--json']]);
 
 		// A ten-minute command is refused as fast: the wire timeout stays inside the old schema.
 		const startedAt = Date.now();
