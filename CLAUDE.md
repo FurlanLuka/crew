@@ -80,8 +80,8 @@ cd voiceos && bun run check && bun run typecheck && bunx tsc --noEmit && bun tes
 ```
 
 - Name the folders: a bare `bun test` also picks up the live tests.
-- After editing a CLAUDE.md, `skills/` or `voiceos/testdata/`, add `-count=1`: Go's test cache does not see files
-  outside `crew/`.
+- Go's test cache does not see files outside `crew/`. After editing a CLAUDE.md, `skills/`, `docs/commands.md` or
+  anything the server's tests share, add `-count=1`.
 - `bun evals/run.ts` and `test/live` cost money. Never run them unasked, never in CI.
 - Live checks run under a throwaway `HOME` with its own `TMUX_TMPDIR`, or `crew server stop` stops the real server.
   `CONTRIBUTING.md` has the lines.
