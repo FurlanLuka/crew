@@ -32,8 +32,8 @@ crew changelog backfill <ref> [--since=<date|30d>] [--dry-run|--stop]
 
 Every word of a search has to be there, in any case. It covers the session's own workstream (or
 `--in`), its project with `--project`, everything on this machine with `--all`; start narrow and
-widen when nothing matches. `ls` ends with a line when earlier conversations are being read, and one
-when summaries wait. Inside a session `ls` and `search` know the workstream (`CREW_REF`).
+widen when nothing matches. `ls` ends with a line when earlier conversations are being read or some
+could not be, and one when summaries wait. Inside a session `ls` and `search` know the workstream (`CREW_REF`).
 
 The entries are the developer's record: correct one only when they ask. Each correction can be
 taken back once (`undo`; `--change=<id>` from its `--json` refuses when something else was corrected

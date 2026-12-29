@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/debug"
@@ -72,10 +73,10 @@ type Worktree struct {
 	// would read as an id.
 	Title string `json:"title,omitempty"`
 	// Created is when it was made (missing on one from before 8.4, but for a
-	// folder's), and Named when a rename gave it the name it has: what happened
-	// in a folder of that name before then was another workstream's.
+	// folder's), and Named when a rename gave it each name it took that way: what
+	// happened in a folder of that name before then was another workstream's.
 	Created   string            `json:"created,omitempty"`
-	Named     string            `json:"named,omitempty"`
+	Named     map[string]string `json:"named,omitempty"`
 	Overrides map[string]string `json:"overrides,omitempty"`
 	// Ports remembers the port each dev server was bound to, keyed
 	// "project/server", so a worktree keeps its ports across restarts.
@@ -222,7 +223,7 @@ func Create(name string) error {
 	}
 	ws := &Workspace{
 		Name:      name,
-		Worktrees: []Worktree{{Name: DefaultWorktree}},
+		Worktrees: []Worktree{{Name: DefaultWorktree, Created: time.Now().UTC().Format(time.RFC3339)}},
 	}
 	return Save(ws)
 }

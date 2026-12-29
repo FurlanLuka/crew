@@ -8,7 +8,6 @@ import { describeRefusal, isOk } from './api.js';
 import type { CrewMachine } from './everywhere.js';
 import type { MachineRead } from './use-crew-everywhere.js';
 
-export type { EntryState };
 export type SearchScope = 'workstream' | 'project' | 'all';
 
 export interface EntryLink {
@@ -214,8 +213,7 @@ export const describeUnread = (entry: ChangelogEntry): string | null =>
 const PAUSED: Record<string, string> = {
 	limit: "Summaries wait: your Claude plan's limit is reached. What you do is still recorded.",
 	login: 'Summaries wait: Claude Code is not signed in. What you do is still recorded.',
-	missing:
-		'Summaries wait: there is no Claude Code on this machine. What you do is still recorded.',
+	missing: 'Summaries wait: there is no Claude Code on its machine. What you do is still recorded.',
 	error:
 		'Summaries wait: Claude did not answer. crew tries again by itself, and what you do is still recorded.',
 };
@@ -243,10 +241,10 @@ export const describeBackfill = ({ total, read, failed }: Backfill, isPaused: bo
 		failed > 0 ? `, ${failed} could not be` : '',
 	].join('');
 
-// Once it is over: the history would pass for complete.
 export const countUnreadable = (backfill: Backfill | null): number =>
 	backfill?.unreadable ?? backfill?.failed ?? 0;
 
+// Once it is over: the history would pass for complete.
 export const describeUnreadable = (backfill: Backfill | null): string | null => {
 	const count = countUnreadable(backfill);
 

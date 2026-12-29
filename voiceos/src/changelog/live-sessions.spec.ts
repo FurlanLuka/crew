@@ -24,9 +24,11 @@ const REPLY = '<spoken>Alerts ring.</spoken>\n<work is="same"/>\n\nTried on a ph
 const startSession = async ({ resumes = false }: { resumes?: boolean } = {}) => {
 	const told: ChangelogEvent[] = [];
 	const seen: Observation[] = [];
+	const { promise: resumeFails, resolve: failResume } = Promise.withResolvers<void>();
 	const fake = createFakeQuery({
 		isInitLate: true,
 		failResume: resumes,
+		resumeFails,
 		work: () => [
 			{ type: 'stream_event', event: { type: 'content_block_start' } },
 			...REPLY.split(/(?=[ >])/).map((text) => ({
@@ -69,6 +71,7 @@ const startSession = async ({ resumes = false }: { resumes?: boolean } = {}) => 
 		told,
 		seen,
 		fake,
+		failResume,
 		send: async (text: string, more: { note?: string; isInfo?: true } = {}) => {
 			await manager.handle({ type: 'worker_send', ref: REF, text, ...more });
 			await Bun.sleep(15);
@@ -111,6 +114,10 @@ describe('a session under the changelog', () => {
 		const session = await startSession({ resumes: true });
 
 		await session.send('Alert me on the phone');
+		expect(session.fake.sent).toEqual([]);
+		session.failResume();
+		await Bun.sleep(15);
+		expect(session.fake.sent).toHaveLength(1);
 		await session.stop();
 
 		const words = session.told.filter((event) => event.type === 'you');

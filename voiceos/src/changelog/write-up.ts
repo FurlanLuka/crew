@@ -104,8 +104,12 @@ const describeStanding = ({ state, outcome, closing }: WriteUpJob): string => {
 			: `The entry is over already. How it ended: ${quote(outcome) || 'Done'}.`;
 	}
 
-	return closing
-		? 'The entry is over: the sessions moved on to something else.'
+	if (closing) {
+		return 'The entry is over: the sessions moved on to something else.';
+	}
+
+	return state === 'left'
+		? 'The entry was left unfinished: nobody is working on it now.'
 		: 'The entry is still being worked on.';
 };
 

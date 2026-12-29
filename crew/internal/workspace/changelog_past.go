@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -30,10 +31,7 @@ func sessionDirs(ref Ref, wt *Worktree) ([]sessionDir, error) {
 	names := append(append([]string{}, wt.Was...), ref.Worktree)
 	for _, name := range names {
 		as := Ref{Workspace: ref.Workspace, Worktree: name}
-		since := later(changelog.LastRemoved(as.Slug()), wt.Created)
-		if name == ref.Worktree {
-			since = later(since, wt.Named)
-		}
+		since := later(later(changelog.LastRemoved(as.Slug()), wt.Created), wt.Named[name])
 		dirs = append(dirs, sessionDir{changelog.Main, WorktreeDir(as), since})
 		for _, p := range res.Projects {
 			if !p.Direct {
@@ -113,6 +111,30 @@ func EarlierConversations(ref Ref, since time.Time) ([]changelog.Past, error) {
 		return nil, err
 	}
 	return f.Unread(found, since), nil
+}
+
+// UnreadableEarlier is how many of a workstream's conversations no request
+// could read and another could still try: Claude Code deletes old ones, and a
+// repo that left took its own along.
+func UnreadableEarlier(f *changelog.File) int {
+	if len(f.PastFailed) == 0 {
+		return 0
+	}
+	ref, err := ParseRef(f.Ref)
+	if err != nil {
+		return 0
+	}
+	found, err := pastOf(ref)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, p := range f.Unread(found, time.Time{}) {
+		if slices.ContainsFunc(f.PastFailed, func(failed changelog.Past) bool { return failed.Conversation == p.Conversation }) {
+			n++
+		}
+	}
+	return n
 }
 
 // AskEarlier has crew's server read them, and says which.

@@ -225,3 +225,53 @@ func TestEarlierConversations_ANameAnotherGaveUp(t *testing.T) {
 		t.Fatalf("its own name again: %v", got)
 	}
 }
+
+// Two renames on, the name in between is still only its own from when it took it.
+func TestEarlierConversations_ANameInBetween(t *testing.T) {
+	main, other := taskStream(t)
+	claudeKeeps(t)
+	keepConversation(t, WorktreeDir(main), "anothers", time.Now().Add(-time.Hour))
+	if _, _, err := RenameWorktree(main, "dev"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Update(other.Workspace, func(ws *Workspace) error {
+		ws.Worktrees[worktreeIndex(ws, other.Worktree)].Created = ""
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	to, _, err := RenameWorktree(other, main.Worktree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keepConversation(t, WorktreeDir(to), "own", time.Now().Add(time.Minute))
+	if to, _, err = RenameWorktree(to, "billing"); err != nil {
+		t.Fatal(err)
+	}
+	if got := earlier(t, to); !slices.Equal(got, []string{"main:own"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestCreate_SaysWhen(t *testing.T) {
+	setupTestConfig(t)
+	if err := Create("signals"); err != nil {
+		t.Fatal(err)
+	}
+	if ws, err := Load("signals"); err != nil || ws.Worktrees[0].Created == "" {
+		t.Fatalf("%+v, %v", ws, err)
+	}
+}
+
+// Only those another request would try: not one Claude Code deleted, nor one
+// of a folder that is not the workstream's.
+func TestUnreadableEarlier(t *testing.T) {
+	main, _ := taskStream(t)
+	claudeKeeps(t)
+	keepConversation(t, WorktreeDir(main), "there", time.Now().Add(time.Minute))
+	keepConversation(t, t.TempDir(), "elsewhere", time.Now().Add(time.Minute))
+	f := &changelog.File{Ref: main.String(), PastFailed: []changelog.Past{{Conversation: "there"}, {Conversation: "elsewhere"}, {Conversation: "deleted"}}}
+	if n := UnreadableEarlier(f); n != 1 {
+		t.Fatal(n)
+	}
+}

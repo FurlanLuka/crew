@@ -5,15 +5,15 @@ import { z } from 'zod';
 import { readMachine, toLocalRef } from '../../../shared/machine-ref.js';
 import type { MutationResult } from '../../../shared/os-protocol.js';
 import { RECENT_DAYS, RECENT_SINCE } from '../../../shared/earlier.js';
-import { describeEntryState } from '../../../shared/entry-state.js';
+import { describeEntryState, type EntryState } from '../../../shared/entry-state.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import type { SetupCommand } from '../../../crew/commands.js';
 import { countOf } from '../../count.js';
 import { describeRefusal, isOk, runCrew } from '../../crew/api.js';
+import { titleOf } from '../../crew/everywhere.js';
 import {
 	type ChangelogEntry,
 	type ChangelogList,
-	type EntryState,
 	type EarlierConversations,
 	groupEntries,
 	isReadingEarlier,
@@ -21,6 +21,8 @@ import {
 	toEntryId,
 } from '../../crew/changelog.js';
 import { ChangelogCard } from '../changelog/ChangelogCard.js';
+import type { OsClient } from '../client.js';
+import { toCrewMachines } from '../crew/use-crew-machines.js';
 import { noteCorrection } from '../changelog/changelog-store.js';
 import { action, type MaybeAction, param } from '../workspace/define-tool.js';
 import { defineMutation, defineTool } from './kit.js';
@@ -166,10 +168,30 @@ const SAID: Record<
 	continue: (title, where) => `Continuing ${title}. Your next message in ${where} goes to it.`,
 };
 
+// The same name on two machines is two workstreams.
+export const nameSession = async (
+	api: OsClient,
+	{ at, workstream }: Pick<CorrectionFields, 'at' | 'workstream'>,
+): Promise<string> => {
+	if (at === workstream) {
+		return 'the main session';
+	}
+
+	const machine = readMachine(at);
+
+	if (machine === readMachine(workstream)) {
+		return toLocalRef(at);
+	}
+
+	const { machines } = await api.load({ kind: 'machines' });
+
+	return `${toLocalRef(at)} on ${titleOf(toCrewMachines(machines), machine)}`;
+};
+
 export const correctChangelog = defineMutation({
 	name: 'correct-changelog',
 	fields: correctionFields,
-	run: async ({ fields }): Promise<MutationResult> => {
+	run: async ({ fields, api }): Promise<MutationResult> => {
 		const { at, verb, workstream } = fields;
 		const command = toCorrection(fields);
 
@@ -203,7 +225,7 @@ export const correctChangelog = defineMutation({
 		}
 
 		const { n, title, change } = changed.data;
-		const speech = SAID[verb](title, at === workstream ? 'the main session' : toLocalRef(at));
+		const speech = SAID[verb](title, await nameSession(api, fields));
 
 		return {
 			status: 'done',

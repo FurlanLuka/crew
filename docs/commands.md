@@ -1322,7 +1322,7 @@ Output: `<n>\t<in progress|left unfinished|outcome>\t<date>\t<title>`
 
 --json: {ref, removed, paused, backfill, entries: [{n, title, summary, state, outcome, started, updated, done, continues, continued_by, places, unread, closing, active, latest}]}; paused is why no summaries are written just now (limit, login, missing, error), "" when they are; backfill is how far reading earlier conversations is ({at, total, read, failed, left, unreadable}), null when never asked for; unreadable counts those that could not be read and are still there to try
 
-Under the entries, a line when earlier conversations are being read, and one when summaries wait
+Under the entries, a line when earlier conversations are being read or some could not be, and one when summaries wait
 
 ```bash
 crew changelog ls store-front/main

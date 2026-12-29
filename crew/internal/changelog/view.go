@@ -82,15 +82,20 @@ func (f *File) ViewOf(e *Entry, items map[int]Item) View {
 	return v
 }
 
+// stoodAt is when e was done, or else last worked on.
+func (e *Entry) stoodAt() time.Time {
+	if e.Done != nil {
+		return *e.Done
+	}
+	return e.Updated
+}
+
 // Views is every entry for a list: in progress, left, then done, the latest
 // first in each: last worked on, or done. Pure.
 func (f *File) Views(items map[int]Item) []View {
 	out := []View{}
 	entries := recent(f.Entries)
-	sort.SliceStable(entries, func(i, j int) bool {
-		a, b := entries[i].Done, entries[j].Done
-		return a != nil && b != nil && a.After(*b)
-	})
+	sort.SliceStable(entries, func(i, j int) bool { return entries[i].stoodAt().After(entries[j].stoodAt()) })
 	for _, state := range []State{Open, Left, Done} {
 		for _, e := range entries {
 			if e.State == state {

@@ -5,6 +5,8 @@ export interface FakeQueryParams {
 	failResume?: boolean;
 	// Why a resume fails: by default Claude's own "No conversation found"; a kill says something else.
 	resumeError?: string;
+	// When it says so: at once, unless words are to reach it first.
+	resumeFails?: Promise<void>;
 	holdTurns?: boolean;
 	// What a side-answer fork replies; an Error makes the fork throw.
 	sideReply?: unknown[] | Error;
@@ -63,6 +65,7 @@ interface FakeQueryCall {
 export const createFakeQuery = ({
 	failResume = false,
 	resumeError = 'No conversation found with session ID',
+	resumeFails,
 	holdTurns = false,
 	sideReply = [],
 	askOn,
@@ -117,7 +120,10 @@ export const createFakeQuery = ({
 		if (failResume && call.options.resume) {
 			return {
 				[Symbol.asyncIterator]: () => ({
-					next: () => Promise.reject(new Error(resumeError)),
+					next: async () => {
+						await resumeFails;
+						throw new Error(resumeError);
+					},
 				}),
 				interrupt: async () => undefined,
 				setPermissionMode: async () => undefined,

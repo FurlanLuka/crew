@@ -166,8 +166,8 @@ func (r *recorder) marked(ev Event) {
 		r.start(title, ev.At)
 	case "back":
 		r.s.Aside = false
-		if e := r.f.Entry(r.s.Current); e != nil && e.State != Done && e.Continues == ev.Entry && ev.Entry != 0 {
-			// Said again in each message of a turn: it is on what carries that on.
+		if r.carriesOn(ev.Entry) {
+			// Said again in each message of a turn.
 			break
 		}
 		if n := r.goOn(ev.Entry, ev.At); n != 0 {
@@ -179,7 +179,8 @@ func (r *recorder) marked(ev Event) {
 	isElsewhere := ev.Is == "new" || ev.Is == "back"
 	if len(r.s.Waiting) > 0 {
 		if isElsewhere {
-			r.dropPick(r.s.Waiting)
+			r.placeElsewhere()
+			return
 		}
 		r.placeWaiting()
 		return
@@ -189,6 +190,37 @@ func (r *recorder) marked(ev Event) {
 		r.dropPick(r.s.Queued)
 		r.placeQueued()
 	}
+}
+
+// carriesOn: the session is already on what goes on with finished entry n.
+func (r *recorder) carriesOn(n int) bool {
+	e, named := r.f.Entry(r.s.Current), r.f.Entry(n)
+	return e != nil && named != nil && named.State == Done && e.State != Done && e.Continues == n
+}
+
+// placeElsewhere: the reply went to another piece of work than the one picked.
+// Waiting words from before the pick are what it answers; the later ones stay
+// for the pick until a turn has read them (turnEnded).
+func (r *recorder) placeElsewhere() {
+	items := r.s.Waiting
+	at := r.firstForPick(items)
+	if at <= 0 {
+		r.dropPick(items)
+		r.placeWaiting()
+		return
+	}
+	var later []Item
+	now := slices.Clone(items[:at])
+	for _, it := range items[at:] {
+		if it.Kind == You {
+			later = append(later, it)
+		} else {
+			now = append(now, it)
+		}
+	}
+	r.s.Waiting = nil
+	r.s.Queued = append(later, r.s.Queued...)
+	r.place(now)
 }
 
 // dropPick: the words the pick was for went elsewhere, so it is not for later

@@ -302,7 +302,7 @@ describe('why summaries wait', () => {
 		const reasons = ['limit', 'login', 'missing', 'error'];
 
 		expect(new Set(reasons.map(describePaused)).size).toBe(4);
-		expect(describePaused('missing')).toContain('no Claude Code on this machine');
+		expect(describePaused('missing')).toContain('no Claude Code on its machine');
 		expect(describePaused('other')).toBe(describePaused('error'));
 		expect(describePaused('')).toBeNull();
 	});

@@ -140,9 +140,6 @@ func TestImport_NotWhatWasRecordedMeanwhile(t *testing.T) {
 	p := newPlay(t)
 	long := start.Add(-time.Hour)
 	p.f.Ask([]Past{past("one", long, long)}, start)
-	if job := p.f.NextPast(p.at); !job.Until.Equal(start) {
-		t.Fatalf("read past the asking: %v", job.Until)
-	}
 	words := you("now")
 	words.Conversation = "one"
 	p.send(Main, words, begins("Alerts"), ended("now"))

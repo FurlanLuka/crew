@@ -80,7 +80,13 @@ const serve = async (): Promise<void> => {
 	const crew = new CrewAdapter();
 	const startedAt = new Date().toISOString();
 
+	let isStopping = false;
+
 	const writeDaemonFile = (isBusy: boolean): void => {
+		if (isStopping) {
+			return;
+		}
+
 		writeFileSync(
 			remote.daemonFile,
 			JSON.stringify(
@@ -220,6 +226,12 @@ const serve = async (): Promise<void> => {
 	const silenceTimer = setInterval(() => host.dropSilent(), SILENCE_CHECK_MS);
 
 	const shutdown = async (signal: string): Promise<void> => {
+		// The files are the next one's by now: neither a second signal nor a late exit touches them
+		if (isStopping) {
+			return;
+		}
+
+		isStopping = true;
 		log.info('remote shutting down', { signal });
 		clearInterval(pollTimer);
 		clearInterval(silenceTimer);

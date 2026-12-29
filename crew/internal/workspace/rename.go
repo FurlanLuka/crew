@@ -101,10 +101,12 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	moveSlugArtifacts(from, to)
 
 	ws.Worktrees[i].Name = newName
-	ws.Worktrees[i].Named = time.Now().UTC().Format(time.RFC3339)
-	if slices.Contains(ws.Worktrees[i].Was, newName) {
-		// Its own name again: nobody else had it meanwhile (dropReusedNames).
-		ws.Worktrees[i].Named = ""
+	// Its own name again: nobody else had it meanwhile (dropReusedNames).
+	if !slices.Contains(ws.Worktrees[i].Was, newName) {
+		if ws.Worktrees[i].Named == nil {
+			ws.Worktrees[i].Named = map[string]string{}
+		}
+		ws.Worktrees[i].Named[newName] = time.Now().UTC().Format(time.RFC3339)
 	}
 	ws.Worktrees[i].Was = append(ws.Worktrees[i].Was, from.Worktree)
 	if err := Save(ws); err != nil {

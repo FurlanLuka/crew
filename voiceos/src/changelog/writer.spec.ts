@@ -98,6 +98,7 @@ describe('the write-up', () => {
 		expect(buildWriteUpRequest({ ...over, outcome: 'Merged' })).toContain(
 			'The entry is over already. How it ended: Merged.',
 		);
+		expect(buildWriteUpRequest({ ...open, state: 'left' })).toContain('left unfinished');
 		expect(buildWriteUpRequest({ ...over, outcome: 'Unfinished' })).toContain(
 			'the developer closed it, though it was not finished',
 		);
@@ -136,8 +137,8 @@ interface HarnessParams {
 	past?: Record<string, unknown>[];
 	importCode?: number;
 	hasWriteUps?: boolean;
-	// Whether crew says it could not read the workstream's changelog
-	isUnreadable?: () => boolean;
+	// The workstreams or projects crew says it could not read
+	unreadable?: () => string[];
 }
 
 const createWriter = ({
@@ -147,7 +148,7 @@ const createWriter = ({
 	past = [],
 	importCode = 0,
 	hasWriteUps = true,
-	isUnreadable = () => false,
+	unreadable = () => [],
 }: HarnessParams = {}) => {
 	const calls: string[] = [];
 	const imported: Record<string, unknown>[] = [];
@@ -174,8 +175,8 @@ const createWriter = ({
 			code: args[1] === '_write' ? writeCode : 0,
 			stdout: JSON.stringify({
 				write_ups: writeUps,
-				past: isUnreadable() ? [] : past.slice(0, 1),
-				unreadable: isUnreadable() ? ['store-front/main'] : [],
+				past: unreadable().length > 0 ? [] : past.slice(0, 1),
+				unreadable: unreadable(),
 			}),
 			stderr: '',
 		};
@@ -525,24 +526,27 @@ describe('conversations held before the changelog', () => {
 		expect(imported).toMatchObject([{ conversation: 'c1', failed: false }]);
 	});
 
-	it('crew could not look for a moment → what was read is kept', async () => {
-		let isUnreadable = false;
-		const { writer, clock, asked, imported } = createWriter({
-			answers: [SORTED, REFUSED, SORTED],
-			past: [conversation('c1', 121)],
-			hasWriteUps: false,
-			isUnreadable: () => isUnreadable,
-		});
+	it.each(['store-front/main', 'store-front'])(
+		'crew could not read %s for a moment → what was read is kept',
+		async (ref) => {
+			let unreadable: string[] = [];
+			const { writer, clock, asked, imported } = createWriter({
+				answers: [SORTED, REFUSED, SORTED],
+				past: [conversation('c1', 121)],
+				hasWriteUps: false,
+				unreadable: () => unreadable,
+			});
 
-		await writer.look();
-		clock.now += PAST_WAIT_MS;
-		isUnreadable = true;
-		await writer.look();
-		isUnreadable = false;
-		await writer.look();
-		expect(asked).toHaveLength(3);
-		expect(imported).toMatchObject([{ pieces: [{}, {}] }]);
-	});
+			await writer.look();
+			clock.now += PAST_WAIT_MS;
+			unreadable = [ref];
+			await writer.look();
+			unreadable = [];
+			await writer.look();
+			expect(asked).toHaveLength(3);
+			expect(imported).toMatchObject([{ pieces: [{}, {}] }]);
+		},
+	);
 
 	it('its file gone → left out at once, and the next one read', async () => {
 		const { writer, imported } = createWriter({

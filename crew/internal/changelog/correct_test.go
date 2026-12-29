@@ -3,6 +3,7 @@ package changelog
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,12 +45,18 @@ func (p *play) write(n int, w WriteUp) (*Entry, error) {
 // are, as they were.
 func TestTakeBack_PutsEveryCorrectionBack(t *testing.T) {
 	for name, change := range map[string]func(p *play) error{
-		"rename":   func(p *play) error { _, err := p.f.Rename(1, "Phone alerts"); return err },
-		"join":     func(p *play) error { _, err := p.f.Join(2, 1, p.items); return err },
-		"split":    func(p *play) error { _, err := p.f.Split(1, 2, p.items); return err },
-		"unlink":   func(p *play) error { p.f.Entry(2).Continues = 1; _, err := p.f.Unlink(2); return err },
-		"done":     func(p *play) error { _, err := p.f.MarkDone(2, p.at); return err },
-		"close":    func(p *play) error { _, err := p.f.CloseUnfinished(2); return err },
+		"rename": func(p *play) error { _, err := p.f.Rename(1, "Phone alerts"); return err },
+		"join":   func(p *play) error { _, err := p.f.Join(2, 1, p.items); return err },
+		"split":  func(p *play) error { _, err := p.f.Split(1, 2, p.items); return err },
+		"unlink": func(p *play) error { p.f.Entry(2).Continues = 1; _, err := p.f.Unlink(2); return err },
+		"done":   func(p *play) error { _, err := p.f.MarkDone(2, p.at); return err },
+		"close":  func(p *play) error { _, err := p.f.CloseUnfinished(2); return err },
+		"close what was left": func(p *play) error {
+			e := p.f.Entry(1)
+			e.State, e.Closing = Left, false
+			_, err := p.f.CloseUnfinished(1)
+			return err
+		},
 		"continue": func(p *play) error { _, err := p.f.GoOn(1, p.at); return err },
 		"add":      func(p *play) error { _, err := p.f.Add("New", p.at); return err },
 	} {
@@ -57,6 +64,9 @@ func TestTakeBack_PutsEveryCorrectionBack(t *testing.T) {
 			p := two(t)
 			if name == "unlink" {
 				p.f.Entry(2).Continues = 1
+			}
+			if name == "close what was left" {
+				p.f.Entry(1).State, p.f.Entry(1).Closing = Left, false
 			}
 			want, sessions := entriesJSON(t, p.f), *p.f.Sessions[Main]
 			if err := change(p); err != nil {
@@ -71,7 +81,7 @@ func TestTakeBack_PutsEveryCorrectionBack(t *testing.T) {
 			if got := entriesJSON(t, p.f); got != want {
 				t.Fatalf("got\n%s\nwant\n%s", got, want)
 			}
-			if now := p.f.Sessions[Main]; now.Current != sessions.Current || now.Picked != sessions.Picked {
+			if now := p.f.Sessions[Main]; now.Current != sessions.Current || now.Picked != sessions.Picked || now.BeganEntry != sessions.BeganEntry {
 				t.Fatalf("session %+v, was %+v", now, sessions)
 			}
 			if _, err := p.f.TakeBack(0); !errors.Is(err, ErrNothingToUndo) {
@@ -654,7 +664,7 @@ func TestGoOn_WordsOfBothSidesUnanswered(t *testing.T) {
 		want  []string
 	}{
 		"the same work": {mark("same"), []string{"1 open* Alerts: A, a1, a2, alerts now", "2 open~ Retries: B, b1, more, fix the header"}},
-		"new work":      {begins("Header"), []string{"1 open~ Alerts: A, a1, a2", "2 open~ Retries: B, b1, more", "3 open* Header: fix the header, alerts now"}},
+		"new work":      {begins("Header"), []string{"1 open* Alerts: A, a1, a2, alerts now", "2 open~ Retries: B, b1, more", "3 open~ Header: fix the header"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := two(t)
@@ -671,13 +681,30 @@ func TestGoOn_WordsOfBothSidesUnanswered(t *testing.T) {
 	}
 }
 
-// Marked as done today, it is today's, however long ago it was worked on.
+// The next turn read only the first of them: the other stays for the pick.
+func TestGoOn_AnsweredTurnByTurn(t *testing.T) {
+	p := two(t)
+	p.send(Main, you("more"), mark("same"))
+	p.send(Main, you("fix the header"))
+	p.f.GoOn(1, p.at.Add(time.Second))
+	p.send(Main, you("alerts now"), ended("more"))
+	p.send(Main, begins("Header"), said("h1"), ended("fix the header"))
+	p.send(Main, mark("same"), said("a3"), ended("alerts now"))
+	p.want("1 open* Alerts: A, a1, a2, alerts now, a3", "2 open~ Retries: B, b1, more", "3 open~ Header: fix the header, h1")
+}
+
+// Marked as done today, it is today's, however long ago it was worked on and
+// whatever stands between.
 func TestViews_DoneByTheDayItWas(t *testing.T) {
 	p := two(t)
-	p.send(Main, Event{Type: "cleared"})
-	p.f.MarkDone(2, p.at)
+	p.send(Main, you("C"), begins("Sounds"), ended("C"))
+	p.f.MarkDone(3, p.at)
 	p.f.MarkDone(1, p.at.Add(time.Hour))
-	if v := p.f.Views(p.items); v[0].N != 1 || v[1].N != 2 {
-		t.Fatalf("%d, %d", v[0].N, v[1].N)
+	var got []int
+	for _, v := range p.f.Views(p.items) {
+		got = append(got, v.N)
+	}
+	if !slices.Equal(got, []int{2, 1, 3}) {
+		t.Fatalf("%v", got)
 	}
 }

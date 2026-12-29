@@ -418,3 +418,12 @@ func TestRecord_WordsRightAfterAHandOver(t *testing.T) {
 	p.send(Main, begins("Settings"), ended("the settings page"))
 	p.want("1 open~ Alerts: A, a1, a2", "2 open Retries: B, b1", "3 open* Sounds: T, taken over", "4 open* Settings: the settings page")
 }
+
+// Linked to work that was only left: that is gone back to, not carried on.
+func TestRecord_BackToWhatTheCurrentOneIsLinkedTo(t *testing.T) {
+	p := two(t)
+	p.f.Entry(1).State = Left
+	p.f.Entry(2).Continues = 1
+	p.send(Main, you("alerts again"), backTo(1), ended("alerts again"))
+	p.want("1 open* Alerts: A, a1, a2, alerts again", "2 open~<1 Retries: B, b1")
+}

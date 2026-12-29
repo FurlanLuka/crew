@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { readGolden } from '../../../../test/support/fake-crew.js';
 import type { ChangelogList } from '../../crew/changelog.js';
+import type { OsClient } from '../client.js';
 import type { MaybeAction } from '../workspace/define-tool.js';
 import {
 	changelogActions,
 	describeChangelog,
+	nameSession,
 	toCorrection,
 	toPaneData,
 } from './changelog-tools.js';
@@ -150,5 +152,21 @@ describe('a correction → crew’s command, on its own machine’s ref', () => 
 		[{ ...base, verb: 'rename' as const }, null],
 	])('%j', (fields, want) => {
 		expect(toCorrection(fields)).toEqual(want as never);
+	});
+});
+
+describe('where the next words go', () => {
+	const api = {
+		load: async () => ({
+			machines: [{ id: 'vm1', name: 'build-box', host: '', status: 'connected', detail: null }],
+		}),
+	} as unknown as OsClient;
+
+	it.each([
+		['the one on screen', 'store-front/main', 'the main session'],
+		['another workstream', 'store-api/main', 'store-api/main'],
+		['the same name on another machine', 'vm1:store-front/main', 'store-front/main on build-box'],
+	])('%s → named so that it cannot be mixed up', async (_, at, want) => {
+		expect(await nameSession(api, { workstream: 'store-front/main', at })).toBe(want);
 	});
 });

@@ -48,7 +48,7 @@ interface Reading {
 	answersThen: number;
 	isGivenUp: boolean;
 	// How often crew did not take what it came to
-	refusals: number;
+	notTaken: number;
 	until: number;
 }
 
@@ -61,7 +61,7 @@ const createReading = (): Reading => ({
 	refused: 0,
 	answersThen: 0,
 	isGivenUp: false,
-	refusals: 0,
+	notTaken: 0,
 	until: 0,
 });
 
@@ -180,7 +180,7 @@ export class ChangelogWriter {
 		const wanted = new Set(past.map(pastKeyOf));
 
 		for (const key of this.readings.keys()) {
-			if (!wanted.has(key) && !unreadable.some((ref) => key.startsWith(`${ref} `))) {
+			if (!wanted.has(key) && !unreadable.some((ref) => isOf(ref, key))) {
 				this.readings.delete(key);
 			}
 		}
@@ -238,7 +238,7 @@ export class ChangelogWriter {
 			return;
 		}
 
-		await this.resume();
+		await this.noteAnswer();
 
 		const { code, stderr } = await this.options.run(['changelog', '_write', ref, String(n)], {
 			stdin: JSON.stringify(writeUp),
@@ -291,7 +291,7 @@ export class ChangelogWriter {
 		}
 
 		if (outcome === 'refused') {
-			this.noteRefused(reading);
+			this.countRefusal(reading);
 		}
 
 		reading.isGivenUp ||= outcome === 'unreadable' || reading.failures >= PAST_TRIES;
@@ -302,7 +302,7 @@ export class ChangelogWriter {
 	}
 
 	// It is this one's fault once Claude answered something else in between
-	private noteRefused(reading: Reading): void {
+	private countRefusal(reading: Reading): void {
 		if (reading.refused === 0) {
 			reading.answersThen = this.answers;
 		}
@@ -343,13 +343,13 @@ export class ChangelogWriter {
 		}
 
 		if (asked.kind === 'refused') {
-			const isPaused = await this.noteRefusal(pastKeyOf(job), asked.reason);
+			const isPaused = await this.pauseIfNeeded(pastKeyOf(job), asked.reason);
 
 			// What stops all writing says nothing of this conversation
 			return isPaused ? 'waiting' : 'refused';
 		}
 
-		await this.resume();
+		await this.noteAnswer();
 
 		const sorted = sortPart(part, reading.pieces, asked.text);
 
@@ -395,8 +395,8 @@ export class ChangelogWriter {
 		}
 
 		// Sorted and paid for: only the handing over is tried again
-		reading.until = this.now() + growingWait(reading.refusals);
-		reading.refusals++;
+		reading.until = this.now() + growingWait(reading.notTaken);
+		reading.notTaken++;
 	}
 
 	private async refused(job: WriteUpJob, reason: PauseReason): Promise<void> {
@@ -404,12 +404,12 @@ export class ChangelogWriter {
 			this.holdBack(job);
 		}
 
-		await this.noteRefusal(keyOf(job), reason);
+		await this.pauseIfNeeded(keyOf(job), reason);
 	}
 
 	// A limit or a login stops all writing. Anything else may be that one job's: it waits alone, until
 	// a second job in a row says it is not. Whether it stopped
-	private async noteRefusal(key: string, reason: PauseReason): Promise<boolean> {
+	private async pauseIfNeeded(key: string, reason: PauseReason): Promise<boolean> {
 		const isAlone = this.failedLast === null || this.failedLast === key;
 
 		if (reason === 'error') {
@@ -448,7 +448,7 @@ export class ChangelogWriter {
 		await this.tellPaused(reason);
 	}
 
-	private async resume(): Promise<void> {
+	private async noteAnswer(): Promise<void> {
 		this.pauses = 0;
 		this.failedLast = null;
 		this.answers++;
@@ -469,5 +469,9 @@ export class ChangelogWriter {
 }
 
 const keyOf = ({ ref, n }: WriteUpJob): string => `${ref} ${n}`;
+
+// ref: a workstream, or the project of several
+const isOf = (ref: string, key: string): boolean =>
+	key.startsWith(`${ref} `) || key.startsWith(`${ref}/`);
 
 const pastKeyOf = ({ ref, conversation }: PastJob): string => `${ref} ${conversation}`;

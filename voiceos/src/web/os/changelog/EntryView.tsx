@@ -28,10 +28,12 @@ import {
 	toEntryId,
 	toMoment,
 } from '../../crew/changelog.js';
+import { titleOf } from '../../crew/everywhere.js';
 import { ResultLine } from '../../crew/common.js';
 import { countOf } from '../../count.js';
 import { useNow } from '../../use-now.js';
 import { useOsActions, useOverview, usePane } from '../os-context.js';
+import { useCrewMachines } from '../crew/use-crew-machines.js';
 import { SideFrame } from '../SideFrame.js';
 import { openByRefActionOf } from '../tools/session-tools.js';
 import { askJump, useCorrections } from './changelog-store.js';
@@ -376,6 +378,7 @@ export const EntryView = ({ address, workstream, paused, hasOthers }: EntryViewP
 	const { run } = usePane();
 	const now = useNow();
 	const corrections = useCorrections();
+	const machines = useCrewMachines();
 	const openMoment = useOpenMoment(workstream);
 	const { data, reply, refresh } = useCrew<ChangelogShown>(
 		readMachine(at),
@@ -398,14 +401,17 @@ export const EntryView = ({ address, workstream, paused, hasOthers }: EntryViewP
 	const { entry, removed: isRemoved } = data;
 	const unread = describeUnread(entry);
 	const isWaiting = !isRemoved && (entry.unread > 0 || entry.closing);
-	const elsewhere = at === workstream ? '' : data.ref;
+	const machine = readMachine(at);
+	const place =
+		machine === readMachine(workstream) ? data.ref : `${data.ref} on ${titleOf(machines, machine)}`;
+	const elsewhere = at === workstream ? '' : place;
 	const why = isWaiting ? describePaused(paused) : null;
 
 	return (
 		<SideFrame
 			label="Changelog entry"
 			title={entry.title}
-			sub={[describeState(entry, now), isRemoved ? `${data.ref}, removed` : elsewhere]
+			sub={[describeState(entry, now), isRemoved ? `${place}, removed` : elsewhere]
 				.filter(Boolean)
 				.join(' · ')}
 			back={back}

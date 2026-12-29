@@ -144,7 +144,7 @@ func TestChangelog_LeftByAWorkstreamThatIsGone(t *testing.T) {
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}
-	ChangelogDue(time.Now())
+	dueNow(t, time.Now())
 	if err := os.WriteFile(file, record, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func TestChangelog_ItsOldNameReused(t *testing.T) {
 	if err := AddWorkstream(main, WorkstreamSpec{Dir: t.TempDir()}, CheckoutOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	jobs := ChangelogDue(time.Now()).WriteUps
+	jobs := dueNow(t, time.Now()).WriteUps
 	if len(jobs) != 1 || jobs[0].Ref != to.String() {
 		t.Fatalf("%+v", jobs)
 	}
@@ -268,13 +268,13 @@ func TestChangelogDue_AClosedTaskEndsItsWork(t *testing.T) {
 	tr := addTask(t, main, "Retry")
 	recordIn(t, tr, "1", "Retries")
 	at := time.Date(2026, 3, 2, 9, 1, 0, 0, time.UTC)
-	if jobs := ChangelogDue(at).WriteUps; len(jobs) != 0 {
+	if jobs := dueNow(t, at).WriteUps; len(jobs) != 0 {
 		t.Fatalf("%+v", jobs)
 	}
 	if _, err := CloseTask(tr); err != nil {
 		t.Fatal(err)
 	}
-	jobs := ChangelogDue(at).WriteUps
+	jobs := dueNow(t, at).WriteUps
 	if len(jobs) != 1 || !jobs[0].Closing || jobs[0].Ref != main.String() || len(jobs[0].Items) != 1 {
 		t.Fatalf("%+v", jobs)
 	}
@@ -370,7 +370,7 @@ func TestChangelogDue_SaysWhatItCouldNotRead(t *testing.T) {
 	if err := os.WriteFile(changelog.Folder(string(main.Slug()))+"/changelog.json", []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if work := ChangelogDue(time.Now()); len(work.Unread) != 1 || work.Unread[0] != main.String() || len(work.WriteUps) != 1 {
+	if work := dueNow(t, time.Now()); len(work.Unread) != 1 || work.Unread[0] != main.String() || len(work.WriteUps) != 1 {
 		t.Fatalf("%+v", work)
 	}
 }
@@ -410,5 +410,70 @@ func TestRecordChangelog_DuringARename(t *testing.T) {
 	}
 	if got := titles(t, to); fmt.Sprint(got) != "[Alerts Retries]" || changelog.Exists(string(main.Slug())) {
 		t.Fatalf("%v, %v", got, changelog.Keys())
+	}
+}
+
+func dueNow(t *testing.T, at time.Time) ChangelogWork {
+	t.Helper()
+	work, err := ChangelogDue(at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return work
+}
+
+func TestChangelogDue_AProjectItCouldNotRead(t *testing.T) {
+	main, _ := taskStream(t)
+	if err := os.WriteFile(config.WorkspaceFile(main.Workspace), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if work := dueNow(t, time.Now()); len(work.Unread) != 1 || work.Unread[0] != main.Workspace {
+		t.Fatalf("%+v", work)
+	}
+	if _, unread := SearchChangelogs([]string{"alerts"}, func(Ref) bool { return true }); len(unread) != 1 {
+		t.Fatalf("%v", unread)
+	}
+}
+
+// Whoever holds the changelog is done before the name changes, so nothing is
+// written under a name that is gone.
+func TestRename_WaitsForTheChangelog(t *testing.T) {
+	main, _ := taskStream(t)
+	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
+	release, err := changelog.Lock(string(main.Slug()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error)
+	go func() {
+		_, _, err := RenameWorktree(main, "dev")
+		done <- err
+	}()
+	time.Sleep(100 * time.Millisecond)
+	if now, _, err := currentRef(main); err != nil || now != main {
+		t.Errorf("renamed meanwhile: %v, %v", now, err)
+	}
+	release()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The workstream may come back: what was read into it is not read again.
+func TestRemoveChangelogEntry_TheLastOfOneLeftBehind(t *testing.T) {
+	main, _ := taskStream(t)
+	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
+	if err := UpdateChangelog(main, func(f *changelog.File, _ map[int]changelog.Item) error {
+		f.PastRead = []string{"c0de-1"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	drop(t, main)
+	if err := RemoveChangelogEntry(main, 1); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := changelog.Load(string(main.Slug()), ""); err != nil || len(f.Entries) != 0 || len(f.PastRead) != 1 {
+		t.Fatalf("%+v, %v", f, err)
 	}
 }

@@ -396,17 +396,20 @@ func (f *File) Unlink(n int) (*Entry, error) {
 
 // MarkDone finishes entry n on the developer's word.
 func (f *File) MarkDone(n int, now time.Time) (*Entry, error) {
-	return f.finish(n, "Marked as done", "Done", &now)
+	return f.finish(n, "Marked as done", "Done", now)
 }
 
 // CloseUnfinished puts away work that nobody goes on with, on the day it was
 // last worked on: closing old ones is no work of today.
 func (f *File) CloseUnfinished(n int) (*Entry, error) {
-	return f.finish(n, "Closed as unfinished", Unfinished, nil)
+	e, err := f.mustEntry(n)
+	if err != nil {
+		return nil, err
+	}
+	return f.finish(n, "Closed as unfinished", Unfinished, e.Updated)
 }
 
-// finish: at nil is when it was last worked on.
-func (f *File) finish(n int, what, outcome string, at *time.Time) (*Entry, error) {
+func (f *File) finish(n int, what, outcome string, at time.Time) (*Entry, error) {
 	e, err := f.mustEntry(n)
 	if err != nil {
 		return nil, err
@@ -415,10 +418,7 @@ func (f *File) finish(n int, what, outcome string, at *time.Time) (*Entry, error
 		return nil, fmt.Errorf("entry %d is done already", n)
 	}
 	return e, f.correct(what, func() error {
-		done := e.Updated
-		if at != nil {
-			done = at.UTC()
-		}
+		done := at.UTC()
 		e.State, e.Done, e.Outcome, e.Closing = Done, &done, outcome, false
 		e.ByYou.State = true
 		e.Rev++

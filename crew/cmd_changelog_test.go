@@ -320,6 +320,7 @@ func TestListNotes(t *testing.T) {
 		"none":                {changelogOut{}, "Nothing here yet"},
 		"reading":             {changelogOut{Backfill: &backfillOut{Total: 12, Read: 3, Failed: 1, Left: 8}}, "Reading earlier conversations: 3 of 12 read, 1 could not be"},
 		"read":                {changelogOut{Entries: some, Backfill: &backfillOut{Total: 2, Read: 2}}, ""},
+		"read, but for some":  {changelogOut{Ref: "store-front/main", Entries: some, Backfill: &backfillOut{Total: 3, Read: 1, Failed: 2, Unreadable: 2}}, "2 earlier conversations could not be read: crew changelog backfill store-front/main tries again"},
 		"summaries that wait": {changelogOut{Entries: some, Paused: "missing"}, "Summaries wait: there is no Claude Code on this machine"},
 	} {
 		if got := strings.Join(listNotes(tt.out), "|"); got != tt.want {
@@ -343,17 +344,5 @@ func TestChangelogSearch_ByAnOldName(t *testing.T) {
 	t.Setenv("CREW_REF", ref.String())
 	if got := runChangelog(t, nil, "search", "phone"); !strings.Contains(got, `"store-front/web"`) {
 		t.Fatal(got)
-	}
-}
-
-// What could not be read counts while Claude Code still has it.
-func TestToBackfillOut_OnlyWhatIsStillThere(t *testing.T) {
-	there := filepath.Join(t.TempDir(), "c.jsonl")
-	if err := os.WriteFile(there, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	f := &changelog.File{Backfill: &changelog.Backfill{Failed: 2}, PastFailed: []changelog.Past{{Path: there}, {Path: there + ".gone"}}}
-	if out := toBackfillOut(f); out.Unreadable != 1 || out.Failed != 2 {
-		t.Fatalf("%+v", out)
 	}
 }

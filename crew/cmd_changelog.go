@@ -85,7 +85,11 @@ func cmdChangelog() {
 	case "_brief":
 		cmdChangelogBrief(args)
 	case "_due":
-		printJSON(workspace.ChangelogDue(time.Now()))
+		work, err := workspace.ChangelogDue(time.Now())
+		if err != nil {
+			taskFail(err)
+		}
+		printJSON(work)
 	case "_import":
 		cmdChangelogImport(args)
 	case "_write":
@@ -220,6 +224,9 @@ func listNotes(out changelogOut) []string {
 			line += fmt.Sprintf(", %d could not be", b.Failed)
 		}
 		notes = append(notes, line)
+	} else if b != nil && b.Unreadable > 0 {
+		// The history would pass for complete.
+		notes = append(notes, fmt.Sprintf("%s could not be read: crew changelog backfill %s tries again", words.CountOf(b.Unreadable, "earlier conversation", "earlier conversations"), out.Ref))
 	}
 	if out.Paused != "" {
 		notes = append(notes, "Summaries wait: "+pausedWords[out.Paused])
@@ -242,8 +249,7 @@ type backfillOut struct {
 	Read   int       `json:"read"`
 	Failed int       `json:"failed"`
 	Left   int       `json:"left"`
-	// Unreadable are those no request could read that are still there to try:
-	// Claude Code deletes old ones.
+	// Unreadable are those no request could read that another could still try.
 	Unreadable int `json:"unreadable"`
 }
 
@@ -252,13 +258,7 @@ func toBackfillOut(f *changelog.File) *backfillOut {
 	if b == nil {
 		return nil
 	}
-	out := backfillOut{At: b.At, Total: b.Total, Read: b.Read, Failed: b.Failed, Left: len(b.Left)}
-	for _, p := range f.PastFailed {
-		if _, err := os.Stat(p.Path); err == nil {
-			out.Unreadable++
-		}
-	}
-	return &out
+	return &backfillOut{At: b.At, Total: b.Total, Read: b.Read, Failed: b.Failed, Left: len(b.Left), Unreadable: workspace.UnreadableEarlier(f)}
 }
 
 // entryRow is one line of crew changelog ls: number, state (or how it ended),
