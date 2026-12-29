@@ -319,6 +319,16 @@ func TestSkillStaysShort(t *testing.T) {
 	}
 }
 
+// Every session loads the root CLAUDE.md whole, and a half's own once it reads a file there. They grew by a
+// few lines a change to 84 KB, so a cap: how one thing works belongs in a comment beside it.
+func TestInstructionsStayShort(t *testing.T) {
+	for file, limit := range map[string]int{"CLAUDE.md": 8_000, "crew/CLAUDE.md": 4_000, "voiceos/CLAUDE.md": 4_000} {
+		if text := pluginFiles(t, file)[file]; len(text) > limit {
+			t.Errorf("%s is %d bytes, over %d: cut a line, or move it beside the code it is about", file, len(text), limit)
+		}
+	}
+}
+
 // commandsIn is every `crew …` a text tells an agent to run, inline or in a
 // fenced block, as its leading words; a placeholder or flag ends one.
 func commandsIn(text string) [][]string {
@@ -365,9 +375,9 @@ func TestIsRealCommand(t *testing.T) {
 	}
 }
 
-// A command a skill tells an agent to run must exist.
-func TestSkillsNameRealCommands(t *testing.T) {
-	for file, text := range pluginFiles(t, "skills/*/SKILL.md", "skills/*/references/*.md", "agents/*.md", ".claude/skills/*/SKILL.md") {
+// A command a skill or a CLAUDE.md tells an agent to run must exist.
+func TestInstructionsNameRealCommands(t *testing.T) {
+	for file, text := range pluginFiles(t, "skills/*/SKILL.md", "skills/*/references/*.md", "agents/*.md", ".claude/skills/*/SKILL.md", "CLAUDE.md", "*/CLAUDE.md") {
 		for _, words := range commandsIn(text) {
 			// crew server's old name: works for good, and is not in the help.
 			if words[0] != "voice" && !isRealCommand(words) {

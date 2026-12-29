@@ -363,7 +363,8 @@ func isShell(command string) bool {
 }
 
 // TmuxPaneBusy reports whether a window's pane is still running something
-// other than its shell — the process crew started is alive.
+// other than its shell — the process crew started is alive. A server whose
+// command is itself `sh -c …` reads as an idle shell, so it looks dead.
 func TmuxPaneBusy(session, window string) bool {
 	return paneBusy(session + ":" + window)
 }

@@ -20,8 +20,8 @@ import (
 )
 
 // Put moves path into the trash and returns where it went. Only paths under
-// config.WorkspacesDir or config.ProjectsDir are accepted — crew's own
-// checkouts and its own clones: this is the one place something is moved
+// config.WorkspacesDir, config.ProjectsDir or config.ScratchDir are accepted —
+// crew's own checkouts, clones and task copies: this is the one place something is moved
 // out of the tree, so the guard against deleting anything else lives here.
 // When the rename fails (another volume), the path is removed in place and
 // "" is returned.
@@ -52,7 +52,7 @@ func Put(path string) (string, error) {
 	return dest, nil
 }
 
-// underCrewRoot: strictly inside one of the two roots, never a root itself.
+// underCrewRoot: strictly inside one of the three roots, never a root itself.
 func underCrewRoot(abs string) bool {
 	return config.Under(abs, config.WorkspacesDir) || config.Under(abs, config.ProjectsDir) || config.Under(abs, config.ScratchDir())
 }

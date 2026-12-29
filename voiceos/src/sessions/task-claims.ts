@@ -571,6 +571,7 @@ export class TaskClaims {
 		}).catch(crewFailed);
 		const path = result.code === 0 ? result.stdout.trim() : '';
 
+		// Refused, never started in the workstream's folder instead: a task stays off the real checkouts.
 		if (!path) {
 			return {
 				ok: false,

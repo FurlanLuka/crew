@@ -387,8 +387,9 @@ func ImportProject(original string, p project.Project, replace bool) error {
 }
 
 // ImportWorkspace creates the project's workstreams the way crew add
-// workstream does: every repo checked before anything happens, then one
-// runner per repo, each failure recorded as it lands. Returns the first
+// workstream does: every repo of one checked before it is made, then one
+// runner per repo, each failure recorded as it lands. A refusal leaves the
+// workstreams made before it. Returns the first
 // workstream's ref once the runners are started (false when it had no
 // repos: nothing to run); the error is pre-flight only.
 func ImportWorkspace(m Membership, opts workspace.CheckoutOptions) (workspace.Ref, bool, error) {

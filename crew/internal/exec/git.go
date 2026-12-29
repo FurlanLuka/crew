@@ -167,7 +167,7 @@ func trimRepo(path string) string {
 }
 
 // RedactURL is a remote with its userinfo gone — what a log may carry: a
-// remote can hold a token, and CLAUDE.md's rule for bindings applies to it.
+// remote can hold a token.
 func RedactURL(url string) string {
 	i := strings.Index(url, "://")
 	if i < 0 {

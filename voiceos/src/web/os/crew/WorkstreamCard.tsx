@@ -129,6 +129,7 @@ export const WorkstreamCard = ({
 						/>
 					</>
 				)}
+				{/* A fold holds what is changed now and then. A failure belongs in the servers card, never in one. */}
 				{row && (
 					<details className="fold" key={`${ref} change`}>
 						<summary>Change or remove</summary>

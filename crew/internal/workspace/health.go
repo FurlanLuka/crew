@@ -296,9 +296,7 @@ func FixAnomalies(res *Resolved) string {
 	return strings.TrimSpace(dev.FormatAnomalies(dev.ResolveBindings(res.ResolveParams(ports))))
 }
 
-// FixCommandFor is ClaudeCommand with the fix prompt, always passed (the
-// orientation prompt's project-count gate does not apply to a failure),
-// over any health — the recorded one, or what a check of the running
+// FixCommandFor is ClaudeCommand with the fix prompt added, over any health — the recorded one, or what a check of the running
 // servers just found.
 func FixCommandFor(res *Resolved, h *Health, anomalies string) (*osexec.Cmd, error) {
 	if h == nil {

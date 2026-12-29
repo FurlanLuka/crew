@@ -81,7 +81,9 @@ else that needs a key to a workflow.
 - **Comments say why, not what.**
 - **No secrets in logs.** Binding values and API keys are never logged.
 
-`CLAUDE.md` is the detailed map of the codebase, and it's worth a read before a bigger change.
+`CLAUDE.md` has the words, the decisions and the rules that hold across files; `crew/CLAUDE.md` and
+`voiceos/CLAUDE.md` each half's own. They stay short (a test caps them): how one thing works belongs in a
+comment beside it. `voiceos/README.md` is the map of the server.
 
 ## Pull requests
 

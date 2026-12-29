@@ -4,7 +4,8 @@
 // A task's session is its workstream's ref and the task's number: "vm1:store-front/wrk1#3"
 // (crew never allows '#' in a name either).
 
-// The setup session's ref (sessions/setup-session.ts re-exports it for the server side).
+// The setup session's ref (sessions/setup-session.ts re-exports it for the server side). Its
+// conversation is filed under this word, so a new one would lose Setup's history.
 export const SETUP_REF = 'setup';
 
 // The id used in views for this Mac's own sessions: never a machine id (crew's MachineIDFor refuses it).

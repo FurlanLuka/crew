@@ -66,7 +66,10 @@ const (
 
 const defaultPhoneName = "Phone"
 
-func PhonesFile() string     { return filepath.Join(Dir(), "phones.json") }
+func PhonesFile() string { return filepath.Join(Dir(), "phones.json") }
+
+// PhonesSeenFile is the server's: it rewrites the file with no lock, so crew
+// only reads it, even when it removes a phone.
 func PhonesSeenFile() string { return filepath.Join(Dir(), "phones-seen.json") }
 
 // newPhoneKey is a var so tests pin the key a link carries.
