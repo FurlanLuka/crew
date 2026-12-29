@@ -5,6 +5,7 @@ import { isServerFailing } from '../crew/derive.js';
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { type ReactNode, useCallback, useMemo } from 'react';
 import type { ApiSession } from '../../api/schema.js';
+import { baseRef } from '../../shared/machine-ref.js';
 import type { Action } from '../../shared/protocol.js';
 import { AskDock } from '../components/AskDock.js';
 import { PlanReturnContext } from '../components/PlanSheet.js';
@@ -16,6 +17,7 @@ import {
 	canActivate,
 	canHandTask,
 	canStartTask,
+	isManaged,
 	startLabelOf,
 	isWorking,
 	machineTitle,
@@ -36,6 +38,9 @@ import {
 	toSessionPaneData,
 } from './tools/session-tools.js';
 import { useResource } from './use-os.js';
+import { ColorButton } from './ColorButton.js';
+import { markShown } from './tools/mutations.js';
+import { colorStyle } from './session-color.js';
 import { useIsDictatingHere } from './use-dictating.js';
 import { useTurnGuard } from './use-turn-guard.js';
 import { useLiveReport } from './use-live-report.js';
@@ -99,7 +104,7 @@ const withoutBranch = (sub: string): string =>
 		.join(' · ');
 
 const SessionHead = ({ data }: { data: SessionPaneData }) => {
-	const { run } = usePane();
+	const { run, runNow } = usePane();
 	const { isSmall } = useOsActions();
 	const { session, task, parent, workstream } = data;
 	const servers = workstream?.servers ?? [];
@@ -107,6 +112,9 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 	const isOpenTask = task !== null && !task.isClosed;
 	const setup = useCrewSetup(session);
 	const running = countRunningAgents(data);
+	const { sessions } = useOverview();
+	// A task's card has its workstream's.
+	const color = sessions.find((each) => each.ref === baseRef(session.ref))?.color ?? null;
 	const agents = (
 		<SideButton tool={TOOL.runs} actionId="runs">
 			{running > 0 && <span className="dot running" />}
@@ -115,7 +123,7 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 	);
 
 	return (
-		<div className="os-card-head">
+		<div className={`os-card-head ${color === null ? '' : 'has-color'}`} style={colorStyle(color)}>
 			<div className="os-head-text">
 				{parent && (
 					<button type="button" className="btn ghost sm os-parent" onClick={() => run('parent')}>
@@ -191,6 +199,15 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 							Tools
 						</SideButton>
 						{agents}
+						{isManaged(session) && (
+							<ColorButton
+								color={color}
+								// Left by a click on another session, the color goes ahead of it.
+								onPick={(next) =>
+									runNow('color', { color: next ?? '', shown: markShown(session.ref) })
+								}
+							/>
+						)}
 					</div>
 				)}
 			</div>

@@ -33,11 +33,11 @@ workstreams there that aren't active. Activate `store/wrk1`.
 
 ## The page
 
-One big card in the middle holds what you're working on: a session, a task, or a list. Open another one and
-the first is parked on the rail at the left, with a line on what it's doing. Beside the big card there's
+One big card in the middle holds what you're working on: a session, a task, or a list. The sidebar
+at the left has every active session, always in the same place, with a line on what it's doing and its tasks under it. Beside the big card there's
 room for one more: the session's dev servers, its tasks, its tools. Esc closes that one.
 
-![The Sessions list: a group called search with store/main and store/wrk1, and Build box's store/main under Other](../images/chat/sessions.png)
+![The Sessions list: store/main and store/wrk1 on This Mac, and store/main on Build box, each with Open](../images/chat/sessions.png)
 
 **Sessions** lists what's active, from every machine. **Open** on a row opens the session. The top bar counts
 what needs you; click it for the list.
@@ -46,8 +46,8 @@ what needs you; click it for the list.
 
 `store/wrk1` says little about what it is doing. Click its row in Sessions (not **Open**) and its details
 show beside the list. Give it a name such as "search work", and that replaces the ref everywhere on the
-page. Names are the page's own and change nothing in crew or git; an empty name brings the ref back. You can
-also put sessions in a group there. I'll keep `store/main` as it is for the rest of this.
+page. Names are the page's own and change nothing in crew or git; an empty name brings the ref back. **Color**,
+at the top of a session, gives it a faint tint in the sidebar. I'll keep `store/main` as it is for the rest of this.
 
 ## Typing and dictating
 

@@ -1,40 +1,18 @@
-// What the cards that manage sessions show, pure: one session's details, one group's, what can be
+// What the cards that manage sessions show, pure: one session's details, what can be
 // started on which machine, and which session a request by name means.
 import type { ApiSessionSummary } from '../../api/schema.js';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
-import { findGroupNamed, groupTitle } from './lists.js';
 import { crashOf, isOffline } from '../../api/needs.js';
 import {
 	canActivate,
 	describeKind,
 	isManaged,
 	isWorking,
-	lookOfSession,
+	lookIn,
 	machineTitle,
 	type Tone,
 } from './look.js';
 import type { Overview } from './os-context.js';
-
-const lookIn = (overview: Overview, session: ApiSessionSummary) =>
-	lookOfSession({
-		session,
-		asks: overview.asks,
-		denials: overview.denials.filter((denial) => denial.ref === session.ref).length,
-		isOffline: isOffline(overview.machines, session.machine),
-	});
-
-export interface GroupChoice {
-	id: string;
-	name: string;
-	size: number;
-}
-
-const groupsOf = (overview: Overview): GroupChoice[] =>
-	overview.groups.map((group) => ({
-		id: group.id,
-		name: groupTitle(group),
-		size: group.size,
-	}));
 
 // --- One session ---
 
@@ -52,11 +30,6 @@ export interface SessionDetails {
 	// Its Claude stopped by itself: what it said last.
 	crash: string | null;
 	state: string;
-	group: GroupChoice | null;
-	groups: GroupChoice[];
-	// The active sessions in no group: what a new group can start with. One in a group is moved from its
-	// own details, where leaving a group of two is asked about.
-	others: { ref: string; label: string }[];
 }
 
 // null: no such session any more.
@@ -67,8 +40,6 @@ export const toSessionDetails = (overview: Overview, ref: string): SessionDetail
 		return null;
 	}
 
-	const groups = groupsOf(overview);
-	const held = overview.groups.find((group) => group.members.includes(ref));
 	const machine = overview.machines.find((each) => each.id === session.machine);
 
 	return {
@@ -83,61 +54,7 @@ export const toSessionDetails = (overview: Overview, ref: string): SessionDetail
 		isWorking: isWorking(session) || session.status === 'starting',
 		crash: crashOf(session),
 		state: lookIn(overview, session).state,
-		group: groups.find((group) => group.id === held?.id) ?? null,
-		groups,
-		others: overview.sessions
-			.filter(
-				(each) =>
-					isManaged(each) &&
-					each.isActive &&
-					each.ref !== ref &&
-					!overview.groups.some((group) => group.members.includes(each.ref)),
-			)
-			.map((each) => ({ ref: each.ref, label: labelIn(overview, each) })),
 	};
-};
-
-// Two sessions can share a label on two machines: then the machine tells them apart.
-const labelIn = (overview: Overview, session: ApiSessionSummary): string =>
-	overview.sessions.some((each) => each.ref !== session.ref && each.label === session.label)
-		? `${session.label} · ${machineTitle(overview.machines, session.machine)}`
-		: session.label;
-
-// --- One group ---
-
-export interface GroupDetails {
-	id: string;
-	name: string;
-	// Every member, one on a machine out of reach included: it is not in members.
-	size: number;
-	members: { ref: string; label: string; machine: string; state: string; isWorking: boolean }[];
-}
-
-export const toGroupDetails = (overview: Overview, id: string): GroupDetails | null => {
-	const group = overview.groups.find((each) => each.id === id);
-
-	return group
-		? {
-				id,
-				name: groupTitle(group),
-				size: group.size,
-				members: group.members.flatMap((ref) => {
-					const session = overview.sessions.find((each) => each.ref === ref);
-
-					return session
-						? [
-								{
-									ref,
-									label: session.label,
-									machine: machineTitle(overview.machines, session.machine),
-									state: lookIn(overview, session).state,
-									isWorking: isWorking(session),
-								},
-							]
-						: [];
-				}),
-			}
-		: null;
 };
 
 // --- Starting one ---
@@ -225,7 +142,7 @@ export const toStartOptions = (
 
 // --- By name ---
 
-export const MANAGE_VERBS = ['activate', 'deactivate', 'rename', 'group'] as const;
+export const MANAGE_VERBS = ['activate', 'deactivate', 'rename'] as const;
 
 export type ManageVerb = (typeof MANAGE_VERBS)[number];
 
@@ -234,7 +151,7 @@ export interface ManageRequest {
 	// The session, as said.
 	named: string;
 	machine?: string | undefined;
-	// The new name, or the group.
+	// The new name.
 	to?: string | undefined;
 }
 
@@ -249,7 +166,6 @@ export interface ManageMatch {
 
 export interface ManageAnswer {
 	matches: ManageMatch[];
-	group: GroupChoice | null;
 	// Why nothing can be done, in words.
 	problem: string | null;
 }
@@ -271,8 +187,6 @@ export const questionOf = (request: ManageRequest, answer: ManageAnswer): string
 			return `Deactivate ${who}? The conversation is kept.`;
 		case 'rename':
 			return `Rename ${who} to ${request.to?.trim() ?? ''}?`;
-		case 'group':
-			return `Put ${who} in ${answer.group?.name ?? ''}?`;
 	}
 };
 
@@ -280,7 +194,6 @@ const VERB_STATES: Record<ManageVerb, { wants: boolean | null; otherwise: string
 	activate: { wants: false, otherwise: 'is already active' },
 	deactivate: { wants: true, otherwise: 'is not active' },
 	rename: { wants: null, otherwise: '' },
-	group: { wants: true, otherwise: 'is not active: only active sessions are grouped' },
 };
 
 // The sessions a name means: the ones called exactly that, else the ones whose name or ref holds it.
@@ -302,7 +215,7 @@ const findNamed = (sessions: ApiSessionSummary[], said: string): ApiSessionSumma
 
 export const toManageAnswer = (overview: Overview, request: ManageRequest): ManageAnswer => {
 	const { verb, named, to = '' } = request;
-	const nothing = (problem: string): ManageAnswer => ({ matches: [], group: null, problem });
+	const nothing = (problem: string): ManageAnswer => ({ matches: [], problem });
 	const machine = request.machine?.trim()
 		? findMachine(listMachines(overview), request.machine)
 		: null;
@@ -331,16 +244,6 @@ export const toManageAnswer = (overview: Overview, request: ManageRequest): Mana
 		return nothing('Say the new name too: “rename signals to billing”.');
 	}
 
-	const found = verb === 'group' ? findGroupNamed(overview.groups, to) : null;
-
-	if (verb === 'group' && !found) {
-		return nothing(
-			to.trim()
-				? `No group is called ${to}. A new one is made from a session's details.`
-				: 'Say which group: “put signals in work”.',
-		);
-	}
-
 	return {
 		matches: fitting.map((each) => ({
 			ref: each.ref,
@@ -349,7 +252,6 @@ export const toManageAnswer = (overview: Overview, request: ManageRequest): Mana
 			...lookIn(overview, each),
 			isWorking: isWorking(each),
 		})),
-		group: groupsOf(overview).find((group) => group.id === found?.id) ?? null,
 		problem: null,
 	};
 };

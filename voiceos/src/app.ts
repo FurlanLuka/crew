@@ -6,6 +6,7 @@ import { readMediaFile, sweepMedia } from './sessions/media.js';
 import { ATTACHMENTS_KEPT_MS, storeAttachment, sweepAttachments } from './sessions/attachments.js';
 import index from './web/index.html';
 import { ensureToken, resolvePaths, shouldRecordState } from './config.js';
+import { endRun, keepPort, onEnd, readPort } from './hot-reload.js';
 import { watchKeys } from './key-watcher.js';
 import { CrewAdapter, spawnRunner, startDetached } from './crew/adapter.js';
 import { createSetupRunner } from './crew/api.js';
@@ -19,7 +20,7 @@ import { LEGACY_SETUP_REF, SETUP_ORIENTATION, SETUP_REF } from './sessions/setup
 import { createDebugNote, saveDebugNote } from './memory/debug-notes.js';
 import { persistActive } from './memory/active.js';
 import { persistNames } from './memory/names.js';
-import { persistGroups } from './memory/groups.js';
+import { persistColors } from './memory/colors.js';
 import { persistHands } from './memory/hands.js';
 import { persistModes } from './memory/modes.js';
 import { createFirstRun } from './memory/first-run.js';
@@ -76,7 +77,7 @@ if (sweptMedia > 0) {
 // Secrets one session copied to another, with the developer's OK: a day at most.
 const secretsDir = join(paths.voiceDir, 'secrets');
 
-startSecretSweep(secretsDir, (count) => log.info('old secret copies removed', { count }));
+onEnd(startSecretSweep(secretsDir, (count) => log.info('old secret copies removed', { count })));
 
 // Files the developer attached, by content; a session's Claude reads them at their path.
 const attachmentsDir = join(paths.voiceDir, 'attachments');
@@ -117,8 +118,14 @@ const manager = new SessionManager({
 	onTasksChanged: () => void machines.refreshWorktrees(),
 });
 
+onEnd(() => manager.stopAll());
+// The last words of each session, before nothing is left to hand them over.
+onEnd(() => changelog.stop());
+
 // A key saved while crew's server runs (Settings, crew server keys set) is used from the next request.
 const keys = watchKeys({ paths });
+
+onEnd(() => keys.stop());
 
 connectTimers(store);
 
@@ -128,6 +135,9 @@ const os = createOs({
 	saveNote: (text) => store.dispatch({ type: 'save_debug_note', text }),
 	canSimulate: isSpeechSimulated,
 });
+
+// Before the sockets go: an open voice line is billed until it hangs up.
+onEnd(() => os.stop());
 
 // Made again when the Anthropic key changes, so one set while crew runs words the next turn's news.
 // Asked only while a tab could show it and that key is set (os.canAnnounce).
@@ -216,6 +226,7 @@ const machines = connectMachines({
 	onStatusesChanged: () => recordState(),
 });
 
+onEnd(() => machines.stop());
 deliverSecret = machines.deliverSecret;
 
 persistFirstRun({ store, file: paths.onboardedFile });
@@ -255,8 +266,7 @@ persistModes({ store, file: paths.modesFile });
 // Starts the active sessions of this Mac; a remote's start when its link is up.
 persistActive({ store, file: paths.activeFile, legacyFile: paths.pinnedFile });
 persistNames({ store, file: paths.namesFile });
-// After the active set: groups keep only active members.
-persistGroups({ store, file: paths.groupsFile });
+persistColors({ store, file: paths.colorsFile });
 // After the first listing: a hand-over made while the server was down (crew task hand) goes now.
 persistHands({ store, file: paths.handsFile });
 
@@ -267,6 +277,8 @@ const pollTimer = setInterval(async () => {
 	await taskEffects({ type: 'refresh_tools' });
 	await machines.monitorDevServers();
 }, WORKTREE_POLL_MS);
+
+onEnd(() => clearInterval(pollTimer));
 
 const proxyPort = Number(process.env.VOICEOS_PROXY_PORT) || null;
 const proxyHttpsPort = Number(process.env.VOICEOS_PROXY_HTTPS_PORT) || null;
@@ -300,6 +312,8 @@ const push = createPush({
 	isRevoked: phones.isRevoked,
 });
 
+onEnd(() => push.stop());
+
 gateway = startGateway({
 	store,
 	token,
@@ -307,7 +321,7 @@ gateway = startGateway({
 	hasPhone: phones.hasPhone,
 	recordPhoneSeen: phones.recordSeen,
 	push,
-	port: Number(process.env.PORT) || 0,
+	port: Number(process.env.PORT) || readPort(),
 	index,
 	readMedia: (name) => readMediaFile({ name, dir: mediaDir }),
 	runCrew: async (machine, command) => {
@@ -360,6 +374,9 @@ gateway = startGateway({
 
 const port = gateway.port;
 
+onEnd(() => gateway?.stop());
+keepPort(port);
+
 if (shouldRecordState(process.env)) {
 	recordState();
 } else {
@@ -374,20 +391,15 @@ void restore(loadRegistry(paths.sessionsFile));
 
 const shutdown = async (signal: string): Promise<void> => {
 	log.info('shutting down', { signal });
-	clearInterval(pollTimer);
-	manager.stopAll();
-	// The last words of each session, before nothing is left to hand them over.
-	await changelog.stop();
-	machines.stop();
-	keys.stop();
-	push.stop();
-	// Before the sockets go: an open voice line is billed until it hangs up.
-	await os.stop();
-	gateway?.stop();
+	await endRun();
 	process.exit(0);
 };
 
 // crew server stop kills the tmux session, which delivers SIGHUP.
-process.on('SIGHUP', () => void shutdown('SIGHUP'));
-process.on('SIGTERM', () => void shutdown('SIGTERM'));
-process.on('SIGINT', () => void shutdown('SIGINT'));
+for (const signal of ['SIGHUP', 'SIGTERM', 'SIGINT'] as const) {
+	process.on(signal, shutdown);
+	onEnd(() => process.off(signal, shutdown));
+}
+
+// Last: the endings above still tell it things.
+onEnd(() => store.end());

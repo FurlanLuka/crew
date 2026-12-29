@@ -151,6 +151,17 @@ describe('SessionManager', () => {
 		harness.manager.stopAll();
 	});
 
+	it('all stopped → what still comes in starts nothing', async () => {
+		const harness = createHarness();
+
+		harness.manager.stopAll();
+		harness.store.dispatch({ type: 'activate', ref: 'store-front/main' });
+		harness.orientation.resolve('orientation');
+		await waitTick();
+
+		expect(harness.started).toEqual([]);
+	});
+
 	it('its checkout folder is gone → nothing starts; the session says so and how to fix it', async () => {
 		const store = new Store();
 		const missing = join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'store-front');
@@ -1754,7 +1765,7 @@ describe('a task session', () => {
 		refusals = 0;
 		// Words start it again, with a claim.
 		harness.store.dispatch({ type: 'send', ref: TASK, text: 'go on' });
-		await waitTick();
+		await waitUntil(() => harness.crewCalls.length >= 2);
 
 		// The claim it left, by its run; then a fresh run (a new start counts a round).
 		expect(harness.crewCalls.slice(0, 2)).toEqual([
@@ -1775,12 +1786,12 @@ describe('a task session', () => {
 		});
 
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
-		await waitTick();
+		await waitUntil(() => harness.fake.started.length > 0);
 		harness.store.dispatch({ type: 'task_stop', ref: TASK });
-		await waitTick();
+		await waitUntil(() => harness.released.length > 0);
 		harness.crewCalls.length = 0;
 		harness.store.dispatch({ type: 'send', ref: TASK, text: 'go on' });
-		await waitTick();
+		await waitUntil(() => harness.crewCalls.length > 0);
 
 		// Released on the retry: the next start claims at once.
 		expect(harness.crewCalls[0]).toEqual(['task', 'start', TASK, '--owner=4242', '--json']);

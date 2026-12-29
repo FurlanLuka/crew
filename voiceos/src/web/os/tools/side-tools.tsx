@@ -23,7 +23,7 @@ import {
 	serversLifecycle,
 } from './mutations.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
-import { openRef } from './session-tools.js';
+import { openByRefActions, openRef } from './session-tools.js';
 import { closeNowActions, closeTasksAction, newTaskAction } from './task-tools.js';
 import { closedTasksAction } from './task-views.js';
 
@@ -264,6 +264,8 @@ export const workstreamTasks = defineCollection({
 		closeTasksAction(fields.workstream),
 		...closeNowActions(data.tasks),
 		closedTasksAction(fields.workstream),
+		// The big card once tasks were closed on the one that asks which.
+		...openByRefActions(),
 	],
 	component: TasksCard,
 });

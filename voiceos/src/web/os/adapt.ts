@@ -169,10 +169,6 @@ export const describeRefusal = (code: string, message: string): string => {
 			return message || 'That name is taken.';
 		case 'NAME_UNCHANGED':
 			return 'That is its name already.';
-		case 'NOT_ACTIVE':
-			return 'Only active sessions go in a group: activate it first.';
-		case 'GROUP_NOT_FOUND':
-			return 'That group is gone.';
 		case 'UNREACHABLE':
 			return "Can't reach crew's server. Run crew in a terminal.";
 		default:

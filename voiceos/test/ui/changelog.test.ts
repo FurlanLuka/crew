@@ -106,13 +106,13 @@ describe('the changelog', () => {
 		await card.getByText('Step 40.', { exact: true }).waitFor();
 		expect(await card.locator('.cl-step').count()).toBe(5);
 		await shoot(page, 'folded-390');
-		const fold = card.getByRole('button', { name: '35 earlier steps' });
-
-		await fold.click();
+		await card.getByText('last 5 of 40').waitFor();
+		await card.getByRole('button', { name: 'Show all' }).click();
 		await card.getByText('Step 1.', { exact: true }).waitFor();
 		expect(await card.locator('.cl-step').count()).toBe(40);
 		expect(await listOverflow(page)).toEqual([]);
-		await fold.click();
+		await shoot(page, 'unfolded-390');
+		await card.getByRole('button', { name: 'Show fewer' }).click();
 		expect(await card.locator('.cl-step').count()).toBe(5);
 		await context.close();
 	});

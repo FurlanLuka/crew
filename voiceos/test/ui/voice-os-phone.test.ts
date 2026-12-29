@@ -8,6 +8,8 @@ import {
 	h,
 	open,
 	openQuiet,
+	railOf,
+	railRow,
 	registerHarness,
 	sayTo,
 	sideCard,
@@ -82,6 +84,9 @@ describe('the phone link', () => {
 		await page.getByRole('button', { name: 'Keep using it in Safari' }).click();
 		await waitForTitle(page, HOME);
 		await waitUntil(() => pathOf(page) === '/chat');
+		// No strip there: the lists are in the top bar.
+		expect(await railOf(page).count()).toBe(0);
+		await page.locator('.os-top').getByRole('button', { name: 'All tasks' }).waitFor();
 		await shoot(page, 'Phone-home');
 
 		// Waved away once: the link opens straight into it from then on.
@@ -165,6 +170,16 @@ describe('the size of the screen', () => {
 		await page.evaluate(() => localStorage.setItem('voiceos.os.voice', 'off'));
 		await page.goto(h.server.url(`/chat/session/${FRONT}`));
 		await waitForTitle(page, FRONT);
+		// Too short for the strip: the lists are in the top bar, and the colors scroll.
+		expect(await railOf(page).count()).toBe(0);
+		await page.locator('.os-top').getByRole('button', { name: 'All tasks' }).waitFor();
+		await bigCard(page).getByRole('button', { name: 'Color', exact: true }).click();
+		const colors = await page.getByRole('region', { name: 'Color' }).boundingBox();
+		const held = await bigCard(page).boundingBox();
+
+		expect(colors && held && colors.y >= held.y).toBe(true);
+		await shoot(page, 'Phone-sideways-color');
+		await page.keyboard.press('Escape');
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
 		await page.getByRole('dialog', { name: 'Dev servers' }).waitFor({ timeout: 5000 });
 		await shoot(page, 'Phone-sideways');
@@ -262,25 +277,27 @@ describe('phone', () => {
 		}
 	});
 
-	it('history is a strip above the card, side cards come from the bottom, logs take the screen', async () => {
+	it('the active sessions are a strip above the card, side cards come from the bottom, logs take the screen', async () => {
 		const { context, page } = await open(`/chat/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
-		// Nothing parked: no empty strip row; the lists sit in the top bar, so they can still be reached.
-		expect(await page.getByRole('navigation', { name: 'Recently open' }).count()).toBe(0);
-		expect(await page.locator('.os-top .os-lists').count()).toBe(1);
-		const top = await page.locator('.os-top').boundingBox();
-		const first = await bigCard(page).boundingBox();
-
-		expect(top && first && Math.round(first.y - (top.y + top.height))).toBeLessThan(12);
-		await page.locator('.os-top .os-lists').getByRole('button', { name: 'All tasks' }).click();
-		await waitForTitle(page, 'All tasks');
-		await page.getByRole('button', { name: `Go back to ${FRONT}` }).click();
+		await railRow(page, 'notes').click();
+		await waitForTitle(page, 'notes');
+		await railRow(page, FRONT).click();
 		await waitForTitle(page, FRONT);
-		const rail = await page.getByRole('navigation', { name: 'Recently open' }).boundingBox();
+		// No tasks there: a chip stands for its session's.
+		expect(await railOf(page).locator('.os-rail-task').count()).toBe(0);
+		const rail = await railOf(page).boundingBox();
 		const card = await bigCard(page).boundingBox();
 
 		expect(rail && card && rail.y + rail.height <= card.y).toBe(true);
+
+		// The last button of the head is past the edge: reaching it scrolls the buttons, not the card.
+		await bigCard(page).getByRole('button', { name: 'Color', exact: true }).click();
+		await page.getByRole('region', { name: 'Color' }).waitFor({ timeout: 5000 });
+		expect(await bigCard(page).evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+		await page.keyboard.press('Escape');
+		await page.getByRole('region', { name: 'Color' }).waitFor({ state: 'detached', timeout: 5000 });
 
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
 		const sheet = page.getByRole('dialog', { name: 'Dev servers' });
@@ -320,7 +337,7 @@ describe('phone', () => {
 		const { context, page } = await open(`/chat/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
-		await page.locator('.os-top .os-lists').getByRole('button', { name: 'All tasks' }).click();
+		await page.locator('.os-lists').getByRole('button', { name: 'All tasks' }).click();
 		await waitForTitle(page, 'All tasks');
 		await page.goBack();
 		await waitForTitle(page, FRONT);

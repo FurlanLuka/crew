@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CrewRunOptions, CrewRunResult } from '../crew/adapter.js';
 import { createSetupRunner } from '../crew/api.js';
+import { toCrewArgv, type SetupCommand } from '../crew/commands.js';
 import { configureLog } from '../log.js';
 import { SessionManager } from '../sessions/manager.js';
 import { createSetupWorktree } from '../sessions/setup-session.js';
@@ -498,6 +499,18 @@ describe('a remote over a link', () => {
 		});
 	});
 
+	it('all links stopped, a machine added later → none starts', async () => {
+		const { host } = startHost();
+		const { open } = createNetwork(host);
+		const { store, links } = startMain({ open });
+
+		links.stopAll();
+		store.dispatch({ type: 'machines', machines: [VM1, { ...VM1, id: 'vm2', name: 'Other box' }] });
+		await Bun.sleep(5);
+
+		expect(links.get('vm2')).toBeUndefined();
+	});
+
 	it('a restarted main → finds the open ask in the snapshot and can answer it', async () => {
 		const { host, fake } = startHost();
 
@@ -601,6 +614,52 @@ describe('a remote over a link', () => {
 		]);
 	});
 
+	it.each([
+		[
+			'a value of 4000 characters',
+			{ type: 'add_override', ref: 'store/wrk1', var: 'KEY', value: 'x'.repeat(4000) },
+		],
+		[
+			'a task with every fact',
+			{
+				type: 'task_add',
+				ref: 'store/wrk1',
+				title: 'Fix it',
+				summary: 's'.repeat(1000),
+				facts: Array.from({ length: 20 }, (_, at) => ({ label: `fact ${at}`, value: 'v' })),
+			},
+		],
+		[
+			'thirty repos',
+			{
+				type: 'add_repo',
+				ref: 'store/wrk1',
+				repos: Array.from({ length: 30 }, (_, at) => `repo-${at}`),
+			},
+		],
+	] satisfies [string, SetupCommand][])(
+		'%s, longer than a plain crew call may be → run there whole',
+		async (_, command) => {
+			const calls: string[][] = [];
+			const { host } = startHost({
+				runCrew: async (args) => {
+					calls.push(args);
+
+					return { code: 0, stdout: 'done', stderr: '' };
+				},
+			});
+
+			await host.refreshWorktrees();
+
+			const { store, links } = startMain({ open: createNetwork(host).open });
+
+			await until(() => isConnected(store), 'connected');
+
+			expect(await links.get('vm1')?.runCommand(command)).toMatchObject({ stdout: 'done' });
+			expect(calls).toEqual([toCrewArgv(command)]);
+		},
+	);
+
 	it("crew killed for its timeout there → the page's 'timeout', never an answer", async () => {
 		const { host } = startHost({
 			runCrew: async () => ({ code: 143, stdout: '', stderr: '', timedOut: true }),
@@ -628,12 +687,21 @@ describe('a remote over a link', () => {
 	});
 
 	it('a remote too old for typed commands → "remote_outdated" with its version, for the page', async () => {
-		const { host } = startHost({ version: 'test' });
+		const calls: string[][] = [];
+		const { host } = startHost({
+			version: 'test',
+			runCrew: async (args) => {
+				calls.push(args);
+
+				return { code: 0, stdout: '{}', stderr: '' };
+			},
+		});
 
 		await host.refreshWorktrees();
 
 		// An older release's call schema strips the field it does not know, then judges args alone;
-		// a timeout past its 5-minute cap fails that schema, and it drops the whole line.
+		// a timeout past its 5-minute cap, or args past 20 of 1000 characters, fails that schema, and it
+		// drops the whole line.
 		const older = {
 			connect: (connection: Parameters<RemoteHost['connect']>[0]) => {
 				const end = host.connect(connection);
@@ -646,7 +714,10 @@ describe('a remote over a link', () => {
 						if (message.type === 'call') {
 							delete message.command;
 
-							if (Number(message.timeoutMs) > 300_000) {
+							const args = message.args as string[];
+							const isTooLong = args.length > 20 || args.some((arg) => arg.length > 1000);
+
+							if (Number(message.timeoutMs) > 300_000 || isTooLong) {
 								return;
 							}
 						}
@@ -669,11 +740,24 @@ describe('a remote over a link', () => {
 		expect(failure).toMatchObject({ reason: 'remote_outdated', version: 'test' });
 		expect((failure as Error).message).toContain('it updates from this Mac');
 
+		// What its allow-list takes still goes in full.
+		await links.get('vm1')?.runCommand({ type: 'dev_start', ref: 'store/wrk1' });
+		expect(calls).toEqual([['dev', 'start', 'store/wrk1', '--json']]);
+
 		// A ten-minute command is refused as fast: the wire timeout stays inside the old schema.
 		const startedAt = Date.now();
 
 		await expect(
 			links.get('vm1')?.runCommand({ type: 'add_workstream', ref: 'store/wrk2' }),
+		).rejects.toMatchObject({ reason: 'remote_outdated' });
+		// So is one with more words than its schema takes.
+		await expect(
+			links.get('vm1')?.runCommand({
+				type: 'add_override',
+				ref: 'store/wrk1',
+				var: 'KEY',
+				value: 'x'.repeat(4000),
+			}),
 		).rejects.toMatchObject({ reason: 'remote_outdated' });
 		expect(Date.now() - startedAt).toBeLessThan(2_000);
 	});

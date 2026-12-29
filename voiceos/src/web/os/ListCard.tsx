@@ -1,8 +1,7 @@
-// A list opened as the big card: every workstream's tasks, or the active sessions as Chat groups them
+// A list opened as the big card: every workstream's tasks, or the active sessions
 // (the inactive ones behind a quiet toggle at the end). A row's button opens its session; one not
 // started starts (a task) or is activated (a workstream) first. The row itself shows a session's details
-// beside the list (a task's row opens it), a group's name the group's. It follows the shared lists live
-// and reports them.
+// beside the list (a task's row opens it). It follows the shared lists live and reports them.
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
 import type { SessionsQuery, ListRow } from './lists.js';
@@ -31,7 +30,7 @@ const closeArgsOf = (task: NonNullable<ListRow['task']>) => ({
 const actionIdOf = (row: ListRow): string =>
 	row.action === 'open' ? `open:${row.id}` : `${row.action}:${row.id}`;
 
-// The sessions list's one way out of what it shows: back to every group, or the inactive ones too.
+// The sessions list's one way out of what it shows: the active ones, or the inactive ones too.
 const SessionsToggle = ({ data, run }: { data: ListPaneData; run: (id: string) => void }) => {
 	const sessions = data.sessions;
 
@@ -41,10 +40,10 @@ const SessionsToggle = ({ data, run }: { data: ListPaneData; run: (id: string) =
 
 	const hidden = sessions.total - sessions.active;
 
-	if (sessions.only || sessions.isShowingAll) {
+	if (sessions.isShowingAll) {
 		return (
 			<button type="button" className="os-list-more" onClick={() => run('active')}>
-				{sessions.only ? 'Show every group' : 'Show only active sessions'}
+				Show only active sessions
 			</button>
 		);
 	}
@@ -68,8 +67,8 @@ export const ListCard = ({
 	const view = listViewOf(tool);
 	const query = fields as SessionsQuery;
 	const fresh = useMemo(
-		() => (overview.isLoaded ? view.build(overview, { group: query.group, all: query.all }) : null),
-		[overview, view, query.group, query.all],
+		() => (overview.isLoaded ? view.build(overview, { all: query.all }) : null),
+		[overview, view, query.all],
 	);
 	const data = fresh ?? loaded;
 	const needs = data.groups
@@ -93,26 +92,9 @@ export const ListCard = ({
 			</div>
 			<div className="os-list">
 				{data.groups.map((group) => (
-					<section
-						key={group.groupId ?? group.head}
-						className="os-group"
-						aria-label={group.head}
-						data-group={group.groupId}
-					>
+					<section key={group.head} className="os-group" aria-label={group.head}>
 						<div className="os-lbl">
-							{group.groupId ? (
-								<button
-									type="button"
-									className="os-lbl-btn"
-									title={`${group.head}: rename it, take sessions out`}
-									aria-pressed={side === TOOL.groupDetails && sideArgs.group === group.groupId}
-									onClick={() => run('group_details', { group: group.groupId ?? '' })}
-								>
-									{group.head}
-								</button>
-							) : (
-								group.head
-							)}
+							{group.head}
 							{group.isOffline && <span className="c-crit"> · offline</span>}
 						</div>
 						{group.rows.map(({ task, ...row }) => (

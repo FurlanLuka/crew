@@ -19,6 +19,7 @@ import {
 	OLD_CALL_TIMEOUT_MAX_MS,
 	PING_MS,
 	SILENCE_LIMIT_MS,
+	crewArgsSchema,
 	createLineDecoder,
 	encodeLine,
 	parseRemoteLine,
@@ -112,6 +113,16 @@ interface VersionRefusal {
 	remote: string | null;
 	detail: string;
 }
+
+// The args beside a typed command: its argv, which only a remote too old to read the command looks at.
+// Every release bounds a call's args, and past the bound the remote drops the whole line and nobody is
+// answered. A longer one goes as its type alone: the old allow-list refuses that, a newer remote
+// never reads it. Pure.
+const toOldArgs = (command: SetupCommand): string[] => {
+	const args = toCrewArgv(command);
+
+	return crewArgsSchema.safeParse(args).success ? args : [command.type];
+};
 
 export class RemoteLink {
 	private transport: Transport | null = null;
@@ -290,7 +301,7 @@ export class RemoteLink {
 			type: 'call',
 			id,
 			method: 'crew',
-			args: toCrewArgv(command),
+			args: toOldArgs(command),
 			timeoutMs: Math.min(timeoutMs, OLD_CALL_TIMEOUT_MAX_MS),
 			command,
 		});

@@ -20,7 +20,6 @@ export const TOOL = {
 	settings: 'settings',
 	settingsSection: 'settings-section',
 	sessionDetails: 'session-details',
-	groupDetails: 'group-details',
 	startSession: 'start-session',
 	manageSession: 'manage-session',
 	workstreams: 'workstreams',

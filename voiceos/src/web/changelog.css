@@ -239,8 +239,20 @@ button.cl-card:disabled {
 	font: inherit;
 	font-weight: 500;
 }
+/* Its button ends where the rows' own “Show” does. */
 .cl-fold {
-	margin-bottom: 6px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.cl-fold .cl-h span {
+	padding-left: 8px;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.75;
+}
+.cl-fold .btn {
+	margin-right: -4px;
 }
 .cl-messages {
 	display: flex;

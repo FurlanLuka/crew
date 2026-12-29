@@ -123,6 +123,7 @@ export class SessionManager {
 	// The folder each worker started in: a path outlives the folder it named.
 	private folders = new Map<string, { path: string; id: FolderId }>();
 	private generation = 0;
+	private isEnded = false;
 	private tasks: TaskClaims;
 	readonly permissions: PermissionBridge;
 	readonly peers: SessionAskBridge;
@@ -478,7 +479,9 @@ export class SessionManager {
 		}
 	}
 
+	// For good: what still comes in starts nothing.
 	stopAll(): void {
+		this.isEnded = true;
 		this.pendingStarts.clear();
 
 		for (const ref of [...this.workers.keys()]) {
@@ -499,7 +502,7 @@ export class SessionManager {
 	private async start(ref: string, isIdle = false): Promise<void> {
 		const { readSession, registryFile, home } = this.options;
 
-		if (!readSession(ref) || this.workers.has(ref) || this.pendingStarts.has(ref)) {
+		if (this.isEnded || !readSession(ref) || this.workers.has(ref) || this.pendingStarts.has(ref)) {
 			return;
 		}
 

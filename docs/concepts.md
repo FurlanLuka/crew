@@ -293,7 +293,7 @@ guide](guides/chat.md) is how to use it; this is the model underneath.
 
 **Where its state lives.** `~/.crew/voiceos/`: `token` (the page's sign-in, owner-only), `sessions.json`
 (which Claude session each workstream resumes), `active.json`, `names.json`, `modes.json` (each session's
-permission mode), `groups.json`, `machines.json` (written by `crew server machines`),
+permission mode), `colors.json` (each session's color), `machines.json` (written by `crew server machines`),
 `notes/<project>.md` (notes from earlier releases, which crew no longer reads),
 `media/` (images sessions showed, swept after 30 days), `attachments/` (files you attached, 30 days),
 `secrets/` (secrets one session copied for another, gone when it stops) and `logs/` (the log and your debug

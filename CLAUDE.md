@@ -499,15 +499,19 @@ error for them.
   **Chat** (`voiceos/src/web/os/`, route `/chat…`; the old `/voice…` and `/os…` open the matching screen, replaced in place): a
   workspace of cards in its own layout — the group in play is the big card (main pane: Home, a session,
   a task, All tasks, Sessions) and the card beside it (side pane, one `SIDE` slot: dev servers, a
-  server's log, tasks, a task's details, closed tasks, tools, the changelog, Needs you, sub-agents); parked groups are the rail's entries
-  (`HistoryRail`: three text lines each, no picture — title with its dot, state in its tone, then
-  `subLineOf` in grey: the first ask, a blocked call, else `latestLine`, the last narration; a list
-  its top row; each line one line with an ellipsis and its text in `title`; on a phone the same as
-  150px chips in one row; drawn only once one exists: until then the card has the width and Sessions / All
-  tasks sit in the top bar, `ListButtons`; a phone has no strip); Back focuses the newest parked group, ⌘Z and a toast's Undo undo.
+  server's log, tasks, a task's details, closed tasks, tools, the changelog, Needs you, sub-agents); the left is the sidebar
+  (`SessionRail`, over `rail.ts`, pure): Setup, then every active session in activation order, which never
+  moves; the open one is marked in place. A row is two lines (title with its dot; state in its tone, then
+  `subLineOf`), its workstream's tasks one line each under it, those not started behind a count ("3 to
+  start"), handed-over ones left out, the open one always there. Sessions / All tasks (`ListButtons`) are at its foot.
+  It is there on Home too, never during the first run, and gives way to a side card at ≤ 1100px; on a phone it is
+  a strip of 150px chips with no tasks, not on Home nor held sideways. Without it the lists sit in the top bar.
+  A task's row asks its session first (an ask, a blocked call), then crew's status. A row's own read is held to
+  one a second while its session streams (`client.ts`, `rowMs`). A click there runs an open-by-ref action of whichever big card
+  is there by then (`runOnAnyCard`), so every tool that can be the big card offers them (`registry.spec.ts`). What is parked has no list: Back focuses the newest parked group, ⌘Z and a toast's Undo undo.
   **Home** (`HomeCard.tsx`, `home.ts` pure) is where Chat starts, what the end of Sessions leads to (the wordmark opens Sessions) and where closing the last card
   lands: what you can do, each row an action its pane has (so its words work by voice too) or words left in Crew's box, and in the same card what needs you, what
-  finished and what works; it is never a rail entry. A session's
+  finished and what works. A session's
   Agents button counts its own running sub-agents (`session.subagents`) and opens `RunsCard`; nothing lists every session's. Every card is a
   tool (`tools/`: views, collections and mutations, `registry.ts` with the roots; names in
   `shared/os-tools.ts`, which the server's news uses too): clicks and voice take one path through
@@ -524,8 +528,8 @@ error for them.
   keys on the first. **Voice is optional** (`shared/voice-keys.ts`, one rule for both sides): `canDictate` = Soniox, `canTalk` = all three;
   without `canTalk` there is no talk button and the server takes words only inside a dictation (`os/observer.ts`), whose line it closes
   itself, so no turn asks a provider without a key; without `canDictate` no mic, and `VoiceOffLine` offers the keys once. **Managing
-  sessions** (`manage.ts` pure, `tools/manage-tools.tsx`, `tools/manage-mutations.ts`): a session's details (name, group, activate/deactivate,
-  remove a plain one), a group's, Start a session (the machine first); a request that names its session opens a card that asks before
+  sessions** (`manage.ts` pure, `tools/manage-tools.tsx`, `tools/manage-mutations.ts`): a session's details (name, activate/deactivate,
+  remove a plain one), Start a session (the machine first); a request that names its session opens a card that asks before
   it does anything, or picks between several. **Settings** (`tools/settings-tools.tsx`, `settings/`, `/chat/settings`, the gear): workstreams, repos, machines, phone, voice,
   what you can say (`say-examples.ts`, each example tied by a test to an action), updates, backups, addresses and proxy, disk, uninstall; keys and pairing links go
   through `/api/crew` and never enter a pane's data. **"/"** is `SlashMenu` over the shared `web/slash-commands.ts`. **One design at every
@@ -582,7 +586,7 @@ error for them.
   cwd home, called **Setup** on the page and in the docs (`CREW_LABEL`; a workstream can be called crew, so "open crew" opens that one first: `findSessions`), one for every machine. The ref, the registry entry and the wire kind are the
   earlier per-machine setup session's, so its history carries on. Only this Mac's runs (`canRun`): a remote's own
   setup session is never started, is stopped on connect without a notice, and the chat API hides it.
-  It is first in Sessions and on the rail, never active, grouped, renamed or closed; `activate` on it
+  It is first in Sessions and in the sidebar, never active, colored, renamed or closed; `activate` on it
   only restarts a crashed one. It reaches other machines with `crew server machines run <id> -- …` or
   ssh. Its tools are `ask_session`, `request_secret` and `open_task` (a named workstream, no `from`, so
   no report comes back), never `search_files`: that is pre-approved and its folder is the home folder.
@@ -623,9 +627,9 @@ error for them.
   `/ws` only answers an earlier release's page, so that it reloads itself (`gateway/server.ts`).
   **A removed workstream** ends its session: each machine, after a listing, asks its own crew about every
   session it holds that is not listed (`sessions/removed.ts`, `readGone` in `crew/adapter.ts`), and only crew's own
-  "not found" ends one, since a listing can be partial. Its record, permission mode, name and place go too, so a workstream made
+  "not found" ends one, since a listing can be partial. Its record, permission mode, name, color and place go too, so a workstream made
   again under that ref starts a new conversation in Auto. A renamed one is no removal: crew's line says its new name (`Worktree.Was`),
-  so its session ends here and its conversation, tasks', mode, name, group and place go on under that name
+  so its session ends here and its conversation, tasks', mode, name, color and place go on under that name
   (`manager.endGone`, `workstream_gone`, `state/gone.ts`), over anything still kept there; a remote whose main
   was not listening says it in the next hello's snapshot (`gone`), applied before anything starts. A folder deleted and made again under a running Claude stops it, its conversation kept.
   The page asks the same of a session missing from its list before it closes the card (`use-close-removed.ts`);
@@ -637,7 +641,7 @@ error for them.
   (what may have a running Claude — an active session or this Mac's setup session, Crew; only the
   lifecycle sites ask it: `startWorker` in `state/helpers.ts` refuses a ref it rejects — every
   implicit start: send, "now", reconnect — and start, stop, resync and delivery go by it),
-  `listActiveRefs` (the active set in the developer's order, setup sessions never in it).
+  `listActiveRefs` (the active set in activation order, setup sessions never in it).
   `state/active.ts` reduces `activate`, `deactivate` (out of the set first, then `stopWorker` —
   the machine-removal clean-up) and `active_loaded` (starts actives present and stopped);
   `machine_resynced` (`state/machines.ts`) runs `matchMachine` on every connect: active+stopped
@@ -646,12 +650,12 @@ error for them.
   session is activated; its start sends them. An `activate` for a workstream not listed yet is held
   in `state.pendingActivations` (`PENDING_ACTIVATION_MS`). `state.names` (full ref → name, unique; an empty name
   clears). Persisted in `~/.crew/voiceos/active.json` (`pinned.json` read
-  only when it is missing, then migrated) / `names.json`; which session is on screen is each browser's own and never in the state. **Groups**
-  (`state.groups`, `groups.json`, a 7.x file still read; `shared/groups.ts` pure,
-  `state/groups.ts`) are the page's alone: a membership over the active set (main and
-  plain sessions; a task is never active, so never in one), each group one block in `state.active`
-  (bar position = its first member), kept so by `reconcileGroups`, which `reduce()` runs after every
-  input (members no longer active leave, one left dissolves); ids are the lowest free `g<n>`. `readSessionLabel` (`shared/machines.ts`) is the
+  only when it is missing, then migrated) / `names.json`; which session is on screen is each browser's own and never in the state. **Colors**
+  (`state.colors`, full ref → `#rrggbb`, `colors.json`; `shared/colors.ts`, `state/colors.ts`) are kept the
+  same way, on the server so every device shows them: picked with the **Color** button in a main or plain
+  session's card (`ColorButton`: presets, the browser's picker with **Use this color**, none), a click only (said aloud it is refused). It tints the sidebar row, the line
+  its tasks hang from and the card's head (`--session-color`, `os-rail.css`), faintly: the dots and state words keep
+  their meaning, so no preset is blue, amber, green or red. Deactivating keeps it. `readSessionLabel` (`shared/machines.ts`) is the
   one label rule — a name, else the crew label — and a named session is never prefixed with its
   machine. The always-present **setup** session flag is still `Session.isPinned` (cwd home, crew
   setup only): the name stays because it is on the wire to remotes. Each session has a permission

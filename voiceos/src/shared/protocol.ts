@@ -360,14 +360,6 @@ export type SessionMode = (typeof SESSION_MODES)[number];
 // The mode Claude Code runs: what a SessionMode is on the wire to a worker.
 export type SdkMode = 'auto' | 'plan' | 'default' | 'bypassPermissions';
 
-// Active sessions the developer keeps together under a name.
-export interface SessionGroup {
-	id: string;
-	name: string;
-	// In the active set's order.
-	refs: string[];
-}
-
 export interface SessionModeEntry {
 	mode: SessionMode;
 	// The mode before Plan: what an approved plan returns to.
@@ -413,8 +405,9 @@ export interface State {
 	active: string[];
 	// The developer's own names for sessions, by full ref; the server's alone, crew never sees them.
 	names: Record<string, string>;
-	// Kept across restarts (groups.json).
-	groups: SessionGroup[];
+	// The color the developer gave a session (#rrggbb), by full ref; absent is none. Kept across
+	// restarts (colors.json).
+	colors: Record<string, string>;
 	// Each session's permission mode the developer picked, by full ref; absent is Auto. Kept across
 	// restarts (modes.json).
 	modes: Record<string, SessionModeEntry>;
@@ -478,11 +471,6 @@ export type Action =
 	// A worktree crew's server has not listed yet (made moments ago) is held until it has.
 	| { type: 'activate'; ref: string }
 	| { type: 'deactivate'; ref: string }
-	| { type: 'create_group'; refs: [string, string]; name: string }
-	| { type: 'join_group'; id: string; ref: string }
-	| { type: 'leave_group'; ref: string }
-	| { type: 'rename_group'; id: string; name: string }
-	| { type: 'ungroup'; id: string }
 	| { type: 'interrupt'; ref: string }
 	| { type: 'allow_denied'; denialId: string }
 	| { type: 'dismiss_denial'; denialId: string }
@@ -494,6 +482,8 @@ export type Action =
 	| { type: 'dismiss_machine_notice' }
 	// An empty name clears it: the session shows its crew label again.
 	| { type: 'rename_session'; ref: string; name: string }
+	// #rrggbb; null clears it.
+	| { type: 'set_color'; ref: string; color: string | null }
 	// The first run started, finished or skipped, or crew already had worktrees (and loaded at boot).
 	| { type: 'set_first_run'; firstRun: FirstRunState }
 	// The page's debug note: saved to debug-notes.jsonl with what the server showed (memory/debug-notes.ts).
@@ -719,8 +709,8 @@ export type Observation =
 	| { type: 'active_loaded'; refs: string[] }
 	// The names saved before a restart.
 	| { type: 'names_loaded'; names: Record<string, string> }
-	// The groups saved before a restart; loaded after the active set.
-	| { type: 'groups_loaded'; groups: SessionGroup[] }
+	// The colors saved before a restart.
+	| { type: 'colors_loaded'; colors: Record<string, string> }
 	// The modes saved before a restart; loaded before the active set, so sessions start in theirs.
 	| { type: 'modes_loaded'; modes: Record<string, SessionModeEntry> }
 	// The hand-overs delivered before a restart; isFresh: no record yet, so those listed now count

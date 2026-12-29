@@ -29,7 +29,6 @@ import {
 	toMoment,
 } from '../../crew/changelog.js';
 import { ResultLine } from '../../crew/common.js';
-import { countOf } from '../../count.js';
 import { useNow } from '../../use-now.js';
 import { useOsActions, useOverview, usePane } from '../os-context.js';
 import { SideFrame } from '../SideFrame.js';
@@ -149,18 +148,28 @@ const Steps = ({ entry, at, now, openMoment, onSplit }: StepsProps) => {
 
 	return (
 		<section>
-			<h4 className="cl-h">What changed</h4>
-			{folded > 0 && (
-				<button
-					type="button"
-					className="cl-toggle cl-fold"
-					aria-expanded={isUnfolded}
-					onClick={() => setIsUnfolded((value) => !value)}
-				>
-					<span>{countOf(folded, 'earlier step')}</span>
-					<span className="c-dim">{isUnfolded ? 'Hide' : 'Show'}</span>
-				</button>
-			)}
+			<div className="cl-fold">
+				<h4 className="cl-h">
+					What changed
+					{folded > 0 && (
+						<span>
+							{isUnfolded
+								? `${steps.length} steps`
+								: `last ${steps.length - folded} of ${steps.length}`}
+						</span>
+					)}
+				</h4>
+				{folded > 0 && (
+					<button
+						type="button"
+						className="btn sm ghost"
+						aria-expanded={isUnfolded}
+						onClick={() => setIsUnfolded((value) => !value)}
+					>
+						{isUnfolded ? 'Show fewer' : 'Show all'}
+					</button>
+				)}
+			</div>
 			<ol className="cl-steps">
 				{steps.map((step, index) =>
 					isUnfolded || index >= folded ? (

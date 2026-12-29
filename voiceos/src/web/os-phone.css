@@ -1,6 +1,6 @@
 /* Chat on a small screen, after os.css so each rule here wins over the board's own.
    .os-phone means the screen is small now (small-screen.ts), never which device it is. */
-/* A phone: the strip of chips above the card, side cards from the bottom, logs full screen. */
+/* A phone: side cards from the bottom, logs full screen. */
 .os-phone .os-top {
 	height: 50px;
 	padding: 0 10px 0 6px;
@@ -77,67 +77,10 @@
 	flex-direction: column;
 	gap: 0;
 }
-.os-phone .os-rail {
-	width: auto;
-	animation-name: os-strip-in;
-	flex-direction: row;
-	gap: 6px;
-	/* Room around the chips for the focus ring, which the scroller would cut. */
-	padding: 4px 4px 10px;
-	overflow-x: auto;
-	overflow-y: hidden;
-	scrollbar-width: none;
-}
-@keyframes os-strip-in {
-	from {
-		margin-bottom: -76px;
-		opacity: 0;
-	}
-}
-.os-phone .os-rail::-webkit-scrollbar {
-	display: none;
-}
-.os-phone .os-rail-line {
-	display: none;
-}
-.os-phone .os-rail-entries {
-	display: contents;
-}
-.os-phone .os-rail-lists {
-	margin: 0;
-	flex-wrap: nowrap;
-}
-.os-phone .os-rail-lists .os-pane-btn {
-	width: 96px;
-	height: 100%;
-	justify-content: center;
-	border-radius: 11px;
-	background: transparent;
-	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-}
-.os-phone .os-entry {
-	width: 150px;
-	padding: 8px 10px;
-	background: rgba(255, 255, 255, 0.05);
-	animation: none;
-}
-.os-phone .os-entry-title {
-	gap: 6px;
-}
-.os.os-phone .os-entry-title b {
-	font-size: 12.5px;
-}
-.os-phone .os-entry-title .dot {
-	width: 6px;
-	height: 6px;
-}
-.os-phone .os-entry-state,
-.os-phone .os-entry-sub {
-	padding-left: 12px;
-	font-size: 11.5px;
-}
 .os-phone .os-card-head {
 	flex-direction: column;
+	/* Wrapping, a column is as wide as its buttons, and the whole card scrolls sideways. */
+	flex-wrap: nowrap;
 	align-items: stretch;
 	gap: 8px;
 	padding: 12px 12px 10px 16px;
@@ -283,6 +226,7 @@
 	margin-top: 1px;
 }
 .os-phone .os-pane-btns {
+	flex-wrap: nowrap;
 	gap: 6px;
 }
 .os-phone .os-side .os-card-head {
@@ -372,12 +316,6 @@
 	z-index: 70;
 }
 
-/* Last, so it wins over the rail's own rule and the phone strip's. */
-@media (prefers-reduced-motion: reduce) {
-	.os .os-rail {
-		animation: none;
-	}
-}
 /* A phone has room for the dictation's label alone; the commands are the same said ones. */
 .os-phone .os-dictation-hint {
 	display: none;

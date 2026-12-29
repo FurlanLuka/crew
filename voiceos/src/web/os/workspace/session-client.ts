@@ -5,6 +5,7 @@ import {
 	type ServerMessage,
 	serverMessageSchema,
 	type Suggestion,
+	type ViewPane,
 	type WorkspaceView,
 } from '../../../shared/os-protocol.js';
 import { safeJson } from '../../../shared/safe-json.js';
@@ -389,6 +390,20 @@ export class SessionClient<Api> {
 			resultId,
 			actionId,
 			...(args ? { args } : {}),
+		});
+	}
+
+	/** A click outside the cards on what every big card offers: `main` is only the one shown now. */
+	runOnAnyCard(main: ViewPane, actionId: string, args: Args): boolean {
+		this.flushReports();
+
+		return this.line.send({
+			type: 'run_action',
+			paneId: main.id,
+			resultId: main.resultId,
+			actionId,
+			args,
+			isOnAnyCard: true,
 		});
 	}
 
