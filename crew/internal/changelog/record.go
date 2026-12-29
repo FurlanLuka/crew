@@ -316,11 +316,13 @@ func (r *recorder) handed(ev Event) {
 	if at == nil {
 		return
 	}
-	// Words for an entry the developer picked wait for the turn that reads them.
-	rest, forPick := r.splitForPick(append(slices.Clone(r.s.Waiting), r.s.Queued...))
-	r.s.Waiting, r.s.Queued = rest, nil
+	own := r.f.Entry(r.s.Current)
+	wasClosing := own != nil && own.Closing
 	r.settle()
-	r.s.Queued = forPick
+	if own != nil && own.State != Done {
+		// Words for a pick, filed just now, left it: it is only set aside.
+		own.Closing = wasClosing
+	}
 	n := r.goOn(at.N, ev.At)
 	r.s.Current = n
 	if from != nil {

@@ -723,7 +723,8 @@ func TestViews_DoneByTheDayItWas(t *testing.T) {
 	}
 }
 
-// A task's work comes in between the words for the pick and their turn.
+// A task's work comes in between the words for the pick and their turn: the
+// words are filed at once, and what the session was on is not over.
 func TestGoOn_AHandOverInBetween(t *testing.T) {
 	p := two(t)
 	p.send("3", you("T"), begins("Sounds"), ended("T"))
@@ -731,5 +732,5 @@ func TestGoOn_AHandOverInBetween(t *testing.T) {
 	p.f.GoOn(1, p.at)
 	p.send(Main, you("alerts now"), Event{Type: "handed", Task: 3}, ended("more"))
 	p.send(Main, mark("same"), said("a3"), ended("alerts now"))
-	p.want("1 open* Alerts: A, a1, a2, alerts now, a3", "2 open Retries: B, b1, more", "3 open* Sounds: T")
+	p.want("1 open Alerts: A, a1, a2, alerts now", "2 open Retries: B, b1, more", "3 open* Sounds: T, a3")
 }
