@@ -24,6 +24,9 @@ export interface Kept {
 
 const KEPT = globalThis as Kept;
 
+// A start that hangs (crew does not answer) must not hold back the edit that mends it.
+const MAX_WAIT_MS = 30_000;
+
 /** Says how to end something this run started; steps go in the order they were said. */
 export const onEnd = (step: Step, kept = KEPT): void => {
 	kept.crewRun?.steps.push(step);
@@ -50,7 +53,11 @@ export const keepPort = (port: number, kept = KEPT): void => {
 };
 
 /** Ends the run before this one, once it is up (two edits may come closer than that), then starts it. */
-export const runAnew = async (start: () => Promise<unknown>, kept = KEPT): Promise<void> => {
+export const runAnew = async (
+	start: () => Promise<unknown>,
+	kept = KEPT,
+	maxWaitMs = MAX_WAIT_MS,
+): Promise<void> => {
 	const { promise, resolve } = Promise.withResolvers<void>();
 	const before = kept.settled;
 	const run: Run = { steps: [], port: 0 };
@@ -60,7 +67,7 @@ export const runAnew = async (start: () => Promise<unknown>, kept = KEPT): Promi
 
 	try {
 		if (before) {
-			await before;
+			await Promise.race([before, Bun.sleep(maxWaitMs)]);
 		}
 
 		if (kept.crewRun && kept.nextRun === run) {

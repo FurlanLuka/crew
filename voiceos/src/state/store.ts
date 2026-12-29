@@ -15,6 +15,8 @@ export class Store {
 	// pages) before the input they are still being told about.
 	private notifying: Input['type'] | null = null;
 
+	private isEnded = false;
+
 	constructor(private now: () => number = Date.now) {}
 
 	get state(): State {
@@ -31,7 +33,16 @@ export class Store {
 		this.handlers.push(handler);
 	}
 
+	/** For good: a read still on its way changes and saves nothing any more. */
+	end(): void {
+		this.isEnded = true;
+	}
+
 	dispatch(input: Input): State {
+		if (this.isEnded) {
+			return this.current;
+		}
+
 		if (this.notifying) {
 			log.warn('dispatch inside a listener: pages may see it out of order', {
 				type: input.type,

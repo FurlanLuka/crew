@@ -75,7 +75,7 @@ if (sweptMedia > 0) {
 // Secrets one session copied to another, with the developer's OK: a day at most.
 const secretsDir = join(paths.voiceDir, 'secrets');
 
-startSecretSweep(secretsDir, (count) => log.info('old secret copies removed', { count }));
+onEnd(startSecretSweep(secretsDir, (count) => log.info('old secret copies removed', { count })));
 
 // Files the developer attached, by content; a session's Claude reads them at their path.
 const attachmentsDir = join(paths.voiceDir, 'attachments');
@@ -384,3 +384,6 @@ for (const signal of ['SIGHUP', 'SIGTERM', 'SIGINT'] as const) {
 	process.on(signal, shutdown);
 	onEnd(() => process.off(signal, shutdown));
 }
+
+// Last: the endings above still tell it things.
+onEnd(() => store.end());

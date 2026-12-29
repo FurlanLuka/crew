@@ -90,6 +90,19 @@ describe('runAnew', () => {
 		expect(log).toEqual(['one starts', 'one ended', 'two starts']);
 	});
 
+	it('a start that hangs → the next edit ends it and starts all the same', async () => {
+		const { kept, log, starts } = setup();
+		const hanging = async () => {
+			await starts('one')();
+			await new Promise(() => {});
+		};
+
+		void runAnew(hanging, kept);
+		await runAnew(starts('two'), kept, 5);
+
+		expect(log).toEqual(['one starts', 'one ended', 'two starts']);
+	});
+
 	it('the port it got → the next run asks for the same', async () => {
 		const { kept } = setup();
 		const ports: number[] = [];
