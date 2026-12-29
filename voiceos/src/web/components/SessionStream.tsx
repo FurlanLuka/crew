@@ -33,6 +33,8 @@ interface SessionStreamProps {
 	openFor?: (item: StreamItem) => (() => void) | null;
 	// The asked session's row for an exchange with another session: its live step.
 	peerRunFor?: (item: StreamItem) => PeerRun | null;
+	// The item to stand out, once it was asked for from elsewhere.
+	markedId?: string | null;
 	// Drawn before the stream: a task's status block, or a button for earlier lines.
 	leading?: ReactNode;
 	// Drawn after the stream: a note about the session's state.
@@ -46,6 +48,7 @@ export const SessionStream = ({
 	renderAfter,
 	openFor,
 	peerRunFor,
+	markedId = null,
 	leading,
 	children,
 }: SessionStreamProps) => {
@@ -67,8 +70,10 @@ export const SessionStream = ({
 						? { runningSince: working.since }
 						: {};
 
-				return after ? (
-					<div key={item.id} className="stream-item">
+				const isMarked = item.id === markedId;
+
+				return after || isMarked ? (
+					<div key={item.id} className={`stream-item ${isMarked ? 'is-marked' : ''}`}>
 						<StreamLine item={item} {...opens} {...running} />
 						{after}
 					</div>

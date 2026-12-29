@@ -298,8 +298,26 @@ error for them.
   restore trashes every copy. `trash.Put` accepts `config.ScratchDir()`.
 - **Tools** — `internal/tool`: `~/.crew/tools.json` `[{id, name, prompt, last}]`, names unique
   in any case, `last` = `main|task` (where it ran last; picked when used). `crew tool …`.
+- **Changelog** — `internal/changelog` (records and pure rules, never imports `workspace`) + `workspace/changelog.go`
+  + `cmd_changelog.go`; the server's half is `voiceos/src/changelog/`. One per workstream, tasks included,
+  `~/.crew/changelog/<slug>/`: `changelog.json` (the only commit point, it holds the committed length of the
+  items) and `items-<g>.jsonl` (append-only; `rm` writes the next generation without the words), under
+  `<slug>.lock`, 0700/0600. An entry follows a piece of work, not a session. **Recording asks no model:** the
+  server maps what a session says and does to events (`read-events.ts`) and hands them over in batches (`crew
+  changelog _record`, `Record`, pure; a repeated batch id changes nothing). Which entry they belong to is the
+  session's own word: each message carries a reminder (`reminder.ts`) and each reply a mark (`shared/work-marks.ts`:
+  same, aside, new, back), both stripped before anything shows them; words wait for the mark of the
+  turn that answers them. Leaving an entry sets it `closing`. **Write-ups:** `_due` hands out entries that are closing, have 40
+  new items or were quiet for 15 minutes; the server's `writer.ts` has Sonnet word them through the Agent SDK on the
+  developer's Claude login (no tools, no settings, an empty folder), and `_write` applies one only at the
+  revision it read. The developer's title, state and links win over it, and Merged/Released stand only when
+  recorded. Every correction stores its inverse (`undo`, one level). Finished work continued is a new entry with
+  `continues`, unfinished the same one. A rename moves the folder, a removal archives it as `<slug>~<time>` (read-only, still
+  searched). No backup holds it, so a restore never rolls it back; housekeeping never touches it. Item text
+  is the developer's words: never logged, and voice gets titles and states only. The card is
+  `web/os/changelog/` (`tools/changelog-tools.tsx`), on main sessions alone; Setup and plain sessions have none.
 - **Backup / restore** — `crew backup` (`internal/backup`: `Keeps` is the one rule for what is
-  copied — never clones, checkouts, trash, logs, media, secrets or other backups) copies crew's
+  copied — never clones, checkouts, trash, logs, media, secrets, the changelog or other backups) copies crew's
   records and binaries to `~/.crew/backups/<ts>-<version>/` (manifest last). Every update keeps
   what it replaces under `~/.crew/bin/previous/<version>/` (`release.StashPrevious` from `crew
   update`, the same in the dev-push `InstallScript`, staged then renamed, three kept); the 8.0
@@ -477,7 +495,7 @@ error for them.
   **Chat** (`voiceos/src/web/os/`, route `/chat…`; the old `/voice…` and `/os…` open the matching screen, replaced in place): a
   workspace of cards in its own layout — the group in play is the big card (main pane: Home, a session,
   a task, All tasks, Sessions) and the card beside it (side pane, one `SIDE` slot: dev servers, a
-  server's log, tasks, a task's details, closed tasks, tools, Needs you, sub-agents); parked groups are the rail's entries
+  server's log, tasks, a task's details, closed tasks, tools, the changelog, Needs you, sub-agents); parked groups are the rail's entries
   (`HistoryRail`: three text lines each, no picture — title with its dot, state in its tone, then
   `subLineOf` in grey: the first ask, a blocked call, else `latestLine`, the last narration; a list
   its top row; each line one line with an ellipsis and its text in `title`; on a phone the same as
@@ -710,6 +728,7 @@ crew/
   main.go              dispatch, mustResolve, the add|rm|ls noun trio (old words as aliases)
   cmd_workstream.go    add|rm|ls workstream(s), add|rm repo, oldWordNote
   cmd_worktree.go      the worktree aliases, binding/override/setup/verify/fix cmds, landOn
+  cmd_changelog.go     crew changelog … (+ hidden _record, _brief, _due, _write, _writer for the server)
   cmd_task*.go         crew task … (+ _flags, _hook)          cmd_tool.go  crew tool …
   cmd_upgrade.go       the 8.0 migration trigger, crew backup, ls backups
   cmd_restore.go       crew restore, crew _restore          cmd_chat.go   crew chat (folder workstreams)
@@ -725,7 +744,9 @@ crew/
   cmd_setup_runner.go  crew _setup — the hidden per-project runner (exempt from help/SKILL)
   internal/
     app/        Bubbletea shell, styles, MoveCursor/RowPrefix/RowName
+    atomicfile/ write beside, then rename; a flock
     backup/     crew backup: Keeps, Take, ApplyFiles, manifests
+    changelog/  the changelog: records, pure rules, search — never imports workspace
     config/     ~/.crew paths, settings.json
     debug/      debug.log, its tail and parser
     dev/        ports, routes, proxy, binding resolution, conflicts, scan proposals, formatters
@@ -833,7 +854,7 @@ the runners are done; `l` opens the runner logs (`NewSetupLogsView`).
   elsewhere, is a conflict.
 - **Debug logging** — every external command (tmux, git, editor, package managers, mise)
   goes through `debug.Log(category, …)`: `"tmux"`, `"git"`, `"editor"`, `"dev"`, `"setup"`,
-  `"procs"`, `"trash"`, `"uninstall"`, `"voice"`, `"release"`, `"requirements"`, `"chat"`. Log the command before running it; log errors inline.
+  `"procs"`, `"trash"`, `"uninstall"`, `"voice"`, `"release"`, `"requirements"`, `"chat"`, `"changelog"`. Log the command before running it; log errors inline.
 - **Never log binding values** — names, sources and targets only. Values carry URLs and can
   carry credentials.
 - **Comments say why, not what.** A comment earns its place with a constraint, a product

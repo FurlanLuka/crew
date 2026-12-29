@@ -129,6 +129,7 @@ describe('the session view', () => {
 			'close_now:store-front/main#1',
 			'close_now:store-front/main#2',
 			'closed_tasks',
+			'changelog',
 			'tools',
 			'needs',
 			'details',

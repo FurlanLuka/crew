@@ -62,6 +62,11 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "dev servers", "show me the dev servers", "open the dev servers" | The session's dev servers open beside the big card. |
 | "open the page", "open this dev server", "open web" | That server's page opens in a new browser tab. With none up, the dev servers open instead. With several running, Chat asks which when it isn't clear. If the browser blocks the tab, tap **Open** on the line that appears. |
 | "show tasks", "what are the tasks" | The workstream's tasks open beside it. |
+| "show the changelog", "open the changelog" | On a main session: the workstream's changelog opens beside it. |
+| "open the retry button one", "what did we do about phone alerts" | With the changelog open: opens that entry. "back to the changelog" returns to the list. |
+| "search the changelog for retries" | With the changelog open: searches this workstream. Widening it to the project or to everything is a click. |
+| "add an entry called billing page" | With the changelog open: adds it, and your next message in the main session goes to it. |
+| "mark it as done", "continue this", "rename it to billing page" | With an entry open: does it, with Undo. "delete this entry" asks first. Splitting and picking the entry to join are clicks. |
 | "open tools", "show the tools" | The saved tools open beside it. |
 | "run the review tool" | With the tools open, asks, then runs it as a new task; "run the review tool in the main session" sends it to that session instead. |
 | "delete the review tool" | Asks first, then deletes it. Adding and editing one is typed. |

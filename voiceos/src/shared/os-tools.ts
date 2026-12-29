@@ -12,6 +12,7 @@ export const TOOL = {
 	serverLogs: 'server-logs',
 	workstreamTasks: 'workstream-tasks',
 	closedTasks: 'closed-tasks',
+	changelog: 'changelog',
 	taskDetails: 'task-details',
 	tools: 'tools',
 	runs: 'runs',

@@ -39,6 +39,7 @@ import {
 	setupNext,
 } from './mutations.js';
 import { deactivateSession, renameSession } from './manage-mutations.js';
+import { changelogView } from './changelog-tools.js';
 import { sessionDetails } from './manage-tools.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { MODE_LABELS } from '../../../shared/modes.js';
@@ -117,6 +118,10 @@ export const hasWorkstreamCards = (data: SessionPaneData): boolean =>
 
 export const hasServers = (data: SessionPaneData): boolean =>
 	data.session.kind !== 'chat' && !data.workstream?.isChat;
+
+// A workstream's, beside its main session: a task's work is in the same one, and a plain session or
+// Setup has none.
+export const hasChangelog = (data: SessionPaneData): boolean => data.session.kind === 'main';
 
 const MAX_SPOKEN = 5;
 // Short enough that every line fits what the voice may read of the screen.
@@ -251,6 +256,14 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 		...(cards ? closeNowActions(data.openTasks, ref) : []),
 		cards && !data.workstream?.isChat && closedTasksAction(workstream),
 		task !== null && taskDetailsAction(ref),
+		hasChangelog(data) &&
+			action('changelog', 'Show the changelog', changelogView.with({ workstream }), {
+				placement: 'beside',
+				hint: CARD_HINT('what was done in this workstream', [
+					'show the changelog',
+					'open the changelog',
+				]),
+			}),
 		cards &&
 			action('tools', 'Show the saved tools', toolsView.with({ workstream }), {
 				placement: 'beside',

@@ -97,6 +97,7 @@ export interface SideFrameProps {
 	title?: ReactNode;
 	sub?: string;
 	back?: { label: string; go: () => void };
+	headAction?: ReactNode;
 	isWide?: boolean;
 	children: ReactNode;
 	foot?: ReactNode;
@@ -107,6 +108,7 @@ export const SideFrame = ({
 	title,
 	sub,
 	back,
+	headAction,
 	isWide = false,
 	children,
 	foot,
@@ -147,6 +149,7 @@ export const SideFrame = ({
 						<h3>{shownTitle}</h3>
 						<p className="os-sub">{shownSub}</p>
 					</div>
+					{headAction && <div className="os-side-action">{headAction}</div>}
 					<button
 						type="button"
 						className="btn ghost sm"

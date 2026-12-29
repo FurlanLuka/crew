@@ -269,6 +269,7 @@
 }
 .os-pane-btns {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 10px;
 }
 .os-pane-btn {
@@ -769,6 +770,10 @@
 	gap: 10px;
 	padding: 14px 14px 16px;
 	font-size: 13px;
+}
+.os-side-action {
+	display: flex;
+	flex: none;
 }
 .os-side-foot {
 	display: flex;

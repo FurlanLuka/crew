@@ -1,0 +1,224 @@
+// The changelog beside a main session, in a real browser: read, searched, corrected and undone, and the
+// way back into the conversation. The fake crew keeps the entries (test/support/fake-changelog.ts).
+import { describe, expect, it, setDefaultTimeout } from 'bun:test';
+import type { Page } from 'playwright';
+import { FRONT } from './os-seed.js';
+import {
+	h,
+	listOverflow,
+	openQuiet,
+	registerHarness,
+	sideCard,
+	useFreshServer,
+	waitForTitle,
+	waitUntil,
+} from './voice-os-harness.js';
+
+setDefaultTimeout(20_000);
+registerHarness();
+
+const typesAsked = (): string[] => h.server.crew.calls.map((call) => call.command.type);
+
+const entriesOf = (ref: string) => {
+	const entries = h.server.crew.machines.local?.changelogs[ref];
+
+	if (!entries) {
+		throw new Error(`no changelog of ${ref}`);
+	}
+
+	return entries;
+};
+
+const openChangelog = async (viewport?: { width: number; height: number }) => {
+	const { context, page } = await openQuiet(`/chat/session/${FRONT}`, viewport);
+
+	await waitForTitle(page, 'store-front');
+	await page.getByRole('button', { name: 'Changelog', exact: true }).click();
+	const list = page.locator('.os-side[aria-label="Changelog"]');
+
+	await list.locator('b', { hasText: 'Settings page' }).waitFor();
+
+	return { context, page, list };
+};
+
+const entryCard = (page: Page) => page.locator('.os-side[aria-label="Changelog entry"]');
+
+const undo = (page: Page) =>
+	page.locator('.os-toast').getByRole('button', { name: 'Undo' }).last().click();
+
+// SHOTS=<folder>: what the card looks like, to be looked at.
+const shoot = async (page: Page, name: string) => {
+	if (process.env.SHOTS) {
+		await page.screenshot({ path: `${process.env.SHOTS}/changelog-${name}.png` });
+	}
+};
+
+describe('the changelog', () => {
+	useFreshServer('test');
+
+	it('the list → how each stands, with the reason summaries wait', async () => {
+		h.server.crew.setAnswer('changelog_ls', {
+			ref: FRONT,
+			removed: false,
+			paused: 'limit',
+			entries: entriesOf(FRONT),
+		});
+		const { context, list } = await openChangelog();
+
+		expect(await list.locator('h4').allInnerTexts()).toEqual(['In progress', 'Done']);
+		expect(await list.locator('.cl-done').innerText()).toContain('Merged.');
+		expect(await list.locator('.cl-paused').innerText()).toContain('limit is reached');
+		await context.close();
+	});
+
+	it('an entry → its steps, the words behind one, and its messages', async () => {
+		const { context, page, list } = await openChangelog();
+
+		await list.getByRole('button', { name: 'Phone alerts for asks' }).click();
+		const card = entryCard(page);
+
+		await card.getByText('The alerts were merged.').click();
+		await card.getByText('#121 Alerts for asks').waitFor();
+		await card.getByRole('button', { name: '2 messages' }).click();
+		await card.getByText("I'll add alerts for questions first.").waitFor();
+		await card.getByRole('button', { name: '← Changelog' }).click();
+		await list.locator('b', { hasText: 'Settings page' }).waitFor();
+		await context.close();
+	});
+
+	it('open in the conversation → the stream scrolled to the words and marked', async () => {
+		const [first] = h.server.store.state.sessions[FRONT]?.stream ?? [];
+		const [item] = entriesOf(FRONT).find((entry) => entry.n === 1)?.items ?? [];
+
+		if (first?.kind !== 'user' || !item) {
+			throw new Error('the seed begins with a message');
+		}
+
+		item.text = first.text;
+		const { context, page, list } = await openChangelog();
+
+		await list.getByRole('button', { name: 'Phone alerts for asks' }).click();
+		const card = entryCard(page);
+
+		await card.getByText('You asked for an alert').click();
+		await card.getByRole('button', { name: 'Open in the conversation' }).click();
+		await page.locator('.stream-item.is-marked', { hasText: 'add stripe checkout' }).waitFor();
+		await context.close();
+	});
+
+	it('a rename → the new title; Undo → the old one back', async () => {
+		const { context, page, list } = await openChangelog();
+
+		await list.getByRole('button', { name: 'Retry button' }).click();
+		const card = entryCard(page);
+
+		await card.getByRole('button', { name: 'Rename' }).click();
+		await card.getByLabel('Title').fill('Retry button fixed');
+		await card.getByRole('button', { name: 'Rename' }).click();
+		await card.locator('h3', { hasText: 'Retry button fixed' }).waitFor();
+		await undo(page);
+		await card.locator('h3', { hasText: /^Retry button$/ }).waitFor();
+		await context.close();
+	});
+
+	it('two entries joined → one, and Undo brings the other back', async () => {
+		const { context, page, list } = await openChangelog();
+
+		await list.getByRole('button', { name: 'Retry button' }).click();
+		await entryCard(page).getByRole('button', { name: 'Join with another' }).click();
+		const join = page.locator('.os-side[aria-label="Join entries"]');
+
+		expect(await join.getByRole('button', { name: 'Join entries', exact: true }).isDisabled()).toBe(
+			true,
+		);
+		await join.getByText('Settings page').click();
+		await join.getByRole('button', { name: 'Join entries', exact: true }).click();
+		await entryCard(page).locator('h3', { hasText: 'Settings page' }).waitFor();
+		expect(entriesOf(FRONT).map((entry) => entry.n)).toEqual([3, 1]);
+		await undo(page);
+		await waitUntil(() => entriesOf(FRONT).length === 3);
+		await context.close();
+	});
+
+	it('delete → asks, and only a yes deletes', async () => {
+		const { context, page, list } = await openChangelog();
+
+		await list.getByRole('button', { name: 'Phone alerts for asks' }).click();
+		await entryCard(page).getByRole('button', { name: 'Delete…' }).click();
+		const ask = page.getByRole('alertdialog');
+
+		await ask.getByRole('button', { name: 'Cancel' }).click();
+		expect(typesAsked()).not.toContain('changelog_rm');
+		await entryCard(page).getByRole('button', { name: 'Delete…' }).click();
+		await ask.getByRole('button', { name: 'Yes' }).click();
+		await list.locator('b', { hasText: 'Settings page' }).waitFor();
+		expect(entriesOf(FRONT).map((entry) => entry.n)).toEqual([3, 2]);
+		await context.close();
+	});
+
+	it('an entry added by hand → in progress at the top', async () => {
+		const { context, list } = await openChangelog();
+
+		await list.getByRole('button', { name: 'Add entry' }).click();
+		await list.getByLabel('What are you working on?').fill('Billing page');
+		await list.getByRole('button', { name: 'Add', exact: true }).click();
+		await list.locator('.cl-card', { hasText: 'Billing page' }).waitFor();
+		await context.close();
+	});
+
+	it('nothing here → widened to the project, and kept over a look at what it found', async () => {
+		const [found] = structuredClone(entriesOf(FRONT));
+
+		if (!found || !h.server.crew.machines.local) {
+			throw new Error('the seed has entries');
+		}
+
+		h.server.crew.machines.local.changelogs['store-front/wrk1'] = [
+			{ ...found, n: 1, title: 'Gift cards' },
+		];
+		const { context, page, list } = await openChangelog();
+
+		await list.getByRole('searchbox').fill('gift');
+		await list.getByText('Nothing matches. Try fewer words.').waitFor();
+		await list.getByRole('button', { name: 'Search all of store-front' }).click();
+		const row = list.locator('[data-found="store-front/wrk1#1"]');
+
+		await row.waitFor();
+		expect(await row.innerText()).toContain('store-front/wrk1');
+		await row.click();
+		await entryCard(page).locator('h3', { hasText: 'Gift cards' }).waitFor();
+		await entryCard(page).getByRole('button', { name: '← Changelog' }).click();
+		await row.waitFor();
+		expect(await list.getByRole('searchbox').inputValue()).toBe('gift');
+
+		await list.getByRole('button', { name: 'Everywhere', exact: true }).click();
+		await list.getByText('build-box is offline').waitFor();
+		await context.close();
+	});
+
+	it('crew refuses the read → its line, never an empty changelog', async () => {
+		h.server.crew.refuseCommand('changelog_ls', 'store-front/main: changelog.json cannot be read');
+		const { context, page } = await openQuiet(`/chat/session/${FRONT}`);
+
+		await waitForTitle(page, 'store-front');
+		await page.getByRole('button', { name: 'Changelog', exact: true }).click();
+		const card = sideCard(page, 'Changelog');
+
+		await card.locator('.result-line.bad', { hasText: 'cannot be read' }).waitFor();
+		expect(await card.getByText('Nothing here yet').count()).toBe(0);
+		await context.close();
+	});
+
+	it.each([1440, 390])('%i wide → nothing cut, nothing sideways', async (width) => {
+		const { context, page, list } = await openChangelog({ width, height: 800 });
+		await shoot(page, `list-${width}`);
+
+		expect(await listOverflow(page)).toEqual([]);
+
+		await list.getByRole('button', { name: 'Phone alerts for asks' }).click();
+		await entryCard(page).getByText('The alerts were merged.').click();
+		await shoot(page, `entry-${width}`);
+		expect(await listOverflow(page)).toEqual([]);
+		await context.close();
+	});
+});
