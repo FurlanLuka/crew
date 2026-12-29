@@ -849,6 +849,10 @@ describe('turn_ended', () => {
 		expect(long?.length).toBeLessThanOrEqual(300);
 		expect(long).toStartWith('…and ');
 		expect(long?.endsWith('so, push it?')).toBe(true);
+		expect(
+			ended(`Open https://x.example.com/?token=${'a'.repeat(400)}?`).sessions['store/main']
+				?.needsUser?.text,
+		).toBe('…');
 	});
 
 	it('no tag, a reply to a send that closes on a question → it waits on the developer for that question', () => {

@@ -163,7 +163,7 @@ const readClosingQuestion = (text: string): string | null => {
 
 	// Cut at its front, between words: the question is at its end, and half an address is not known for one.
 	return last && last.length > MAX_QUESTION_CHARS
-		? `…${last.slice(1 - MAX_QUESTION_CHARS).replace(/^\S*\s/, '')}`
+		? `…${last.slice(1 - MAX_QUESTION_CHARS).replace(/^\S*(?:\s|$)/, '')}`
 		: (last ?? null);
 };
 
