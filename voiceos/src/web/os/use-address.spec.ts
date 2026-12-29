@@ -73,6 +73,7 @@ describe('followCard', () => {
 	it('another card, however it came: opened, changed in place, gone back to → left', () => {
 		expect(follow(card('p1'), card('p2'))).toBe(true);
 		expect(follow(home, card('p1'))).toBe(true);
+		expect(follow(card('p1'), home)).toBe(true);
 	});
 
 	it('a card opened where there was none → left', () => {

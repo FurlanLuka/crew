@@ -88,7 +88,7 @@ export interface OpeningAddress {
 // The card in play.
 interface BigCard {
 	id: string;
-	// Where the page itself lands once there is no other card.
+	// Where the page itself lands when there is no card.
 	isHome: boolean;
 	// Its workstream is gone: the page closes it, and what comes next is nobody's choice.
 	isRemoved: boolean;
@@ -111,7 +111,7 @@ export const followCard = (
 		return { anchor: undefined, isLeft: false };
 	}
 
-	const isSame = card.isHome || anchor === undefined || anchor === card.id;
+	const isSame = anchor === undefined || anchor === card.id || (anchor === null && card.isHome);
 
 	return isSame ? { anchor: card.id, isLeft: false } : { anchor, isLeft: true };
 };
