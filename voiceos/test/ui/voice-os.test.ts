@@ -11,6 +11,7 @@ import {
 	blur,
 	bigCard,
 	h,
+	listOverflow,
 	open,
 	openQuiet,
 	railOf,
@@ -91,6 +92,8 @@ describe('the tab', () => {
 		await page.reload();
 		await waitForTitle(page, 'All tasks');
 		expect(new URL(page.url()).pathname).toBe('/chat/tasks');
+		await railRow(page, API).click();
+		await waitForTitle(page, API);
 		await context.close();
 	});
 
@@ -122,6 +125,22 @@ describe('the active set changes', () => {
 		h.server.store.dispatch({ type: 'activate', ref: FRONT });
 		await railRow(page, FRONT).waitFor({ timeout: 5000 });
 		expect(await list()).toEqual([...listed, FRONT]);
+		await context.close();
+	});
+});
+
+describe('nothing active', () => {
+	useFreshServer();
+
+	it('the sidebar is Setup alone, and says what comes there', async () => {
+		for (const ref of [...h.server.store.state.active]) {
+			h.server.store.dispatch({ type: 'deactivate', ref });
+		}
+
+		const { context, page } = await open('/chat');
+
+		await railOf(page).getByText('The sessions you activate stay here.').waitFor({ timeout: 5000 });
+		expect(await railOf(page).locator('.os-rail-title').allInnerTexts()).toEqual(['Setup']);
 		await context.close();
 	});
 });
@@ -196,13 +215,30 @@ describe('the big card', () => {
 		await context.close();
 	});
 
+	it('two rows clicked one right after the other → the second opens, with nothing refused', async () => {
+		const { context, page } = await open(`/chat/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		// In one go: the page still shows the first card when the second click is sent.
+		await railOf(page).evaluate((rail) => {
+			const rows = [...rail.querySelectorAll<HTMLElement>('.os-rail-row')];
+
+			rows.find((row) => row.textContent?.includes('store-api'))?.click();
+			rows.find((row) => row.textContent?.includes('signals/wrk1'))?.click();
+		});
+		await waitForTitle(page, 'signals');
+		expect(await page.locator('.os-toast').count()).toBe(0);
+		expect(await listOverflow(page)).toEqual([]);
+		await context.close();
+	});
+
 	it('a task under its session opens in one click; those to start are counted until asked for', async () => {
 		const { context, page } = await open(`/chat/session/${API}`);
 
 		await waitForTitle(page, API);
 		const unstarted = railSession(page, 'signals/wrk1');
 
-		await unstarted.getByRole('button', { name: /to start in/ }).click();
+		await unstarted.getByRole('button', { name: '1 to start in signals/wrk1' }).click();
 		await unstarted.locator('.os-rail-task').waitFor({ timeout: 5000 });
 		await unstarted.getByRole('button', { name: /^Hide/ }).click();
 		await unstarted.locator('.os-rail-task').waitFor({ state: 'detached', timeout: 5000 });
@@ -246,7 +282,7 @@ describe('the big card', () => {
 		expect(await bigCard(page).locator('.os-card-head.has-color').count()).toBe(1);
 
 		await button.click();
-		// As the browser's picker does: a step for each color passed, then the one it is left on.
+		// As Safari's picker does: every step of a drag is said to be the last.
 		const sent: string[] = [];
 
 		page.on('request', (request) => {
@@ -255,13 +291,18 @@ describe('the big card', () => {
 			}
 		});
 		await page.getByLabel('Custom…').evaluate((input: HTMLInputElement) => {
-			for (const value of ['#111111', '#222222', '#336699']) {
-				input.value = value;
-				input.dispatchEvent(new Event('input', { bubbles: true }));
-			}
+			// React keeps its own copy of the value: set past it, as the browser does.
+			const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
 
-			input.dispatchEvent(new Event('change', { bubbles: true }));
+			for (const value of ['#111111', '#222222', '#336699']) {
+				setValue?.call(input, value);
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+				input.dispatchEvent(new Event('change', { bubbles: true }));
+			}
 		});
+		await page.getByRole('button', { name: 'Use this color' }).waitFor({ timeout: 5000 });
+		expect(sent).toEqual([]);
+		await page.getByRole('button', { name: 'Use this color' }).click();
 		await waitUntil(() => colorOf() === '#336699');
 		await waitUntil(() => sent.length > 0);
 		expect(sent).toEqual(['{"color":"#336699"}']);
@@ -278,14 +319,17 @@ describe('the big card', () => {
 		await context.close();
 	});
 
-	it('a color still held in the picker → sent once when the menu is left, dropped for a preset', async () => {
+	it('a color picked and not used yet → sent when the menu is left, dropped by Escape, for a preset, or moved back', async () => {
 		const { context, page } = await open(`/chat/session/${API}`);
 		const colorOf = () => h.server.store.state.colors[API];
 		const button = bigCard(page).getByRole('button', { name: 'Color', exact: true });
 		const sent: string[] = [];
 		const drag = (color: string) =>
 			page.getByLabel('Custom…').evaluate((input: HTMLInputElement, value) => {
-				input.value = value;
+				Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+					input,
+					value,
+				);
 				input.dispatchEvent(new Event('input', { bubbles: true }));
 			}, color);
 
@@ -303,12 +347,35 @@ describe('the big card', () => {
 
 		await button.click();
 		await drag('#111111');
+		await page.keyboard.press('Escape');
+		await page.getByRole('region', { name: 'Color' }).waitFor({ state: 'detached', timeout: 5000 });
+		await button.click();
+		await drag('#222222');
+		await drag('#336699');
+		expect(await page.getByRole('button', { name: 'Use this color' }).count()).toBe(0);
+		await bigCard(page).locator('.os-head-text').click();
+
+		await button.click();
+		await drag('#111111');
 		await page.getByRole('button', { name: 'Teal' }).click();
 		await waitUntil(() => colorOf() === '#3fc6c6');
-		await railOf(page).locator('.os-rail-session[style*="#3fc6c6"]').waitFor({ timeout: 5000 });
+		await railSession(page, API).and(page.locator('[style*="#3fc6c6"]')).waitFor({ timeout: 5000 });
 		await waitUntil(() => sent.length > 1);
 		expect(sent).toEqual(['{"color":"#336699"}', '{"color":"#3fc6c6"}']);
 		expect(await button.evaluate((each) => each === document.activeElement)).toBe(true);
+		await context.close();
+	});
+
+	it('a row clicked with a color picked and not used → the color is kept and the row opens', async () => {
+		const { context, page } = await open(`/chat/session/${API}`);
+
+		await waitForTitle(page, API);
+		await bigCard(page).getByRole('button', { name: 'Color', exact: true }).click();
+		await page.getByLabel('Custom…').fill('#446688');
+		await railRow(page, 'signals/wrk1').click();
+		await waitForTitle(page, 'signals');
+		await waitUntil(() => h.server.store.state.colors[API] === '#446688');
+		expect(await page.locator('.os-toast', { hasText: /changed/ }).count()).toBe(0);
 		await context.close();
 	});
 

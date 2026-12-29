@@ -103,7 +103,7 @@ const withoutBranch = (sub: string): string =>
 		.join(' · ');
 
 const SessionHead = ({ data }: { data: SessionPaneData }) => {
-	const { run } = usePane();
+	const { run, runNow } = usePane();
 	const { isSmall } = useOsActions();
 	const { session, task, parent, workstream } = data;
 	const servers = workstream?.servers ?? [];
@@ -196,8 +196,9 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 						{isManaged(session) && (
 							<ColorButton
 								color={color}
+								// Left by a click on another session, the color goes ahead of it.
 								onPick={(next) =>
-									run('color', { color: next ?? '', shown: markShown(session.ref) })
+									runNow('color', { color: next ?? '', shown: markShown(session.ref) })
 								}
 							/>
 						)}

@@ -473,7 +473,8 @@ export const openRef = (ref: string) => viewOf(ref).with({ ref });
 
 // Opening any session or task by its ref, from a click: a task card in the stream, and the address
 // of a workspace whose own address root names another (a kept workspace, a later visit). Every big
-// card offers them; never a chip, never said.
+// card offers them; never a chip, never said. A click in the sidebar counts while the card before it
+// is still opening, or reloads.
 export const OPEN_BY_REF = { session: 'open_session', task: 'open_task' } as const;
 
 export const openByRefActions = (): MaybeAction[] => [
@@ -481,12 +482,14 @@ export const openByRefActions = (): MaybeAction[] => [
 		placement: 'new',
 		params: { ref: param.text('The session') },
 		suggest: false,
+		isFromAnywhere: true,
 		hint: 'a click on a card in the stream',
 	}),
 	action(OPEN_BY_REF.task, 'Open task #N', taskView, {
 		placement: 'new',
 		params: { ref: param.text('The task') },
 		suggest: false,
+		isFromAnywhere: true,
 		hint: 'a click on a task card in the stream',
 	}),
 ];

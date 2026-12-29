@@ -40,7 +40,7 @@ export const renameSession = defineMutation({
 
 export const colorSession = defineMutation({
 	name: 'color-session',
-	// An empty color clears it. Said aloud ("teal") it is no color the page has.
+	// An empty color clears it. A click only: said aloud it is refused, with where to click.
 	fields: z.object({ ...session, color: z.string(), shown: z.string().optional() }),
 	run: async ({ fields, api }) => {
 		if (!isClicked(fields.shown)) {

@@ -212,6 +212,16 @@
 .os-color-option:focus-within {
 	outline: 2px solid var(--focus, #7aa7ff);
 }
+.os-color-use {
+	min-height: 34px;
+	margin: 2px 10px 6px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--label);
+	color: #14161a;
+	font: 600 13px var(--sys);
+	cursor: pointer;
+}
 /* The browser's own control is unseen over the whole row: the swatch beside it is drawn like the others. */
 .os-color-option input[type="color"] {
 	position: absolute;
@@ -281,6 +291,7 @@
 	max-height: calc(100% - 24px);
 	overflow-y: auto;
 }
-.os-phone .os-color-option {
+.os-phone .os-color-option,
+.os-phone .os-color-use {
 	min-height: 44px;
 }

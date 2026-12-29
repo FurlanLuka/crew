@@ -133,6 +133,11 @@ export const actionSpecSchema = z.object({
 		.optional(),
 	/** Its pane is a question as it opens: a bare yes or no right after answers with this action */
 	reply: z.enum(['yes', 'no']).optional(),
+	/**
+	 * It is about nothing its pane shows, and every big card offers the same one: a click on it still counts
+	 * once the pane has reloaded or another took its place
+	 */
+	isFromAnywhere: z.boolean().optional(),
 });
 export type ActionSpec = z.infer<typeof actionSpecSchema>;
 

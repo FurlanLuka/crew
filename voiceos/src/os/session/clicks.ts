@@ -11,20 +11,36 @@ import { askToSettle, done, type Outcome, refused, SPOKEN } from './outcome.js';
 
 const log = createLogger('os');
 
-export const click = async (
-	core: SessionCore,
-	{ paneId, resultId, actionId, args, turnId }: Extract<SessionCommand, { type: 'click' }>,
-): Promise<Outcome> => {
-	const pane = centreOf(core.workspace).find((p) => p.id === paneId);
-	const action = pane?.result.actions.find((a) => a.id === actionId);
+type Click = Extract<SessionCommand, { type: 'click' }>;
 
-	if (!pane || !action || pane.resultId !== resultId) {
+/** What a click means now. An action about nothing its pane shows still holds when that pane is gone or fresher. */
+const findClicked = (core: SessionCore, { paneId, resultId, actionId }: Click) => {
+	const centre = centreOf(core.workspace);
+	const own = centre.find((p) => p.id === paneId);
+	const offered = [own, ...centre].flatMap(
+		(pane) =>
+			pane?.result.actions.filter((a) => a.id === actionId).map((action) => ({ pane, action })) ??
+			[],
+	);
+
+	return offered.find(
+		({ pane, action }) =>
+			(pane.id === paneId && pane.resultId === resultId) || action.isFromAnywhere,
+	);
+};
+
+export const click = async (core: SessionCore, clicked: Click): Promise<Outcome> => {
+	const { paneId, actionId, args, turnId } = clicked;
+	const found = findClicked(core, clicked);
+
+	if (!found) {
 		log.info('click refused: stale', { turnId, paneId, actionId });
 		core.push(turnId);
 
 		return refused('STALE_ACTION', SPOKEN.staleClick);
 	}
 
+	const { pane, action } = found;
 	const bound = { ...action.args, ...acceptedArgs(action.params, args ?? {}) };
 	const boundAction = { ...action, args: bound };
 

@@ -321,6 +321,40 @@ describe('WorkspaceSession: clicks', () => {
 		expect(session.state.pending).toBeNull();
 	});
 
+	it('an action from anywhere, clicked on a pane replaced or reloaded since → runs; one the card in play lacks does not', async () => {
+		const openAny = action({
+			id: 'open_any',
+			label: 'Open a user',
+			tool: 'user-profile',
+			placement: 'new',
+			params: { id: { type: 'text' } },
+			isFromAnywhere: true,
+		});
+		const list = view({ title: 'Admins', spokenTitle: 'the admins', actions: [openAny, reset] });
+		const { session, kofi } = await withKofi({
+			...baseTools(),
+			'users-table': () => list,
+			'user-profile': (args) =>
+				view({ title: `User ${args.id}`, spokenTitle: 'a user', actions: [openAny] }),
+		});
+		const main = centreOf(session.state)[0]!;
+		const from = { paneId: main.id, resultId: main.resultId, turnId: 't' };
+		const open = (id: string, resultId = from.resultId) =>
+			session.perform({ ...from, type: 'click', actionId: 'open_any', args: { id }, resultId });
+
+		expect(kofi).toBeDefined();
+		// Two rows clicked one right after the other, both from the card on screen then.
+		await Promise.all([open('u_4'), open('u_5')]);
+		expect(centreOf(session.state)[0]?.args).toEqual({ id: 'u_5' });
+		expect(await open('u_6', 'r-old')).toMatchObject({ status: 'done' });
+		expect(centreOf(session.state)[0]?.args).toEqual({ id: 'u_6' });
+
+		// What is about the card it was on still needs that card.
+		expect(await session.perform({ ...from, type: 'click', actionId: 'reset' })).toMatchObject({
+			code: 'STALE_ACTION',
+		});
+	});
+
 	it('a click with args the action does not declare, or values that do not fit → dropped', async () => {
 		const log: string[] = [];
 		const role = action({

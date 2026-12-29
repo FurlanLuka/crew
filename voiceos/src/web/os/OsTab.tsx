@@ -37,6 +37,7 @@ import { OsToasts } from './OsToasts.js';
 import { OsTopBar } from './OsTopBar.js';
 import { OsWorkspace } from './OsWorkspace.js';
 import { PaneView } from './PaneView.js';
+import { hasSidebar } from './rail.js';
 import { SessionRail } from './SessionRail.js';
 import { screenOfPane } from './tools/screens.js';
 import { useAddress } from './use-address.js';
@@ -261,13 +262,15 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 	);
 	const isShort = useMediaQuery(SHORT_SCREEN);
 	const isTight = useMediaQuery(TIGHT_SCREEN);
-	// Always there but while a first project is set up and where there is no room: on a phone's Home, which
-	// lists what matters itself, on a phone held sideways, and beside a side card on a tablet. The lists
-	// sit in the top bar then.
-	const hasRoom = isSmall
-		? !isShort && !isMainHome && main !== undefined
-		: !(isTight && side !== undefined);
-	const hasRail = !setup.info.isOn && hasRoom;
+	// Without it the lists sit in the top bar.
+	const hasRail = hasSidebar({
+		isSettingUp: setup.info.isOn,
+		isSmall,
+		isShort,
+		isTight,
+		main: main === undefined ? null : isMainHome ? 'home' : 'other',
+		hasSide: side !== undefined,
+	});
 	const pendingLabel = view?.pendingLabel ?? null;
 
 	useOpening({
@@ -312,11 +315,7 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 
 	return (
 		<SetupContext.Provider value={setup.info}>
-			<div
-				className={`os ${isSmall ? 'os-phone' : ''}`}
-				data-side={side?.tool ?? ''}
-				data-talk={canTalk ? 'on' : 'off'}
-			>
+			<div className={`os ${isSmall ? 'os-phone' : ''}`} data-talk={canTalk ? 'on' : 'off'}>
 				{setup.info.isOn ? (
 					<BareBar />
 				) : (

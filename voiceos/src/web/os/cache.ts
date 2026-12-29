@@ -140,6 +140,28 @@ const isTouchedBy = (event: ApiEvent, key: ResourceKey): boolean => {
 export const keysToRefetch = (events: ApiEvent[], wanted: ResourceKey[]): ResourceKey[] =>
 	wanted.filter((key) => events.some((event) => isTouchedBy(event, key)));
 
+export interface RefetchPlan {
+	now: ResourceKey[];
+	// Pages a session streaming would have read many times a second: held to one read in a while.
+	later: ResourceKey[];
+}
+
+// A sidebar row's page, there for its last line: nobody reads along in it.
+const isRowKey = (key: ResourceKey): boolean => key.kind === 'session' && key.limit !== undefined;
+
+// shown: what is on screen. A row waits only when nothing but its session's conversation moved.
+export const planRefetch = (events: ApiEvent[], shown: ResourceKey[]): RefetchPlan => {
+	const changes = events.filter((event) => event.type !== 'session_streamed');
+	const canWait = (key: ResourceKey) =>
+		isRowKey(key) && !changes.some((event) => isTouchedBy(event, key));
+	const touched = keysToRefetch(events, shown);
+
+	return {
+		now: touched.filter((key) => !canWait(key)),
+		later: touched.filter(canWait),
+	};
+};
+
 export type Entry<T = unknown> =
 	| { status: 'loading'; data: T | null }
 	| { status: 'ready'; data: T }

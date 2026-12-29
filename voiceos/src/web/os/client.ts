@@ -20,6 +20,7 @@ import {
 	finishLoading,
 	keyId,
 	keysToRefetch,
+	planRefetch,
 	pathOf,
 	schemaOf,
 	startLoading,
@@ -268,16 +269,10 @@ export const createOsClient = ({
 		}
 
 		const shown = [...wanted.values()].map((each) => each.key);
-		const changes = events.filter((event) => event.type !== 'session_streamed');
-		const changed = new Set(keysToRefetch(changes, shown).map(keyId));
+		const { now, later } = planRefetch(events, shown);
 
-		for (const key of keysToRefetch(events, shown)) {
-			if (key.kind === 'session' && key.limit !== undefined && !changed.has(keyId(key))) {
-				loadRowLater(key);
-			} else {
-				load(key);
-			}
-		}
+		now.forEach(load);
+		later.forEach(loadRowLater);
 	};
 
 	const hear = (event: ApiEvent): void => {

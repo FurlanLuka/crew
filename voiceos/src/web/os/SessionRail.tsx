@@ -13,8 +13,8 @@ import { openByRefActionOf } from './tools/session-tools.js';
 import { useResource } from './use-os.js';
 import { useSessionClient } from './workspace/use-workspace.js';
 
-// A row's last words are the session's latest narration: a page this small nearly always holds it.
-const ROW_ITEMS = 6;
+// A row's last words are the session's latest narration, behind however many tool calls came since.
+const ROW_ITEMS = 30;
 
 const TaskRow = ({ task, onOpen }: { task: RailTask; onOpen: (ref: string) => void }) => (
 	<button

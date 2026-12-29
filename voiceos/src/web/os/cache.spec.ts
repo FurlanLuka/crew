@@ -7,6 +7,7 @@ import {
 	keyId,
 	keysToRefetch,
 	pathOf,
+	planRefetch,
 	startLoading,
 } from './cache.js';
 
@@ -110,6 +111,34 @@ describe('keysToRefetch', () => {
 			'session:store-front/main',
 			'asks',
 		]);
+	});
+});
+
+describe('planRefetch', () => {
+	const ref = 'a/main';
+	const ROW: ResourceKey = { kind: 'session', ref, limit: 30 };
+	const FULL: ResourceKey = { kind: 'session', ref };
+
+	it.each([
+		[
+			'its session streams → only the row waits',
+			[{ type: 'session_streamed', ref }],
+			[FULL],
+			[ROW],
+		],
+		[
+			'it changes too → nothing waits',
+			[
+				{ type: 'session_streamed', ref },
+				{ type: 'session_changed', ref },
+			],
+			[ROW, FULL],
+			[],
+		],
+		['hello → nothing waits', [{ type: 'hello', seq: 1 }], [ROW, FULL], []],
+		['another session → neither', [{ type: 'session_streamed', ref: 'b/main' }], [], []],
+	] as [string, ApiEvent[], ResourceKey[], ResourceKey[]][])('%s', (_name, events, now, later) => {
+		expect(planRefetch(events, [ROW, FULL])).toEqual({ now, later });
 	});
 });
 

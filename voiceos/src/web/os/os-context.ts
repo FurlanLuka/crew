@@ -64,6 +64,8 @@ export interface PaneActions {
 	title: string;
 	subtitle: string;
 	run: (actionId: string, args?: Args) => void;
+	// Never waits for a report on its way, for a click the pane may not outlive.
+	runNow: (actionId: string, args?: Args) => void;
 	close: () => void;
 	// The tool of the card beside this big one, and its close: its button shows pressed.
 	side: string | null;

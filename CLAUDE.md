@@ -485,7 +485,8 @@ error for them.
   It is there on Home too, never during the first run, and gives way to a side card at ≤ 1100px; on a phone it is
   a strip of 150px chips with no tasks, not on Home nor held sideways. Without it the lists sit in the top bar.
   A task's row asks its session first (an ask, a blocked call), then crew's status. A row's own read is held to
-  one a second while its session streams (`client.ts`, `rowMs`). What is parked has no list: Back focuses the newest parked group, ⌘Z and a toast's Undo undo.
+  one a second while its session streams (`client.ts`, `rowMs`). A click there is an open-by-ref action of the big card, marked
+  `isFromAnywhere`: it counts though that card has reloaded or gone meanwhile, so every tool that can be the big card offers them (`registry.spec.ts`). What is parked has no list: Back focuses the newest parked group, ⌘Z and a toast's Undo undo.
   **Home** (`HomeCard.tsx`, `home.ts` pure) is where Chat starts, what the end of Sessions leads to (the wordmark opens Sessions) and where closing the last card
   lands: what you can do, each row an action its pane has (so its words work by voice too) or words left in Crew's box, and in the same card what needs you, what
   finished and what works. A session's
@@ -630,7 +631,7 @@ error for them.
   only when it is missing, then migrated) / `names.json`; which session is on screen is each browser's own and never in the state. **Colors**
   (`state.colors`, full ref → `#rrggbb`, `colors.json`; `shared/colors.ts`, `state/colors.ts`) are kept the
   same way, on the server so every device shows them: picked with the **Color** button in a main or plain
-  session's card (`ColorButton`: presets, the browser's picker, none), a click only (said aloud it is refused). It tints the sidebar row, the line
+  session's card (`ColorButton`: presets, the browser's picker with **Use this color**, none), a click only (said aloud it is refused). It tints the sidebar row, the line
   its tasks hang from and the card's head (`--session-color`, `os-rail.css`), faintly: the dots and state words keep
   their meaning, so no preset is blue, amber, green or red. Deactivating keeps it. `readSessionLabel` (`shared/machines.ts`) is the
   one label rule — a name, else the crew label — and a named session is never prefixed with its

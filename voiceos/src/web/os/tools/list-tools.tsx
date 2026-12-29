@@ -186,7 +186,7 @@ const sessionsFields = z.object({
 	all: z.boolean().optional(),
 });
 
-// What voice is told and says about the sessions list, and what is hidden.
+// What voice is told and says about the sessions list: how many, who needs you, what is hidden.
 const describeSessions = (data: ListPaneData) => {
 	const sessions = data.sessions;
 	const rows = rowsOf(data);

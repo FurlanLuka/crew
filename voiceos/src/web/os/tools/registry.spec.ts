@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'bun:test';
+import type { ActionSpec } from '../../../shared/os-protocol.js';
 import { permission } from '../spec-fixtures.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { toHomeData } from '../home.js';
 import { homeActions } from './home-tools.js';
 import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
 import { screenOfPane } from './screens.js';
-import { sessionActions, toSessionPaneData } from './session-tools.js';
+import { OPEN_BY_REF, sessionActions, toSessionPaneData } from './session-tools.js';
 import { serversActions } from './side-tools.js';
-import { main, overview, WORKSTREAM } from './tool-fixtures.js';
+import { fakeApi, main, OVERVIEW_READS, overview, WORKSTREAM } from './tool-fixtures.js';
 
 describe('the registry', () => {
 	it('every tool name is unique, and the session and task views carry the names news opens', () => {
@@ -82,6 +83,47 @@ describe('the registry', () => {
 			}
 		}
 	});
+});
+
+describe('the sidebar', () => {
+	const REF = 'store-front/main';
+
+	// Every tool that can be the big card. Some open beside another and stay when it is gone, or take the
+	// place of one asked for from anywhere.
+	it.each([
+		[TOOL.home, {}],
+		[TOOL.session, { ref: REF }],
+		[TOOL.task, { ref: `${REF}#1` }],
+		[TOOL.allTasks, {}],
+		[TOOL.sessions, {}],
+		[TOOL.needsYou, {}],
+		[TOOL.findSession, { name: 'store' }],
+		[TOOL.settings, {}],
+		[TOOL.workstreams, {}],
+		[TOOL.repos, {}],
+		[TOOL.closeTasks, { task: '1' }],
+		[TOOL.workstreamTasks, { workstream: REF }],
+	])(
+		'%s as the big card → a row opens from it, whatever happened to it since',
+		async (name, args) => {
+			const tool = TOOLS.find((each) => each.name === name);
+
+			if (tool?.kind !== 'view') {
+				throw new Error(`no view ${name}`);
+			}
+
+			const { api } = fakeApi({ ...OVERVIEW_READS, session: main });
+			const fields = tool.fields.parse(args);
+			const ctx = { fields, api };
+			const data = await (tool.load as (ctx: unknown) => Promise<unknown>)(ctx);
+			const actions = (tool.actions as (ctx: unknown) => ActionSpec[])({ ...ctx, data });
+			const openers = actions.filter((each) =>
+				Object.values<string>(OPEN_BY_REF).includes(each.id),
+			);
+
+			expect(openers.map((each) => each.isFromAnywhere)).toEqual([true, true]);
+		},
+	);
 });
 
 describe('screenOfPane', () => {

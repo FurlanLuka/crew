@@ -36,15 +36,8 @@ interface PersistColorsParams {
 export const persistColors = ({ store, file }: PersistColorsParams): void => {
 	const loaded = loadColors(file);
 	let written = JSON.stringify(loaded);
-	// Before the saved colors are merged, state.colors is only what was picked since boot: writing it
-	// would lose the rest.
-	let isLoaded = false;
 
 	store.subscribe(({ input }, state) => {
-		if (input.type === 'colors_loaded') {
-			isLoaded = true;
-		}
-
 		// The reducer stays pure: a refusal is only visible as a color that did not change.
 		if (
 			input.type === 'set_color' &&
@@ -56,7 +49,7 @@ export const persistColors = ({ store, file }: PersistColorsParams): void => {
 
 		const json = JSON.stringify(state.colors);
 
-		if (!isLoaded || json === written) {
+		if (json === written) {
 			return;
 		}
 

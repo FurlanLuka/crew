@@ -4,7 +4,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 // Too short for a strip of sessions above a card.
 export const SHORT_SCREEN = '(max-height: 500px)';
-// Too narrow for the sidebar, a big card and one beside it.
+// Too narrow for the sidebar, a big card and one beside it. os.css narrows the side card at the same width.
 export const TIGHT_SCREEN = '(max-width: 1100px)';
 export const SMALL_SCREEN = '(max-width: 600px), (max-height: 500px) and (pointer: coarse)';
 

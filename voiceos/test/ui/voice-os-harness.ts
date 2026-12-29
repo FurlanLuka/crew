@@ -206,15 +206,16 @@ export const listOverflow = (page: Page): Promise<string[]> =>
 	page.evaluate(() => {
 		const parts = [
 			...document.querySelectorAll(
-				'.os-card, .os-pane, .os-list, .os-stream, .os-side-body, .os-body, .setup-row, .home-grid',
+				'.os-card, .os-pane, .os-list, .os-stream, .os-side-body, .os-body, .setup-row, .home-grid, .os:not(.os-phone) .os-rail-list',
 			),
 		].filter((part) => part.scrollWidth > part.clientWidth + 1);
 		const controls = [...document.querySelectorAll('button, input, select, textarea, code')].filter(
 			(control) => {
 				const { left, right, width } = control.getBoundingClientRect();
-				// A strip that scrolls sideways by design (the sidebar's chips, a phone's head buttons, a log) holds what is off its edge.
+				// A strip that scrolls sideways by design (a phone's chips of sessions, a phone's head buttons, a log) holds what is off its edge.
 				const isInStrip =
-					control.closest('.os-rail, .os-phone .os-head-actions, .seg, .log, pre') !== null;
+					control.closest('.os-phone .os-rail, .os-phone .os-head-actions, .seg, .log, pre') !==
+					null;
 
 				return width > 0 && !isInStrip && (left < -1 || right > window.innerWidth + 1);
 			},

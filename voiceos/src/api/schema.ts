@@ -204,8 +204,8 @@ export const sessionSummarySchema = z.object({
 	// What the page shows: the developer's name for it, else crew's label.
 	label: z.string(),
 	name: z.string().nullable(),
-	// The developer's color for it, #rrggbb.
-	color: z.string().nullable(),
+	// The developer's color for it, #rrggbb. A page may be newer than the server it reads: none then.
+	color: z.string().nullable().default(null),
 	branch: z.string(),
 	status: z.enum(SESSION_STATUSES),
 	isActive: z.boolean(),
@@ -535,7 +535,7 @@ export type ApiStatus = z.infer<typeof statusSchema>;
 // active: the active sessions' refs in the order they were activated.
 export const sessionListSchema = z.object({
 	sessions: z.array(sessionSummarySchema),
-	active: z.array(z.string()),
+	active: z.array(z.string()).default([]),
 });
 export const workstreamListSchema = z.object({ workstreams: z.array(workstreamSchema) });
 export const taskListSchema = z.object({ tasks: z.array(taskSchema) });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { listRail, toChip } from './rail.js';
+import { hasSidebar, listRail, toChip } from './rail.js';
 import { MACHINES, permission, summary, task } from './spec-fixtures.js';
 import { overview } from './tools/tool-fixtures.js';
 
@@ -177,5 +177,35 @@ describe('toChip', () => {
 		const from = world({ tasks: [task(1, { status: 'needs_you' })], asks: [permission] });
 
 		expect(toChip(rowOf(from)).state).toBe('Needs you · permission');
+	});
+});
+
+describe('hasSidebar', () => {
+	const DESKTOP = {
+		isSettingUp: false,
+		isSmall: false,
+		isShort: false,
+		isTight: false,
+		main: 'other',
+		hasSide: false,
+	} as const;
+	const TABLET = { ...DESKTOP, isTight: true };
+	const PHONE = { ...TABLET, isSmall: true };
+
+	it.each([
+		['a desktop', DESKTOP, true],
+		['a desktop on Home', { ...DESKTOP, main: 'home' }, true],
+		['a desktop before its first card', { ...DESKTOP, main: null }, true],
+		['a desktop with a side card', { ...DESKTOP, hasSide: true }, true],
+		['a first project being set up', { ...DESKTOP, isSettingUp: true }, false],
+		['a tablet', TABLET, true],
+		['a tablet with a side card', { ...TABLET, hasSide: true }, false],
+		['a phone', PHONE, true],
+		['a phone with a side card over it', { ...PHONE, hasSide: true }, true],
+		['a phone on Home', { ...PHONE, main: 'home' }, false],
+		['a phone before its first card', { ...PHONE, main: null }, false],
+		['a phone held sideways', { ...PHONE, isShort: true }, false],
+	] as [string, Parameters<typeof hasSidebar>[0], boolean][])('%s', (_name, params, expected) => {
+		expect(hasSidebar(params)).toBe(expected);
 	});
 });

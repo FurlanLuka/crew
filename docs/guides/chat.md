@@ -179,12 +179,14 @@ activated them in. The one you have open is highlighted where it is. Each sessio
 its dot, then its state in its colour and the last thing it said, or what it waits on. Click one to open it.
 
 Its tasks are listed under it, so one click opens a task from anywhere. Tasks you have not started are a small
-count ("3 to start"): click it to see them. Handed-over and closed tasks are not there. **Sessions** and **All
+count ("3 to start"): click it to see them. Handed-over and closed tasks are not there, and an inactive session's
+tasks are in **All tasks**. After crew's server restarts, the sessions of a machine it cannot reach come back in
+their place once it connects. **Sessions** and **All
 tasks**, at the foot, open the full lists. In a narrow window the sidebar makes room for a card opened beside,
 and the two buttons move to the top bar.
 
 **A color for each session.** The **Color** button, at the top of a session, gives it one: a few that go well with the
-page, any other with **Custom…**, or none. The sidebar row, the line beside its tasks and the top of its card
+page, any other with **Custom…** (then **Use this color**), or none. The sidebar row, the line beside its tasks and the top of its card
 take a faint tint of it, so you can tell sessions apart without reading. It is the same on every device.
 
 **Back** returns to what was in the middle before, and ⌘Z (when you are not typing) or a toast's **Undo** undoes

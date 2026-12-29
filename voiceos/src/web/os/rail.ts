@@ -119,3 +119,30 @@ export const toChip = (session: RailSession): RailSession => ({
 	isOpen: session.isOpen || session.tasks.some((task) => task.isOpen),
 	tasks: [],
 });
+
+interface HasSidebarParams {
+	isSettingUp: boolean;
+	isSmall: boolean;
+	isShort: boolean;
+	isTight: boolean;
+	// The big card; null: none yet.
+	main: 'home' | 'other' | null;
+	hasSide: boolean;
+}
+
+// Always there but while a first project is set up and where there is no room: on a phone's Home, which
+// lists what matters itself, on a phone held sideways, and with a side card on a tablet.
+export const hasSidebar = ({
+	isSettingUp,
+	isSmall,
+	isShort,
+	isTight,
+	main,
+	hasSide,
+}: HasSidebarParams): boolean => {
+	if (isSettingUp) {
+		return false;
+	}
+
+	return isSmall ? !isShort && main === 'other' : !(isTight && hasSide);
+};

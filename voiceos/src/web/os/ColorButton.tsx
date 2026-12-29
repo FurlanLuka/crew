@@ -1,62 +1,11 @@
 // The color a session is told apart by in the sidebar, picked in its card's head: a few that go well
 // with the page, any other from the browser's own picker, or none.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { COLOR_PRESETS } from '../../shared/colors.js';
-import { useDismiss } from '../use-dismiss.js';
+import { type DismissedBy, useDismiss } from '../use-dismiss.js';
 import { colorStyle } from './session-color.js';
 
-interface CustomColorProps {
-	color: string | null;
-	isOn: boolean;
-	onPick: (color: string) => void;
-}
-
 const FIRST_CUSTOM = '#7f8fa6';
-
-const CustomColor = ({ color, isOn, onPick }: CustomColorProps) => {
-	const inputRef = useRef<HTMLInputElement | null>(null);
-	const pickNow = useRef(onPick);
-
-	pickNow.current = onPick;
-
-	// The browser's picker reports every step of a drag as `input` (React's onChange); `change` is the
-	// color it was left on. A click outside can close the menu first: what was picked still counts.
-	useEffect(() => {
-		const input = inputRef.current;
-		let picked: string | null = null;
-
-		const hold = () => {
-			picked = input?.value ?? null;
-		};
-
-		const send = () => {
-			if (picked !== null) {
-				pickNow.current(picked);
-				picked = null;
-			}
-		};
-
-		input?.addEventListener('input', hold);
-		input?.addEventListener('change', send);
-
-		return () => {
-			input?.removeEventListener('input', hold);
-			input?.removeEventListener('change', send);
-			send();
-		};
-	}, []);
-
-	return (
-		<label className={`os-color-option ${isOn ? 'is-on' : ''}`}>
-			<input ref={inputRef} type="color" defaultValue={color ?? FIRST_CUSTOM} />
-			<span
-				className={`os-swatch ${isOn ? '' : 'is-any'}`}
-				style={colorStyle(isOn ? color : null)}
-			/>
-			Custom…
-		</label>
-	);
-};
 
 interface ColorButtonProps {
 	color: string | null;
@@ -66,34 +15,38 @@ interface ColorButtonProps {
 
 export const ColorButton = ({ color, onPick }: ColorButtonProps) => {
 	const [isOpen, setIsOpen] = useState(false);
+	// What the browser's picker was moved to, shown and not saved yet. Browsers disagree on when a pick is
+	// over (Safari says so at every step), so the menu asks: "Use this color", or leaving the menu.
+	const [held, setHeld] = useState<string | null>(null);
 	const wrapRef = useRef<HTMLDivElement | null>(null);
 	const buttonRef = useRef<HTMLButtonElement | null>(null);
-	const isPicked = useRef(false);
-	const isCustom = color !== null && COLOR_PRESETS.every((preset) => preset.color !== color);
-	// What had the keyboard goes with the menu: the button takes it back.
-	const close = useCallback(() => {
-		if (wrapRef.current?.contains(document.activeElement)) {
-			buttonRef.current?.focus();
-		}
+	const start = color ?? FIRST_CUSTOM;
+	const shown = held ?? color;
+	const isCustom = shown !== null && COLOR_PRESETS.every((preset) => preset.color !== shown);
 
-		setIsOpen(false);
-	}, []);
+	const pick = useCallback(
+		(next: string | null) => {
+			// What had the keyboard goes with the menu: the button takes it back.
+			if (wrapRef.current?.contains(document.activeElement)) {
+				buttonRef.current?.focus();
+			}
 
-	useDismiss(isOpen, wrapRef, close);
+			setIsOpen(false);
+			setHeld(null);
 
-	// One pick a menu: a color still held in the browser's picker never lands over the one clicked.
-	const pick = (next: string | null) => {
-		if (isPicked.current) {
-			return;
-		}
+			if (next !== color) {
+				onPick(next);
+			}
+		},
+		[color, onPick],
+	);
 
-		isPicked.current = true;
-		close();
+	const leave = useCallback(
+		(by: DismissedBy) => pick(by === 'escape' ? color : (held ?? color)),
+		[pick, held, color],
+	);
 
-		if (next !== color) {
-			onPick(next);
-		}
-	};
+	useDismiss(isOpen, wrapRef, leave);
 
 	return (
 		<div className="os-color" ref={wrapRef}>
@@ -103,12 +56,9 @@ export const ColorButton = ({ color, onPick }: ColorButtonProps) => {
 				className="os-pane-btn"
 				aria-expanded={isOpen}
 				title="Its color in the sidebar"
-				onClick={() => {
-					isPicked.current = false;
-					setIsOpen(!isOpen);
-				}}
+				onClick={() => (isOpen ? leave('outside') : setIsOpen(true))}
 			>
-				<span className="os-swatch" style={colorStyle(color)} />
+				<span className="os-swatch" style={colorStyle(shown)} />
 				Color
 			</button>
 			{isOpen && (
@@ -118,18 +68,35 @@ export const ColorButton = ({ color, onPick }: ColorButtonProps) => {
 							key={preset.color}
 							type="button"
 							className="os-color-option"
-							aria-pressed={preset.color === color}
+							aria-pressed={preset.color === shown}
 							onClick={() => pick(preset.color)}
 						>
 							<span className="os-swatch" style={colorStyle(preset.color)} />
 							{preset.name}
 						</button>
 					))}
-					<CustomColor color={color} isOn={isCustom} onPick={pick} />
+					<label className={`os-color-option ${isCustom ? 'is-on' : ''}`}>
+						<input
+							type="color"
+							value={shown ?? FIRST_CUSTOM}
+							// Moved back to where it stood (as a cancelled picker is): nothing was picked.
+							onChange={({ target }) => setHeld(target.value === start ? null : target.value)}
+						/>
+						<span
+							className={`os-swatch ${isCustom ? '' : 'is-any'}`}
+							style={colorStyle(isCustom ? shown : null)}
+						/>
+						Custom…
+					</label>
+					{held !== null && (
+						<button type="button" className="os-color-use" onClick={() => pick(held)}>
+							Use this color
+						</button>
+					)}
 					<button
 						type="button"
 						className="os-color-option"
-						aria-pressed={color === null}
+						aria-pressed={shown === null}
 						onClick={() => pick(null)}
 					>
 						<span className="os-swatch is-none" />

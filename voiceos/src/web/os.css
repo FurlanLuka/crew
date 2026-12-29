@@ -1115,7 +1115,8 @@
 	text-underline-offset: 4px;
 }
 
-/* A tablet: a side card is narrower, and the sidebar gives it its room (os-rail.css). */
+/* A tablet: a side card is narrower. The same width as TIGHT_SCREEN (small-screen.ts), where the sidebar
+   gives it its room. */
 @media (max-width: 1100px) {
 	.os-side {
 		width: min(402px, 42vw);

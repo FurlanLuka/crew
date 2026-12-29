@@ -969,7 +969,7 @@ const withTasks = (world: State): State => {
 	);
 };
 
-// Two sessions told apart by their colors.
+// Two sessions told apart by their colors, the same ones in every picture.
 const withColors = (world: State): State =>
 	play(
 		[
@@ -1141,8 +1141,8 @@ const SHOTS: Shot[] = [
 			),
 		prepare: (page) => openBeside(page, 'Dev servers'),
 	},
-	{ name: 'home', path: '/chat', world: { isWrk1Asking: true }, stage: withColors },
-	{ name: 'sessions', path: '/chat/sessions', world: { isWrk1Asking: true }, stage: withColors },
+	{ name: 'home', path: '/chat', world: { isWrk1Asking: true } },
+	{ name: 'sessions', path: '/chat/sessions', world: { isWrk1Asking: true } },
 	{ name: 'session', path: sessionPath(MAIN), stage: withMainLine },
 	{ name: 'question', path: sessionPath(WRK1), world: { isWrk1Asking: true } },
 	{
@@ -1204,7 +1204,6 @@ const SHOTS: Shot[] = [
 		path: '/chat/sessions',
 		viewport: PHONE,
 		world: { isWrk1Asking: true },
-		stage: withColors,
 	},
 	{
 		name: 'phone-question',
@@ -1644,7 +1643,9 @@ const main = async (): Promise<void> => {
 
 		for (const shot of SHOTS.filter((shot) => isPicked(shot, only))) {
 			const world = buildWorld(shot.world);
-			const staged = shot.stage ? shot.stage(world) : world;
+			const played = shot.stage ? shot.stage(world) : world;
+			// The first run has no sessions to color yet.
+			const staged = shot.firstRun ? played : withColors(played);
 
 			crew = createFakeCrew({
 				seed: shot.crew === 'empty' ? 'empty' : 'golden',

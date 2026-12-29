@@ -1457,6 +1457,7 @@ describe('a color', () => {
 	it.each([
 		['Setup', 'setup', 'WORKSTREAM_NOT_FOUND'],
 		['a session that is gone', 'gone/main', 'SESSION_NOT_FOUND'],
+		['a task', `${REF}#1`, 'WORKSTREAM_NOT_FOUND'],
 	] as const)('%s → 404', async (_name, ref, code) => {
 		await expectError(
 			await post(boot(), sessionPath(ref, 'color'), { color: '#a98bff' }),
