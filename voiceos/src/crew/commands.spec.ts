@@ -45,7 +45,6 @@ const SAMPLES: { [T in SetupCommandType]: Extract<SetupCommand, { type: T }> } =
 	server_status: { type: 'server_status' },
 	machines_ls: { type: 'machines_ls' },
 	keys_status: { type: 'keys_status' },
-	discord_status: { type: 'discord_status' },
 	debug_tail: { type: 'debug_tail', lines: 50 },
 	doctor: { type: 'doctor' },
 	migrate_dry_run: { type: 'migrate_dry_run' },
@@ -154,12 +153,9 @@ const SAMPLES: { [T in SetupCommandType]: Extract<SetupCommand, { type: T }> } =
 	machines_rm: { type: 'machines_rm', id: 'vm1', confirm: true },
 	machines_rename: { type: 'machines_rename', id: 'vm1', name: 'Build box' },
 	keys_set: { type: 'keys_set', name: 'soniox', value: 'sk-test' },
-	discord_off: { type: 'discord_off' },
 	ls_chats: { type: 'ls_chats' },
 	chat_add: { type: 'chat_add', dir: '~/notes', name: 'Weekly notes' },
 	chat_rm: { type: 'chat_rm', id: 'chat/3fa9c1' },
-	discord_channels: { type: 'discord_channels' },
-	discord_text_channel: { type: 'discord_text_channel', channel: '1001' },
 	phones_ls: { type: 'phones_ls' },
 	phones_add: { type: 'phones_add', name: 'iPhone' },
 	phones_rm: { type: 'phones_rm', id: 'p1a2b3' },
@@ -432,10 +428,6 @@ describe('parseSetupCommand', () => {
 
 		expect(localOnly).toEqual(
 			[
-				'discord_channels',
-				'discord_off',
-				'discord_status',
-				'discord_text_channel',
 				'keys_set',
 				'keys_status',
 				'machines_add',

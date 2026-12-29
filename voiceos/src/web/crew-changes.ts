@@ -2,7 +2,7 @@
 // the card beside it read the same thing on their own).
 import { useEffect } from 'react';
 
-export type CrewSetting = 'phones' | 'discord';
+export type CrewSetting = 'phones';
 
 const listeners = new Map<CrewSetting, Set<() => void>>();
 

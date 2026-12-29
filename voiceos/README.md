@@ -89,7 +89,6 @@ it (and the other keys) removed from their environment (`sessions/worker.ts`, `b
 | `~/.config/crew-voiceos/soniox.key` | dictation, and Chat's hearing and speech (Soniox) |
 | `~/.config/crew-voiceos/jev.key` | talking to Chat: Jev picks what a request does |
 | `~/.config/crew-voiceos/anthropic.key` | talking to Chat: Claude Haiku fills in what was said, answers questions about the screen, and words the news (`src/announce/`) |
-| `~/.config/crew-voiceos/discord.key` | optional: the Discord bot that `crew server discord send` posts with (crew's Go code, not this server) |
 
 Only the Soniox key is asked for or reported missing (crew's `KeyNames`; the
 others are crew's `OptionalKeyNames`, listed as optional; Anthropic's is checked,

@@ -320,8 +320,8 @@ error for them.
   setup tmux session is alive — `liveSessions`, which for the voice slug adds the server's
   `voice.SessionName`/legacy name — never parsed back from the name), `lock` (no record behind
   it, older than an hour — creation holds the lock before the file exists), `trash`,
-  `retired` (`voice.RetiredFiles`: the voice-off, speech-off and Discord status files the
-  stripped voice left; `journal/` stays), `prune` (`crew clean` only). `SweepOnStart(args)` in `main` runs it at most hourly
+  `retired` (`voice.RetiredFiles`: the voice-off, speech-off and Discord status files
+  earlier builds left; `journal/` stays), `prune` (`crew clean` only). `SweepOnStart(args)` in `main` runs it at most hourly
   (stamp `~/.crew/housekeeping.json`), never for `_setup`, `dev _proxy`, `clean`,
   `update` — those, and a start within the hour, get `trash.Sweep` alone; `uninstall`
   gets nothing. `crew clean
@@ -392,24 +392,6 @@ error for them.
   updated by the main (`crew update` over SSH, once per version; never a downgrade). `~/.crew/voiceos/machines.json` is
   the machine list (`crew server machines`, the page), watched by the running server; what a
   change could not do is `State.machineNotice`, shown on every screen until dismissed.
-  **Discord** (optional, text only): `crew server discord setup` (`cmd_server_discord.go`,
-  `internal/voice/discord.go`) takes only the bot token (stdin), checks it against Discord REST
-  v10, saves it as `discord.key` beside the other keys (not in `KeyNames`, so the first `crew
-  server start` never asks) and writes `~/.crew/voiceos/discord.json` atomically: the guild, the
-  text channel messages go to (`--text-channel`, else the one kept from an earlier setup on that
-  guild, else `defaultTextChannel`: a text channel named voice-os or crew, else the first by
-  Discord's position) and a voice channel when the guild has one (`pickVoiceChannel`, optional; its
-  chat is `--text-channel=voice`, and the fallback for a guild with no text channel). No owner is
-  looked up; `--user` is accepted and ignored with one note (`owner` is still read from old files).
-  The server has no bot of its own; only crew posts.
-  `crew server discord send` (`discord_send.go`) posts with that token by REST — to `text_channel`,
-  else the voice channel's own chat (`MessagesChannel`); every limit is checked before anything goes. A remote has no token: it stages
-  the message under `~/.crew/discord-out/<id>/` and asks the main (`voice discord _send <id>`, the
-  link adds `--source`), which fetches it over scp and posts (`discord_relay.go`; plain files only, the
-  remote removes its own stage; the relay waits 150/160/170 s on main, daemon and remote crew, where a
-  read waits 25/30/35 s — `discord-send.json` pins the argv on both sides). Sessions learn of
-  it from the crew section only when `DiscordSendReady` (here, or the main asked with a 3 s deadline):
-  `workspace.PromptExtras`, set by `main`.
   **Phones** (`cmd_server_phones.go`, `internal/voice/phones.go`, `gateway/phones.ts`,
   `gateway/phone-page.ts`): `crew server phones [ls] | add [--name] | rm <id>` keep
   `~/.crew/voiceos/phones.json` (`{id, name, key_sha256, created}`, flocked + atomic; only the key's
@@ -520,7 +502,7 @@ error for them.
   sessions** (`manage.ts` pure, `tools/manage-tools.tsx`, `tools/manage-mutations.ts`): a session's details (name, group, activate/deactivate,
   remove a plain one), a group's, Start a session (the machine first); a request that names its session opens a card that asks before
   it does anything, or picks between several. **Settings** (`tools/settings-tools.tsx`, `settings/`, `/chat/settings`, the gear): workstreams, repos, machines, phone, voice,
-  what you can say (`say-examples.ts`, each example tied by a test to an action), Discord, updates, backups, addresses and proxy, disk, uninstall; keys and pairing links go
+  what you can say (`say-examples.ts`, each example tied by a test to an action), updates, backups, addresses and proxy, disk, uninstall; keys and pairing links go
   through `/api/crew` and never enter a pane's data. **"/"** is `SlashMenu` over the shared `web/slash-commands.ts`. **One design at every
   size** (`web/small-screen.ts`, read live): small = ≤ 600 px wide, or short and touch; side cards then slide up from the bottom. No
   separate phone version. The page asks `GET /api/v1/os` which keys are missing, opens a session with `POST

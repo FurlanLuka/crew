@@ -241,7 +241,6 @@ type ReadType = Extract<
 	| 'server_status'
 	| 'machines_ls'
 	| 'keys_status'
-	| 'discord_status'
 	| 'debug_tail'
 	| 'doctor'
 	| 'migrate_dry_run'
@@ -512,7 +511,6 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 			name: 'string',
 			set: 'boolean',
 		});
-		expect(isObject(jsonOf(await read({ type: 'discord_status' })))).toBe(true);
 
 		const tail = await read({ type: 'debug_tail', lines: 20 });
 		expect(tail.code).toBe(0);
@@ -551,7 +549,6 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 		const id = machines[0]?.id ?? 'build-box';
 		await doc({ type: 'machines_rename', id, name: 'Build server' });
 		await doc({ type: 'machines_rm', id, confirm: true });
-		await doc({ type: 'discord_off' });
 	}, 300_000);
 
 	it('every variant proven live by commands.spec printed its document here', () => {
@@ -587,7 +584,6 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 			server_status: true,
 			machines_ls: true,
 			keys_status: true,
-			discord_status: true,
 			debug_tail: true,
 			doctor: true,
 			migrate_dry_run: true,

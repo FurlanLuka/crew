@@ -397,20 +397,6 @@ const demoCrew = (crew: FakeCrew): void => {
 		proxy_https_port: 0,
 		domain: '',
 	});
-	crew.setAnswer('discord_status', {
-		set_up: true,
-		token: true,
-		config: {
-			guild: '155',
-			channel: '226',
-			channel_name: 'Voice OS',
-			guild_name: 'Store team',
-			owner: '99',
-			text_channel: '1001',
-			text_channel_name: 'general',
-		},
-		live: { connected: true, owner_in_channel: true, error: '', at: new Date().toISOString() },
-	});
 };
 
 // The page is served a fixed state: every tab that connects gets this snapshot, and nothing changes it.

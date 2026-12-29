@@ -50,8 +50,10 @@ func TestSaveKey_OwnerOnlyAndTrimmed(t *testing.T) {
 func TestSaveKey_Refusals(t *testing.T) {
 	isolateKeys(t)
 
-	if err := SaveKey("openai", "x"); err == nil {
-		t.Error("an unknown key name was saved")
+	for _, name := range []string{"openai", "discord"} {
+		if err := SaveKey(name, "x"); err == nil {
+			t.Errorf("%s, an unknown key name, was saved", name)
+		}
 	}
 	if err := SaveKey("soniox", "   "); err == nil {
 		t.Error("an empty key was saved")

@@ -963,7 +963,7 @@ var Root = CommandInfo{
 		{
 			Name:         "server",
 			Description:  "crew's server: one process serving crew's page, Chat, where the Claude Code sessions of every workstream are clicked, typed or talked to, with Setup, the session that sets crew up on every machine, and cards for workstreams, repos, machines and settings. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads crew's server from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Chat needs no key to click and type in. A Soniox key adds dictation: Settings → Voice or crew server keys set takes it (on stdin), and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set also takes the two keys that talking to Chat needs beside it, jev (picks what your words do) and anthropic (fills in names and answers and words the news, checked like soniox), neither of them ever asked for: Chat works without them. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.",
-			Usage:        "crew server [start|stop|restart|status|logs|debug-notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]",
+			Usage:        "crew server [start|stop|restart|status|logs|debug-notes|keys|remote|machines|phones|tailscale|dev] [--no-open]",
 			OutputFormat: "<up|up (not answering)|down>\\t<port>\\t<localhost url>\\t<proxy url>",
 			Notes: []string{
 				"crew voice … is the same command under its old name, kept for good (crew's server and older machines call it); bare crew voice still starts the server. At a terminal it notes the new name on stderr.",
@@ -1093,67 +1093,6 @@ var Root = CommandInfo{
 						{Name: "rm", Description: "Stop driving a machine; its sessions keep running there.", Usage: "crew server machines rm <id>"},
 						{Name: "rename", Description: "Call a machine something else.", Usage: "crew server machines rename <id> <name>"},
 						{Name: "run", Description: "Run one crew command on that machine: its stdin, output and exit code pass through. Everything after -- is that crew's, --json included. Exit 255 means the SSH connection failed; one lost midway may have left the command done, so check before repeating it. In a while read loop add </dev/null, or it reads the loop's own input.", Usage: "crew server machines run <id> -- <crew command>"},
-					},
-				},
-				{
-					Name:        "discord",
-					Description: "Messages to your Discord: a bot of your own on one server, and sessions on any machine post text and files there with send. Optional — crew server start never asks for it.",
-					Usage:       "crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>] | status | channels | send [--text=<message>] [--file=<path>]… | off",
-					Subcommands: []CommandInfo{
-						{
-							Name:         "setup",
-							Description:  "Checks the bot token with Discord (rejected → nothing saved), saves it to ~/.config/crew-voiceos/discord.key (owner-only), then decides the server (the only one the bot is in, else --guild) and the channel messages go to (--text-channel; else the one an earlier setup on that server picked; else a text channel named voice-os or crew; else the first text channel as Discord lists them; else, on a server with only voice channels, a voice channel's own chat), checks the bot may View Channel, Send Messages and Attach Files there, and writes ~/.crew/voiceos/discord.json. A server with nowhere to post, or a --guild or --text-channel it cannot find, lists the options (<id>\t<name>) and exits 1. With no token and nothing saved it prints the four setup steps and exits 1. --user, which named you for the voice channel of earlier builds, is accepted and ignored with one note.",
-							Usage:        "crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>]",
-							OutputFormat: "server: <name> (<id>) / messages: #<name> (<id>) | <voice channel>'s chat (<id>) / ready: crew server discord send posts there",
-							Flags: []FlagInfo{
-								{Name: "--guild=<id>", Description: "The server, when the bot is in several"},
-								{Name: "--text-channel=<name|id|voice>", Description: "Where crew server discord send posts: a text channel by name or id; voice is the voice channel's own chat", Default: "kept from the last setup; at first voice-os, crew or the first text channel"},
-								{Name: "--channel=<name|id>", Description: "The voice channel whose chat --text-channel=voice means", Default: "kept from the last setup while it exists; at first one named Voice OS, else the first by name"},
-							},
-							Notes: []string{
-								"The token is read from stdin (hidden at a terminal), never from an argument; it is never printed or logged. A rerun with nothing pasted reuses the saved token, so --guild or --text-channel after an error needs no paste.",
-								"--json: the discord.json object {guild,channel?,channel_name?,guild_name,text_channel?,text_channel_name?}; the lines go to stderr. An empty text_channel means the voice channel's chat.",
-							},
-							Examples: []string{"pbpaste | crew server discord setup", "crew server discord setup --guild=155 --text-channel=crew"},
-						},
-						{
-							Name:         "status",
-							Description:  "The setup: whether the token is saved, the server, where messages go, and the voice channel when one is recorded.",
-							Usage:        "crew server discord status [--json]",
-							OutputFormat: "<field>\\t<value>",
-							Notes:        []string{"--json: {\"set_up\":bool,\"token\":bool,\"config\":{guild,channel?,channel_name?,guild_name,text_channel?,text_channel_name?}|null}."},
-							Examples:     []string{"crew server discord status", "crew server discord status --json"},
-						},
-						{
-							Name:         "channels",
-							Description:  "The channels of the server a message can go to — text and announcement channels, and the voice channels' own chats — for picking --text-channel.",
-							Usage:        "crew server discord channels [--json]",
-							OutputFormat: "<id>\\t<name>\\t<text|voice>[, voice channel][, messages go here]",
-							Notes:        []string{"--json: [{\"id\",\"name\",\"kind\":\"text\"|\"voice\",\"is_voice\":bool,\"is_current\":bool}]."},
-							Examples:     []string{"crew server discord channels"},
-						},
-						{
-							Name:         "send",
-							Description:  "Posts a message to the developer's Discord: where messages go (the text channel setup picked, or a voice channel's chat), with the bot token. Works from the main and from any remote: a remote stages it and the main fetches and posts it. For a session to use when the developer asks it to send something there.",
-							Usage:        "crew server discord send [--text=<message>] [--file=<path>]…",
-							OutputFormat: "sent to <#channel | the voice channel's chat>: <link>",
-							Flags: []FlagInfo{
-								{Name: "--text=<message>", Description: "The message; without it, text piped on stdin"},
-								{Name: "--file=<path>", Description: "A file to attach (repeat for more): at most 10, each at most 10 MB"},
-							},
-							Notes: []string{
-								"Text over 2000 characters goes as message.md. Every limit is checked before anything is sent: a message posts whole or not at all, and mentions in it never ping anyone.",
-								"--json: {\"channel\",\"channel_name\",\"message\",\"link\",\"files\":n,\"text_attached\":bool,\"is_voice_chat\":bool}; the line goes to stderr.",
-							},
-							Examples: []string{"crew server discord send --text=\"The retry fix is in\" --file=screenshot.png", "git log -5 --oneline | crew server discord send"},
-						},
-						{
-							Name:         "off",
-							Description:  "Stops posting to Discord: removes discord.json and the saved token.",
-							Usage:        "crew server discord off",
-							OutputFormat: "removed\\t<path>",
-							Examples:     []string{"crew server discord off"},
-						},
 					},
 				},
 				{

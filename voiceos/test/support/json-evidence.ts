@@ -34,8 +34,6 @@ export const JSON_EVIDENCE: Record<SetupCommandType, JsonEvidence> = {
 	server_status: { golden: 'server-status.json' },
 	machines_ls: { golden: 'server-machines.json' },
 	keys_status: { golden: 'server-keys.json' },
-	discord_status: { golden: 'server-discord-status.json' },
-	discord_channels: { golden: 'server-discord-channels.json' },
 	phones_ls: { golden: 'server-phones.json' },
 	phones_add: { golden: 'server-phones-add.json' },
 	phones_rm: null,
@@ -91,11 +89,9 @@ export const JSON_EVIDENCE: Record<SetupCommandType, JsonEvidence> = {
 	machines_rename: 'live',
 	// Checks the key with its provider: never run live.
 	keys_set: { golden: 'server-keys-set.json' },
-	discord_off: 'live',
 	ls_chats: { golden: 'ls-chats.json' },
 	chat_add: { golden: 'chat-add.json' },
 	chat_rm: { golden: 'chat-add.json' },
-	discord_text_channel: { golden: 'server-discord-setup.json' },
 
 	ls_workstreams: { golden: 'ls-workstreams.json' },
 	add_workstream: null,

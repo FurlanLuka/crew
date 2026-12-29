@@ -100,9 +100,7 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	variant('server_status', {}),
 	variant('machines_ls', {}),
 	variant('keys_status', {}),
-	variant('discord_status', {}),
 	variant('ls_chats', {}),
-	variant('discord_channels', {}),
 	variant('phones_ls', {}),
 	variant('tailscale_status', {}),
 	variant('debug_tail', { lines: lines.optional() }),
@@ -219,15 +217,12 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 		name: z.enum(['anthropic', 'soniox', 'jev']),
 		value: stdinText,
 	}),
-	variant('discord_off', {}),
 	// A plain Claude session (crew chat): a folder on that machine, a name.
 	variant('chat_add', {
 		dir: flagValue.pipe(z.string().trim().min(1)).optional(),
 		name: flagValue.pipe(z.string().trim().min(1).max(MAX_NAME_LENGTH)).optional(),
 	}),
 	variant('chat_rm', { id: z.string().regex(/^(?:chat\/)?[0-9a-f]{6}$/) }),
-	// A channel's id, or voice: back to the voice channel's own chat.
-	variant('discord_text_channel', { channel: word }),
 	// A phone signed in with its own key: the link carries the key, shown once.
 	variant('phones_add', {
 		name: flagValue.pipe(z.string().trim().min(1).max(MAX_NAME_LENGTH)).optional(),
@@ -406,9 +401,7 @@ export const COMMAND_TRAITS: Record<SetupCommandType, CommandTraits> = {
 	server_status: read,
 	machines_ls: { ...read, localOnly: true },
 	keys_status: { ...read, localOnly: true },
-	discord_status: { ...read, localOnly: true },
 	ls_chats: read,
-	discord_channels: { ...read, localOnly: true },
 	debug_tail: text,
 	doctor: read,
 	migrate_dry_run: write,
@@ -456,10 +449,8 @@ export const COMMAND_TRAITS: Record<SetupCommandType, CommandTraits> = {
 	machines_rm: local,
 	machines_rename: local,
 	keys_set: local,
-	discord_off: local,
 	chat_add: write,
 	chat_rm: write,
-	discord_text_channel: local,
 	// Keys and the tailnet belong to the machine whose page asks: never a remote's.
 	phones_ls: { ...read, localOnly: true },
 	phones_add: local,
@@ -598,12 +589,8 @@ const baseArgv = (command: SetupCommand): string[] => {
 			return ['voice', 'machines', 'ls'];
 		case 'keys_status':
 			return ['voice', 'keys', 'status'];
-		case 'discord_status':
-			return ['voice', 'discord', 'status'];
 		case 'ls_chats':
 			return ['ls', 'chats'];
-		case 'discord_channels':
-			return ['voice', 'discord', 'channels'];
 		case 'debug_tail':
 			return ['debug', ...flag('tail', command.lines ?? 100)];
 		case 'doctor':
@@ -769,14 +756,10 @@ const baseArgv = (command: SetupCommand): string[] => {
 			return ['voice', 'machines', 'rename', command.id, command.name];
 		case 'keys_set':
 			return ['voice', 'keys', 'set', command.name];
-		case 'discord_off':
-			return ['voice', 'discord', 'off'];
 		case 'chat_add':
 			return ['chat', 'add', ...flag('dir', command.dir), ...flag('name', command.name)];
 		case 'chat_rm':
 			return ['chat', 'rm', command.id];
-		case 'discord_text_channel':
-			return ['voice', 'discord', 'setup', `--text-channel=${command.channel}`];
 		case 'phones_ls':
 			return ['voice', 'phones', 'ls'];
 		case 'phones_add':

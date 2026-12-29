@@ -18,7 +18,7 @@ import (
 )
 
 // cmdServer is crew's server — its page, Chat, in one process:
-// crew server [start|stop|restart|status|logs|debug-notes|keys|remote|machines|discord|phones|tailscale|dev].
+// crew server [start|stop|restart|status|logs|debug-notes|keys|remote|machines|phones|tailscale|dev].
 // Bare `crew server` is its status; bare `crew` is the start with the
 // browser (cmdBare).
 func cmdServer() { serverDispatch(os.Args[2:], "status") }
@@ -115,8 +115,6 @@ func serverDispatch(args []string, bare string) {
 		voiceAttach()
 	case "machines":
 		voiceMachines(args)
-	case "discord":
-		voiceDiscord(args)
 	case "phones":
 		voicePhones(args)
 	case "tailscale":
@@ -127,7 +125,7 @@ func serverDispatch(args []string, bare string) {
 		// The detached dev push runner (voice.StartDevPush): nothing waits on its output.
 		voiceDevRunner(args)
 	default:
-		fmt.Fprintf(os.Stderr, "Usage: crew server [start|stop|restart|status|logs|debug-notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew server [start|stop|restart|status|logs|debug-notes|keys|remote|machines|phones|tailscale|dev] [--no-open]\n")
 		os.Exit(1)
 	}
 }

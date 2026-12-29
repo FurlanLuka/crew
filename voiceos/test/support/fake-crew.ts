@@ -123,7 +123,6 @@ export interface FakeMachine {
 	cleanDryRun: unknown[];
 	// crew server machines: the other machines this one's server drives.
 	voiceMachines: FakeVoiceMachine[];
-	isDiscordSetUp: boolean;
 	phones: FakePhone[];
 	tailscale: FakeTailscale;
 	// crew chat: the plain sessions this machine keeps.
@@ -200,7 +199,6 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 			trashBytes: 0,
 			cleanDryRun: readGolden<unknown[]>('clean-dry-run.json'),
 			voiceMachines: readGolden<FakeVoiceMachine[]>('server-machines-empty.json'),
-			isDiscordSetUp: readGolden<{ set_up: boolean }>('server-discord-off.json').set_up,
 			phones: [],
 			tailscale: seedTailscale(),
 			chats: [],
@@ -252,7 +250,6 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 		trashBytes: readGolden<{ bytes: number }>('trash.json').bytes,
 		cleanDryRun: readGolden<unknown[]>('clean-dry-run.json'),
 		voiceMachines: readGolden<FakeVoiceMachine[]>('server-machines.json'),
-		isDiscordSetUp: readGolden<{ set_up: boolean }>('server-discord-status.json').set_up,
 		phones: readGolden<FakePhone[]>('server-phones.json'),
 		tailscale: seedTailscale(),
 		chats: readGolden<FakeChat[]>('ls-chats.json'),
@@ -1109,20 +1106,10 @@ export const createFakeCrew = ({
 				return json(machine.voiceMachines);
 			case 'keys_status':
 				return json(readGolden('server-keys.json'));
-			case 'discord_status':
-				return json(
-					readGolden(
-						machine.isDiscordSetUp ? 'server-discord-status.json' : 'server-discord-off.json',
-					),
-				);
 			case 'phones_ls':
 				return json(machine.phones);
 			case 'tailscale_status':
 				return json(machine.tailscale);
-			case 'discord_channels':
-				return machine.isDiscordSetUp
-					? json(readGolden('server-discord-channels.json'))
-					: refuse('Error: Discord is not set up here — crew server discord setup');
 			case 'migrate_dry_run':
 				// Under --json the moves are the document; the plan text is crew's narration.
 				return json(
@@ -1621,10 +1608,6 @@ export const createFakeCrew = ({
 
 				return json(removed, 0, `removed\tchat/${id}\t(the folder ${removed.dir} is untouched)\n`);
 			}
-			case 'discord_off':
-				machine.isDiscordSetUp = false;
-
-				return json({ removed: ['discord.json', 'discord.key'] });
 			case 'phones_add': {
 				const { serving, host } = machine.tailscale;
 				const address = serving ? host : PROXY_ADDRESS;
@@ -1671,14 +1654,6 @@ export const createFakeCrew = ({
 				machine.tailscale.url = '';
 
 				return ok('removed\t/Users/dev/.crew/voiceos/tailscale.json\n');
-			case 'discord_text_channel':
-				return json(
-					readGolden('server-discord-setup.json'),
-					0,
-					command.channel === 'voice'
-						? "messages: the voice channel's chat\n"
-						: `messages: #${command.channel}\n`,
-				);
 			case 'export': {
 				const projects = command.all
 					? machine.projects

@@ -1546,7 +1546,7 @@ crew uninstall --purge
 crew's server: one process serving crew's page, Chat, where the Claude Code sessions of every workstream are clicked, typed or talked to, with Setup, the session that sets crew up on every machine, and cards for workstreams, repos, machines and settings. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads crew's server from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Chat needs no key to click and type in. A Soniox key adds dictation: Settings → Voice or crew server keys set takes it (on stdin), and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set also takes the two keys that talking to Chat needs beside it, jev (picks what your words do) and anthropic (fills in names and answers and words the news, checked like soniox), neither of them ever asked for: Chat works without them. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.
 
 ```
-crew server [start|stop|restart|status|logs|debug-notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]
+crew server [start|stop|restart|status|logs|debug-notes|keys|remote|machines|phones|tailscale|dev] [--no-open]
 ```
 
 Output: `<up|up (not answering)|down>\t<port>\t<localhost url>\t<proxy url>`
@@ -1805,106 +1805,6 @@ Run one crew command on that machine: its stdin, output and exit code pass throu
 
 ```
 crew server machines run <id> -- <crew command>
-```
-
-### `crew server discord`
-
-Messages to your Discord: a bot of your own on one server, and sessions on any machine post text and files there with send. Optional — crew server start never asks for it.
-
-```
-crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>] | status | channels | send [--text=<message>] [--file=<path>]… | off
-```
-
-#### `crew server discord setup`
-
-Checks the bot token with Discord (rejected → nothing saved), saves it to ~/.config/crew-voiceos/discord.key (owner-only), then decides the server (the only one the bot is in, else --guild) and the channel messages go to (--text-channel; else the one an earlier setup on that server picked; else a text channel named voice-os or crew; else the first text channel as Discord lists them; else, on a server with only voice channels, a voice channel's own chat), checks the bot may View Channel, Send Messages and Attach Files there, and writes ~/.crew/voiceos/discord.json. A server with nowhere to post, or a --guild or --text-channel it cannot find, lists the options (<id>	<name>) and exits 1. With no token and nothing saved it prints the four setup steps and exits 1. --user, which named you for the voice channel of earlier builds, is accepted and ignored with one note.
-
-```
-crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>]
-```
-
-Output: `server: <name> (<id>) / messages: #<name> (<id>) | <voice channel>'s chat (<id>) / ready: crew server discord send posts there`
-
-- `--guild=<id>` — The server, when the bot is in several
-- `--text-channel=<name|id|voice>` — Where crew server discord send posts: a text channel by name or id; voice is the voice channel's own chat (default kept from the last setup; at first voice-os, crew or the first text channel)
-- `--channel=<name|id>` — The voice channel whose chat --text-channel=voice means (default kept from the last setup while it exists; at first one named Voice OS, else the first by name)
-
-The token is read from stdin (hidden at a terminal), never from an argument; it is never printed or logged. A rerun with nothing pasted reuses the saved token, so --guild or --text-channel after an error needs no paste.
-
---json: the discord.json object {guild,channel?,channel_name?,guild_name,text_channel?,text_channel_name?}; the lines go to stderr. An empty text_channel means the voice channel's chat.
-
-```bash
-pbpaste | crew server discord setup
-crew server discord setup --guild=155 --text-channel=crew
-```
-
-#### `crew server discord status`
-
-The setup: whether the token is saved, the server, where messages go, and the voice channel when one is recorded.
-
-```
-crew server discord status [--json]
-```
-
-Output: `<field>\t<value>`
-
---json: {"set_up":bool,"token":bool,"config":{guild,channel?,channel_name?,guild_name,text_channel?,text_channel_name?}|null}.
-
-```bash
-crew server discord status
-crew server discord status --json
-```
-
-#### `crew server discord channels`
-
-The channels of the server a message can go to — text and announcement channels, and the voice channels' own chats — for picking --text-channel.
-
-```
-crew server discord channels [--json]
-```
-
-Output: `<id>\t<name>\t<text|voice>[, voice channel][, messages go here]`
-
---json: [{"id","name","kind":"text"|"voice","is_voice":bool,"is_current":bool}].
-
-```bash
-crew server discord channels
-```
-
-#### `crew server discord send`
-
-Posts a message to the developer's Discord: where messages go (the text channel setup picked, or a voice channel's chat), with the bot token. Works from the main and from any remote: a remote stages it and the main fetches and posts it. For a session to use when the developer asks it to send something there.
-
-```
-crew server discord send [--text=<message>] [--file=<path>]…
-```
-
-Output: `sent to <#channel | the voice channel's chat>: <link>`
-
-- `--text=<message>` — The message; without it, text piped on stdin
-- `--file=<path>` — A file to attach (repeat for more): at most 10, each at most 10 MB
-
-Text over 2000 characters goes as message.md. Every limit is checked before anything is sent: a message posts whole or not at all, and mentions in it never ping anyone.
-
---json: {"channel","channel_name","message","link","files":n,"text_attached":bool,"is_voice_chat":bool}; the line goes to stderr.
-
-```bash
-crew server discord send --text="The retry fix is in" --file=screenshot.png
-git log -5 --oneline | crew server discord send
-```
-
-#### `crew server discord off`
-
-Stops posting to Discord: removes discord.json and the saved token.
-
-```
-crew server discord off
-```
-
-Output: `removed\t<path>`
-
-```bash
-crew server discord off
 ```
 
 ### `crew server phones`

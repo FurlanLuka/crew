@@ -51,7 +51,6 @@ to it? [Working in Chat](../tutorials/2-chat.md) walks through it step by step, 
 - [Dictating a message](#dictating-a-message)
 - [News](#news)
 - [Debug notes](#debug-notes)
-- [Discord](#discord)
 - [On a phone or tablet](#on-a-phone-or-tablet)
 - [Other machines](#other-machines)
 - [Running crew's server](#running-crews-server)
@@ -548,7 +547,7 @@ hands that workstream's main session the failure, with its log. Asking the sessi
 
 ## Settings
 
-![Settings: workstreams, repos and machines, then phone and tablet, voice and what you can say under Chat, then Discord, updates and the rest under System](../images/chat/settings.png)
+![Settings: workstreams, repos and machines, then phone and tablet, voice and what you can say under Chat, then updates and the rest under System](../images/chat/settings.png)
 
 The gear at the right end of the top bar opens **Settings**; press it again to go back. Each row opens
 its details beside the list:
@@ -557,7 +556,6 @@ its details beside the list:
   ([below](#on-a-phone-or-tablet)).
 - **Voice**: the three keys.
 - **What you can say**: examples to try.
-- **Discord**: where messages and files go, and turning it off.
 
 The others are crew's own: **Workstreams**, **Repos** and **Machines** at the top, and **Updates**,
 **Backups**, **Addresses and proxy**, **Disk** and **Uninstall crew** under System.
@@ -667,7 +665,7 @@ while the task is running, it asks first.
 
 A few answers are clicks only. **Always allow** changes the rules for every later call, and copying a secret
 hands a file to another session, so said aloud they are refused and Chat asks you to press the button.
-Saving a key, making or revoking a phone's code, turning Discord off and making a new group are clicks too.
+Saving a key, making or revoking a phone's code and making a new group are clicks too.
 Allow once, approve the plan and deny still work by voice. "Deny" alone denies with no reason; "deny, use
 the staging database" sends your reason with it, word for word.
 
@@ -728,17 +726,6 @@ Read them from a terminal, or have an agent read them:
   one whole, then the log around it (`--around=2m` for more).
 
 Debug notes live on the main. On a remote these commands ask the main through the link.
-
-## Discord
-
-Discord is text only: crew posts messages and files there, and there is no voice in it. With it set
-up, ask a session to send something ("send that screenshot to Discord", "post the summary in
-Discord") and it runs `crew server discord send`, from this machine or any remote: the main posts
-it with your bot. Messages go to the text channel picked at setup (one named `voice-os` or `crew`,
-else the server's first text channel), or to one you pick under **Settings → Discord**
-(or `crew server discord setup --text-channel=<name>`). Sessions are told about it only when Discord
-is set up, and they post only when you ask. `crew server discord setup` sets it up and
-`crew server discord off` turns it off.
 
 ## On a phone or tablet
 
@@ -906,7 +893,6 @@ to the release.
 | `crew server remote [status\|stop]` | Makes this machine a remote, or reports or stops it. |
 | `crew server phones [ls\|add\|rm]` | Lists your phones, makes a phone's link, or revokes one. Settings → Phone and tablet runs these. |
 | `crew server tailscale [status\|serve\|off]` | Shows whether Tailscale is ready, puts crew on your tailnet, or takes it off. |
-| `crew server discord [setup\|send\|channels\|off]` | Sets up, uses or turns off posting to your Discord. |
 
 Add `--no-open` to `start` or `restart` to skip opening the browser. `--json` gives
 machine-readable output. [Every crew command](../commands.md#crew-server) has the details.
@@ -933,6 +919,11 @@ that machine's crew can't run yet as "Build box runs crew X — it updates from 
 starts on 8.0, with a backup first (`crew ls backups`, `crew restore` to go back). Worktrees are now
 workstreams and workspaces are projects.
 
+**If you had Discord set up.** crew no longer posts to Discord. Its settings and the bot's token stay on
+the main until you remove them: `rm -f ~/.config/crew-voiceos/discord.key ~/.crew/voiceos/discord.json`,
+and `rm -rf ~/.crew/discord-out` on any machine that posted. Then delete the bot, or reset its token, in
+the [Discord Developer Portal](https://discord.com/developers/applications).
+
 ## Where state lives
 
 | Path | What |
@@ -948,7 +939,6 @@ workstreams and workspaces are projects.
 | `~/.crew/voiceos/media/` | Images sessions showed, kept for 30 days. |
 | `~/.crew/voiceos/attachments/` | Files you attached, kept for 30 days. |
 | `~/.crew/voiceos/machines.json` | The other machines. |
-| `~/.crew/voiceos/discord.json`, `~/.config/crew-voiceos/discord.key` | Where Discord messages go, and the bot's token. |
 | `~/.crew/voiceos/phones.json` | Your phones, each with a hash of its key (the key itself is only in the phone's link). |
 | `~/.config/crew-voiceos/push.json` | The phones that get notifications: where to send them, crew's signing keys, and what was already told (0600). Deleting it and restarting turns them off until crew is next opened on each phone. |
 | `~/.crew/voiceos/phones-seen.json` | When crew last saw each phone, and what kind it is. |
@@ -1040,8 +1030,7 @@ five older files (`voiceos.log.1` … `.5`); `crew server logs` reads them all.
 
 **With no keys set**, nothing leaves your machine from Chat but what Claude Code itself sends: your sessions
 talk to Anthropic as they always do, on your own login. When one session asks another, the copy that
-answers is a short Claude Code run on the same login. Discord gets only what a session posts when you ask,
-and notifications go out only if you turn them on (below).
+answers is a short Claude Code run on the same login. Notifications go out only if you turn them on (below).
 
 **With the Soniox key alone**, audio goes to Soniox while you dictate, and only then.
 

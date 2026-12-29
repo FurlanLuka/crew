@@ -471,3 +471,19 @@ func PageURL() string {
 	}
 	return LoginURL("http", "localhost", st.Port, "")
 }
+
+// readJSONFile is nil with no error when the file is not there.
+func readJSONFile[T any](path string) (*T, error) {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var v T
+	if err := json.Unmarshal(data, &v); err != nil {
+		return nil, fmt.Errorf("%s is not valid JSON: %w", path, err)
+	}
+	return &v, nil
+}

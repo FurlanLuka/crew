@@ -53,9 +53,7 @@ const BUILT: [string, SetupCommand, number?][] = [
 	['rm-worktree-dry-run.json', { type: 'rm_worktree_dry_run', ref: 'store-front/wrk1' }],
 	['rm-worktree-dry-run-last.json', { type: 'rm_worktree_dry_run', ref: 'admin/main' }],
 	['server-machines.json', { type: 'machines_ls' }],
-	['server-discord-status.json', { type: 'discord_status' }],
 	['ls-chats.json', { type: 'ls_chats' }],
-	['server-discord-channels.json', { type: 'discord_channels' }],
 	['server-phones.json', { type: 'phones_ls' }],
 	['server-phones-add.json', { type: 'phones_add' }],
 	['server-tailscale-status.json', { type: 'tailscale_status' }],
@@ -138,12 +136,9 @@ describe('the fake crew answers in crew’s shapes', () => {
 		);
 	});
 
-	it('a first run: no other machines, Discord never set up — as crew says them', async () => {
+	it('a first run: no other machines — as crew says them', async () => {
 		expect(await readJson({ type: 'machines_ls' }, 'empty')).toEqual(
 			readGolden('server-machines-empty.json'),
-		);
-		expect(keyPaths(await readJson({ type: 'discord_status' }, 'empty'))).toEqual(
-			keyPaths(readGolden('server-discord-off.json')),
 		);
 		expect(await readJson({ type: 'ls_bases', workspace: 'store-front' }, 'empty')).toEqual(
 			readGolden('ls-bases-empty.json'),
