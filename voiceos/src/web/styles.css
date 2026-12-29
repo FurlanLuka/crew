@@ -100,9 +100,6 @@ h1 {
 .c-crit {
 	color: var(--crit-text);
 }
-.c-needs {
-	color: var(--needs-text);
-}
 .c-amber {
 	color: var(--amber);
 }

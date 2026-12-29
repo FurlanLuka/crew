@@ -134,32 +134,6 @@ func TestAdd_RejectsNamesThatCannotBeTokens(t *testing.T) {
 	}
 }
 
-func TestUpdate(t *testing.T) {
-	setupTestConfig(t)
-
-	Add(Project{Name: "upd", Path: "/old"})
-	if err := Update(Project{Name: "upd", Path: "/new"}); err != nil {
-		t.Fatalf("Update: %v", err)
-	}
-
-	p := Get("upd")
-	if p == nil {
-		t.Fatal("project should exist after update")
-	}
-	if p.Path != "/new" {
-		t.Errorf("Path = %q, want %q", p.Path, "/new")
-	}
-}
-
-func TestUpdate_NotFound(t *testing.T) {
-	setupTestConfig(t)
-
-	err := Update(Project{Name: "ghost", Path: "/ghost"})
-	if err == nil {
-		t.Fatal("Update should fail for non-existent project")
-	}
-}
-
 func TestAddDevServer(t *testing.T) {
 	setupTestConfig(t)
 

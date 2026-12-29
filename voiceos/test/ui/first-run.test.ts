@@ -60,13 +60,7 @@ const addRepo = async () => {
 };
 
 const addServer = () =>
-	runAsCrew({
-		type: 'dev_add',
-		project: 'store-front',
-		name: 'web',
-		cmd: 'npm run dev',
-		port: 5173,
-	});
+	h.server.crew.addDevServer('store-front', { name: 'web', command: 'npm run dev', port: 5173 });
 
 const serverIs = (state: 'starting' | 'running' | 'died') =>
 	dispatch({
@@ -155,7 +149,7 @@ describe('the first run', () => {
 		await addRepo();
 		await checks.locator('[data-check="added"][data-state="ok"]').waitFor();
 		crewRan(`crew add workstream ${REF} store-front`);
-		await addServer();
+		addServer();
 		await checks
 			.getByRole('region', { name: REF })
 			.locator('[data-check="install"][data-state="ok"]')
@@ -222,7 +216,7 @@ describe('the first run', () => {
 
 		await begin(page);
 		await addRepo();
-		await addServer();
+		addServer();
 		serverIs('died');
 		await atStep(page, 'Dev server', 'web stopped');
 		await row(page)
@@ -237,7 +231,7 @@ describe('the first run', () => {
 
 		await begin(page);
 		await addRepo();
-		await addServer();
+		addServer();
 		serverIs('running');
 		await isTimeToTalk(page);
 		await runAsCrew({ type: 'rm_workstream', ref: REF, confirm: true });
@@ -279,7 +273,7 @@ describe('the first run', () => {
 		await page.reload();
 		await atStep(page, 'Dev server', 'None found');
 
-		await addServer();
+		addServer();
 		serverIs('running');
 		await isTimeToTalk(page);
 		await page.reload();
@@ -510,7 +504,7 @@ describe('the first run, talked to', () => {
 			await waitForTitle(page, 'Setup');
 			await turnVoiceOn(page);
 			await addRepo();
-			await addServer();
+			addServer();
 			serverIs('running');
 			await isTimeToTalk(page);
 			await isNextKnown();
@@ -528,7 +522,7 @@ describe('the first run, talked to', () => {
 		await waitForTitle(page, 'Setup');
 		await turnVoiceOn(page);
 		await addRepo();
-		await addServer();
+		addServer();
 		serverIs('running');
 		await isTimeToTalk(page);
 		await waitUntil(() =>
@@ -604,7 +598,7 @@ describe('the first run, talked to', () => {
 				'Use the store front.',
 		);
 		await addRepo();
-		await addServer();
+		addServer();
 		serverIs('running');
 		await isTimeToTalk(page);
 		await row(page).getByRole('button', { name: 'Open store-front' }).click();

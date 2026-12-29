@@ -190,5 +190,4 @@ check it is the quickest way to find out what else is wrong there.
 
 Everything on these pages is also a crew command, listed in [every command](../commands.md).
 
-Next: [From anywhere](4-from-anywhere.md), for crew's page on another computer or your phone, and
-sessions posting to Discord.
+Next: [From anywhere](4-from-anywhere.md), for crew's page on another computer or your phone.

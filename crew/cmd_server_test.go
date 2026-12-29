@@ -5,7 +5,6 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -94,41 +93,6 @@ func TestBrowserOpener(t *testing.T) {
 	for goos, want := range cases {
 		if got := browserOpener(goos); got != want {
 			t.Errorf("browserOpener(%q) = %q, want %q", goos, got, want)
-		}
-	}
-}
-
-func TestParseDiscordSetupArgs(t *testing.T) {
-	opts, userGiven, err := parseDiscordSetupArgs([]string{"--guild=155", "--channel=Voice OS", "--user=226", "--text-channel= #general "})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if opts.Guild != "155" || opts.Channel != "Voice OS" || opts.TextChannel != "#general" || !userGiven {
-		t.Errorf("opts %+v, user given %v", opts, userGiven)
-	}
-	if _, userGiven, _ := parseDiscordSetupArgs([]string{"--guild=155"}); userGiven {
-		t.Error("--user noted when it was not passed")
-	}
-	if _, _, err := parseDiscordSetupArgs([]string{"--token=x"}); err == nil {
-		t.Error("an unknown flag was accepted")
-	}
-}
-
-func TestChooseDiscordToken(t *testing.T) {
-	cases := []struct {
-		name, entered, saved, want string
-		ok                         bool
-	}{
-		{"entered wins", "  new-token\n", "old-token", "new-token", true},
-		{"entered with nothing saved", "new-token", "", "new-token", true},
-		{"blank keeps saved", " \n", "old-token", "old-token", true},
-		{"empty keeps saved", "", "old-token", "old-token", true},
-		{"both blank", " \n", "", "", false},
-	}
-	for _, c := range cases {
-		got, ok := chooseDiscordToken(c.entered, c.saved)
-		if got != c.want || ok != c.ok {
-			t.Errorf("%s: chooseDiscordToken(%q, %q) = %q, %v; want %q, %v", c.name, c.entered, c.saved, got, ok, c.want, c.ok)
 		}
 	}
 }
@@ -232,6 +196,18 @@ func TestServerSub(t *testing.T) {
 	}
 }
 
+func TestRemovedServerSub(t *testing.T) {
+	for sub, want := range map[string]string{
+		"discord": "token, in ~/.config/crew-voiceos/discord.key",
+		"notes":   "on the main, in ~/.crew/voiceos/notes",
+		"nope":    "",
+	} {
+		if got := removedServerSub(sub); (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("removedServerSub(%s) = %q", sub, got)
+		}
+	}
+}
+
 func TestParseChatAddArgs(t *testing.T) {
 	dir, name, err := parseChatAddArgs([]string{"--dir=~/notes", "--name=Weekly notes"})
 	if err != nil || dir != "~/notes" || name != "Weekly notes" {
@@ -239,102 +215,5 @@ func TestParseChatAddArgs(t *testing.T) {
 	}
 	if _, _, err := parseChatAddArgs([]string{"notes"}); err == nil {
 		t.Error("a bare argument accepted")
-	}
-}
-
-func TestParseDiscordSendArgs(t *testing.T) {
-	msg, hasText, err := parseDiscordSendArgs([]string{"--file=a.png", "--text=hi", "--file= b.txt "})
-	if err != nil || !hasText || msg.Text != "hi" || strings.Join(msg.Files, ",") != "a.png,b.txt" {
-		t.Errorf("got %+v %v %v", msg, hasText, err)
-	}
-	// --text= with nothing after it is still given: stdin is not read for it.
-	if _, hasText, err := parseDiscordSendArgs([]string{"--text="}); err != nil || !hasText {
-		t.Errorf("an empty --text: %v %v", hasText, err)
-	}
-	if _, hasText, _ := parseDiscordSendArgs([]string{"--file=a.png"}); hasText {
-		t.Error("no --text read as given")
-	}
-	for _, bad := range [][]string{{"--file="}, {"--to=general"}, {"hello"}} {
-		if _, _, err := parseDiscordSendArgs(bad); err == nil {
-			t.Errorf("%v accepted", bad)
-		}
-	}
-}
-
-// The relay's argv and stage ids, as the server's allowlist checks them: one shared fixture.
-func TestDiscordSendSharedFixture(t *testing.T) {
-	data, err := os.ReadFile("../voiceos/test/fixtures/shared/discord-send.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var fixture struct {
-		Send, Status     []string
-		Allowed, Refused [][]string
-		SendWaitMs       int64 `json:"send_wait_ms"`
-	}
-	if err := json.Unmarshal(data, &fixture); err != nil {
-		t.Fatal(err)
-	}
-	if got := voice.DiscordSendQuery("0123456789abcdef", true); !reflect.DeepEqual(got, fixture.Send) {
-		t.Errorf("send query %v, fixture %v", got, fixture.Send)
-	}
-	// The remote's crew outwaits its daemon, which outwaits the main running crew.
-	if voice.DiscordSendWait.Milliseconds() <= fixture.SendWaitMs {
-		t.Errorf("DiscordSendWait %v is not past the daemon's %d ms", voice.DiscordSendWait, fixture.SendWaitMs)
-	}
-	if got := voice.DiscordStatusQuery(); !reflect.DeepEqual(got, fixture.Status) {
-		t.Errorf("status query %v, fixture %v", got, fixture.Status)
-	}
-	// --json is stripped before crew parses; the main's link adds --source.
-	withoutJSON := func(args []string) []string {
-		kept := []string{}
-		for _, a := range args {
-			if a != "--json" {
-				kept = append(kept, a)
-			}
-		}
-		return kept
-	}
-	for _, args := range fixture.Allowed {
-		for _, sourced := range [][]string{withoutJSON(args), append(withoutJSON(args), "--source=vm1")} {
-			if id, _, err := parseDiscordSendStagedArgs(sourced); err != nil || id != args[0] {
-				t.Errorf("%v: %q %v", sourced, id, err)
-			}
-		}
-	}
-	for _, args := range fixture.Refused {
-		// A --source the remote wrote is the allowlist's to refuse; crew takes the one the link adds.
-		if len(args) == 2 && strings.HasPrefix(args[1], "--source=") {
-			continue
-		}
-		if _, _, err := parseDiscordSendStagedArgs(withoutJSON(args)); err == nil {
-			t.Errorf("%v: want refused", args)
-		}
-	}
-	for _, source := range []string{"--source=main", "--source=", "--source=VM 1", "vm1"} {
-		if _, _, err := parseDiscordSendStagedArgs([]string{"0123456789abcdef", source}); err == nil {
-			t.Errorf("%q: want refused", source)
-		}
-	}
-	if _, source, err := parseDiscordSendStagedArgs([]string{"0123456789abcdef", "--source=vm1"}); err != nil || source != "vm1" {
-		t.Errorf("source %q %v", source, err)
-	}
-}
-
-func TestReadsStdin(t *testing.T) {
-	for _, c := range []struct {
-		hasText    bool
-		files      int
-		isTerminal bool
-		want       bool
-	}{
-		{false, 0, false, true},
-		{false, 1, false, false},
-		{true, 0, false, false},
-		{false, 0, true, false},
-	} {
-		if got := readsStdin(c.hasText, c.files, c.isTerminal); got != c.want {
-			t.Errorf("%+v → %v", c, got)
-		}
 	}
 }

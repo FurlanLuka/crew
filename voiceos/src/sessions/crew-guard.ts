@@ -29,7 +29,6 @@ const SERVER_VERB_ASKS: Record<string, string[]> = {
 	machines: ['rm'],
 	phones: ['add', 'rm'],
 	tailscale: ['serve', 'off'],
-	discord: ['off'],
 };
 
 const isFlag = (word: string): boolean => word.startsWith('-');

@@ -3,12 +3,6 @@
 // shared/spoken.ts, the same the page reads.
 import { ALLOWED_TAGS } from '../shared/spoken.js';
 
-export const countSpokenWords = (text: string): number =>
-	text
-		.replace(/[^\p{L}\p{N}\s']+/gu, ' ')
-		.split(/\s+/)
-		.filter(Boolean).length;
-
 const INLINE_CODE_PATTERN = /`[^`]*`/g;
 const URL_PATTERN = /https?:\/\/\S+/g;
 const MARKDOWN_LINK_PATTERN = /\[([^[\]]+)\]\([^()\s]*\)/g;

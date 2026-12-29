@@ -75,11 +75,9 @@ func RetiredFiles() []string {
 
 func LogFile() string { return filepath.Join(Dir(), "logs", "voiceos.log") }
 
-// DebugNotesFile and NotesDir live on the main, where the server writes them
+// DebugNotesFile lives on the main, where the server writes it
 // (voiceos/src/config.ts).
 func DebugNotesFile() string { return filepath.Join(Dir(), "logs", "debug-notes.jsonl") }
-
-func NotesDir() string { return filepath.Join(Dir(), "notes") }
 
 // keptLogs is how many rotated files the server keeps beside a log (voiceos/src/log.ts).
 const keptLogs = 5
@@ -472,4 +470,20 @@ func PageURL() string {
 		return ""
 	}
 	return LoginURL("http", "localhost", st.Port, "")
+}
+
+// readJSONFile is nil with no error when the file is not there.
+func readJSONFile[T any](path string) (*T, error) {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var v T
+	if err := json.Unmarshal(data, &v); err != nil {
+		return nil, fmt.Errorf("%s is not valid JSON: %w", path, err)
+	}
+	return &v, nil
 }

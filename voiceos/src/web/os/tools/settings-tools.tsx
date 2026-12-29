@@ -93,6 +93,6 @@ export const settingsRoots = (): ActionSpec[] => [
 			}),
 		},
 		suggest: false,
-		hint: 'one setting named: “show the code for my phone”, “what can I say”, “show the machines”, “discord settings”',
+		hint: 'one setting named: “show the code for my phone”, “what can I say”, “show the machines”',
 	}),
 ];

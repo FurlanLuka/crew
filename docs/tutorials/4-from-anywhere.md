@@ -2,7 +2,7 @@
 
 crew's page lives on the machine that runs crew's server, and out of the box only that machine's
 browser opens it, at a `localhost` link. That's fine at the desk. This tutorial is about the rest:
-the page on another computer, on my phone, and sessions posting to my Discord when I ask them.
+the page on another computer and on my phone.
 
 It builds on [the first two tutorials](1-install-and-first-worktree.md), and works the same whether
 the server runs on your laptop or on a VM. The details are in
@@ -128,48 +128,6 @@ Each code is a key for one phone, shown once. The phones you added are listed un
 when each was last opened, and **Revoke** cuts one off at once, saved app included.
 [On a phone or tablet](../guides/chat.md#on-a-phone-or-tablet) in the Chat guide goes through the
 layout.
-
-## Discord
-
-With Discord set up, sessions post to a Discord server of your own when you ask them to: "send that
-screenshot to Discord", "post the summary in Discord". It works for sessions on the main and on any
-remote, and the main posts it with a bot of your own. Up to 10 files of 10 MB each go in one
-message, and mentions in it never ping anyone. Nothing is posted unless you ask.
-
-Chat's **Settings** (the gear at the top right) has a **Discord** section. Until it's set up it
-says **Not set up** and the command to run.
-
-### Make the server and the bot
-
-These are all in Discord.
-
-1. Make a Discord server of your own, private, with a text channel. crew posts to one named
-   `voice-os` or `crew` first, otherwise the first text channel; you can pick another later. There
-   is no voice in Discord, only messages and files.
-2. Open the [Discord Developer Portal](https://discord.com/developers/applications), create an
-   application, open **Bot**, and press **Reset Token** to get the bot's token. Keep it for the next
-   step. The bot needs no privileged intents, so you can leave those switches off.
-3. Invite the bot to your server: **OAuth2** → **URL Generator**, tick the `bot` scope, and the
-   permissions **View Channel**, **Send Messages** and **Attach Files**. Open the generated URL and
-   pick your server.
-
-### Hand crew the token
-
-The token is a secret, so the page never asks for it. Paste it in a terminal on the main instead:
-
-```bash
-crew server discord setup
-```
-
-It asks for the token and hides what you paste. crew checks it with Discord first, and a rejected
-token saves nothing. Then it picks the server (the only one the bot is in) and the text channel,
-and checks the bot may View Channel, Send Messages and Attach Files there. When it
-can't decide, it lists the options and says what to run again. Settings' Discord section then says
-**On**.
-
-To post to another channel, pick it in the Discord section (or run
-`crew server discord setup --text-channel=<name>`). **Turn off** removes the token; it asks first,
-and **Keep it** backs out.
 
 That's the whole tour. From here, [Chat commands](../guides/chat-commands.md) lists the
 page's own `/` commands and what you can say. Everything on these pages is also a crew command, listed in

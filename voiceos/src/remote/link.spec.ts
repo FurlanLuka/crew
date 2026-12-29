@@ -583,13 +583,21 @@ describe('a remote over a link', () => {
 		await until(() => isConnected(store), 'connected');
 
 		expect(
-			await links.get('vm1')?.runCommand({ type: 'import_plan', bundle: '{"version":2}' }),
+			await links
+				.get('vm1')
+				?.runCommand({ type: 'tool_add', name: 'Review PR', prompt: 'Review it.' }),
 		).toEqual({ code: 0, stdout: '[]', stderr: '' });
 		// A ten-minute clone keeps its ten minutes there, past what the wire carries for old remotes.
-		await links.get('vm1')?.runCommand({ type: 'add_worktree', ref: 'store/wrk2' });
+		await links.get('vm1')?.runCommand({ type: 'add_workstream', ref: 'store/wrk2' });
+		await links.get('vm1')?.runCommand({ type: 'check_project', project: 'store-api' });
 		expect(calls).toEqual([
-			{ args: ['import', '-', '--plan', '--json'], stdin: '{"version":2}', timeoutMs: 120_000 },
-			{ args: ['add', 'worktree', 'store/wrk2', '--json'], timeoutMs: 600_000 },
+			{
+				args: ['tool', 'add', 'Review PR', '--prompt=-'],
+				stdin: 'Review it.',
+				timeoutMs: 120_000,
+			},
+			{ args: ['add', 'workstream', 'store/wrk2'], timeoutMs: 600_000 },
+			{ args: ['check', 'project', 'store-api', '--json'], timeoutMs: 600_000 },
 		]);
 	});
 
@@ -612,7 +620,7 @@ describe('a remote over a link', () => {
 			getLink: (machine) => links.get(machine),
 		});
 
-		expect(await run('vm1', { type: 'add_worktree', ref: 'store/wrk2' })).toEqual({
+		expect(await run('vm1', { type: 'add_workstream', ref: 'store/wrk2' })).toEqual({
 			kind: 'failed',
 			reason: 'timeout',
 			error: 'crew did not finish in 600 s',
@@ -654,7 +662,7 @@ describe('a remote over a link', () => {
 
 		const failure = await links
 			.get('vm1')
-			?.runCommand({ type: 'rm_worktree', ref: 'store/wrk1', confirm: true })
+			?.runCommand({ type: 'rm_workstream', ref: 'store/wrk1', confirm: true })
 			.catch((error: unknown) => error);
 
 		expect(failure).toBeInstanceOf(CallFailure);
@@ -665,7 +673,7 @@ describe('a remote over a link', () => {
 		const startedAt = Date.now();
 
 		await expect(
-			links.get('vm1')?.runCommand({ type: 'add_worktree', ref: 'store/wrk2' }),
+			links.get('vm1')?.runCommand({ type: 'add_workstream', ref: 'store/wrk2' }),
 		).rejects.toMatchObject({ reason: 'remote_outdated' });
 		expect(Date.now() - startedAt).toBeLessThan(2_000);
 	});

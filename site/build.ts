@@ -42,7 +42,7 @@ const GUIDES: Guide[] = [
     slug: 'from-anywhere',
     file: 'docs/tutorials/4-from-anywhere.md',
     kicker: 'Tutorial 4',
-    blurb: "crew's page on another computer or your phone, and sessions posting to your Discord.",
+    blurb: "crew's page on another computer or your phone.",
     featured: true,
   },
   {

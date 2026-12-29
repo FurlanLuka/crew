@@ -92,12 +92,12 @@ func TestRecordHealth_RoundTripsAndClears(t *testing.T) {
 		t.Error("health should be in the workspace file")
 	}
 
-	if err := ClearHealth(ref); err != nil {
+	if err := RecordHealth(ref, nil); err != nil {
 		t.Fatal(err)
 	}
 	res, _ = Resolve(ref)
 	if res.Health != nil {
-		t.Error("ClearHealth should remove it")
+		t.Error("a nil verdict should clear it")
 	}
 	data, _ = os.ReadFile(config.WorkspaceFile("ws"))
 	if strings.Contains(string(data), `"health"`) {

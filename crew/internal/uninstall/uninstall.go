@@ -26,7 +26,8 @@ type Report struct {
 // each workspace is removed through workspace.Remove — which detaches the git
 // worktrees properly rather than leaving the canonical repos pointing at
 // directories that no longer exist — and then the config dir goes, with the
-// phones' notification addresses. The API keys stay.
+// phones' notification addresses and an old Discord bot's token. The API keys
+// stay.
 func Run(purge bool) (Report, error) {
 	var report Report
 
@@ -53,6 +54,9 @@ func Run(purge bool) (Report, error) {
 		}
 		if err := voice.RemovePushFile(); err != nil {
 			return report, fmt.Errorf("forgetting the phones that get notifications: %w", err)
+		}
+		if err := voice.RemoveDiscordToken(); err != nil {
+			return report, fmt.Errorf("removing the Discord bot's token: %w", err)
 		}
 	} else {
 		report.Kept = config.ConfigDir
