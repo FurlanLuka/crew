@@ -44,7 +44,8 @@ export const EarlierView = ({ workstream, list }: EarlierViewProps) => {
 					<div className="cl-join-foot">
 						<p>
 							Claude Sonnet reads them one after the other, on your Claude plan. Many of them take a
-							while and count toward its limit. You can stop at any time.
+							while and count toward its limit; you can stop at any time. Their words are then kept
+							in the changelog until you delete them.
 						</p>
 						<button
 							type="button"
@@ -61,8 +62,7 @@ export const EarlierView = ({ workstream, list }: EarlierViewProps) => {
 			{!reply && <p className="os-foot-note c-dim">Looking for them…</p>}
 			{data && !span && (
 				<p className="os-foot-note c-dim">
-					There are none to add: every conversation Claude Code still has of this workstream is
-					here.
+					No earlier conversations left to add. Claude Code deletes old ones after a while.
 				</p>
 			)}
 			{span && (

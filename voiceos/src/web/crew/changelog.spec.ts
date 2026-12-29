@@ -6,6 +6,7 @@ import {
 	type ChangelogList,
 	type EarlierConversations,
 	describeBackfill,
+	describeUnreadable,
 	isReadingEarlier,
 	listEarlierSpans,
 	type ChangelogSearch,
@@ -255,13 +256,25 @@ describe('earlier conversations', () => {
 		expect(listEarlierSpans([], NOW)).toEqual([]);
 	});
 
-	it('being read → how far, one that failed counted as done with', () => {
+	it('being read → how far, and how many could not be', () => {
 		const list = readGolden<ChangelogList>('changelog-ls-backfill.json');
 
 		expect(isReadingEarlier(list)).toBe(true);
 		expect(isReadingEarlier(LIST)).toBe(false);
-		expect(describeBackfill({ at: '', total: 12, read: 3, failed: 1, left: 8 })).toBe(
-			'Reading earlier conversations: 4 of 12 done',
+		const backfill = { at: '', total: 12, read: 3, failed: 0, left: 9 };
+
+		expect(describeBackfill(backfill, false)).toBe('Reading earlier conversations: 3 of 12 read');
+		expect(describeBackfill({ ...backfill, failed: 1, left: 8 }, true)).toBe(
+			'Earlier conversations wait too: 3 of 12 read, 1 could not be',
 		);
+	});
+
+	it('over → says so only when some could not be read', () => {
+		const over = { at: '', total: 12, read: 10, failed: 2, left: 0 };
+
+		expect(describeUnreadable(over)).toBe('2 earlier conversations could not be read.');
+		expect(describeUnreadable({ ...over, read: 12, failed: 0 })).toBeNull();
+		expect(describeUnreadable({ ...over, left: 1 })).toBeNull();
+		expect(describeUnreadable(null)).toBeNull();
 	});
 });

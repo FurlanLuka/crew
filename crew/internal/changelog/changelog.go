@@ -127,9 +127,11 @@ type Entry struct {
 type Session struct {
 	Current int `json:"current,omitempty"`
 	// Picked is the entry the developer asked to go on with: current from
-	// their next words on, never under a turn already running.
-	Picked int  `json:"picked,omitempty"`
-	Aside  bool `json:"aside,omitempty"`
+	// their next words on, never under a turn already running. PickedAt: words
+	// they sent before it are not for it.
+	Picked   int       `json:"picked,omitempty"`
+	PickedAt time.Time `json:"picked_at,omitzero"`
+	Aside    bool      `json:"aside,omitempty"`
 	// Running: a turn is under way.
 	Running bool `json:"running,omitempty"`
 	// Waiting are words (and what followed them) no reply has placed yet;
@@ -159,6 +161,10 @@ type File struct {
 	Entries  []*Entry            `json:"entries"`
 	Undo     *Undo               `json:"undo,omitempty"`
 	Backfill *Backfill           `json:"backfill,omitempty"`
+	// Recorded is when crew began to record each conversation. It outlives what
+	// was recorded: words deleted since, and passing questions never kept, are
+	// no reason to read a conversation again.
+	Recorded map[string]time.Time `json:"recorded,omitempty"`
 	// PastRead are the earlier conversations read already: what the developer
 	// deleted of one does not come back.
 	PastRead []string `json:"past_read,omitempty"`

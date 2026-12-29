@@ -315,8 +315,9 @@ error for them.
   `continues`, unfinished the same one. **Backfill** (`crew changelog backfill`, the page's “Add earlier conversations”): `internal/transcript` finds the conversations Claude Code still has of the
   workstream's folders (old names and task copies too), `File.Backfill` holds those asked for, `_due` hands out one at a time as `past`
   after what is due, `past.ts` reads its file up to where recording began and has Sonnet sort the developer's messages into pieces, and `_import`
-  files each as a closing entry, so the ordinary write-up words and links it. A conversation is read once (`PastRead`). A rename moves the folder, a removal archives it as `<slug>~<time>` (read-only, still
-  searched). No backup holds it, so a restore never rolls it back; housekeeping never touches it. Item text
+  files each as a closing entry, so the ordinary write-up words and links it. A conversation is read once (`PastRead`), up to where recording it began (`Recorded`, which outlives a deleted entry). A rename moves the folder, a removal archives it as `<slug>~<time>` (read-only, still
+  searched). One whose workstream went some other way (a restore of an older backup) stays in place for it to come back to,
+  and is archived only when its name is taken again (`archiveLeftChangelogs`) or its project goes. No backup holds it, so a restore never rolls it back; housekeeping never touches it. Item text
   is the developer's words: never logged, and voice gets titles and states only. The card is
   `web/os/changelog/` (`tools/changelog-tools.tsx`), on main sessions alone; Setup and plain sessions have none.
 - **Backup / restore** — `crew backup` (`internal/backup`: `Keeps` is the one rule for what is

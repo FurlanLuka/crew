@@ -1,6 +1,7 @@
 // A workstream's changelog as the page reads it, pure: crew's --json shapes (pinned by the goldens in
 // voiceos/testdata/), how its entries are grouped and said, and where a search looks next.
 import { LOCAL_MACHINE, readMachine, refOn, toLocalRef } from '../../shared/machine-ref.js';
+import { RECENT_DAYS } from '../../shared/earlier.js';
 import { countOf, joinNames } from '../count.js';
 import { describeRefusal, isOk } from './api.js';
 import type { CrewMachine } from './everywhere.js';
@@ -214,8 +215,18 @@ export const describePaused = (paused: string): string | null =>
 export const isReadingEarlier = (list: ChangelogList | null): boolean =>
 	(list?.backfill?.left ?? 0) > 0;
 
-export const describeBackfill = ({ total, read, failed }: Backfill): string =>
-	`Reading earlier conversations: ${read + failed} of ${total} done`;
+export const describeBackfill = ({ total, read, failed }: Backfill, isPaused: boolean): string =>
+	[
+		isPaused ? 'Earlier conversations wait too' : 'Reading earlier conversations',
+		`: ${read} of ${total} read`,
+		failed > 0 ? `, ${failed} could not be` : '',
+	].join('');
+
+// Once it is over: the history would pass for complete.
+export const describeUnreadable = (backfill: Backfill | null): string | null =>
+	backfill && backfill.left === 0 && backfill.failed > 0
+		? `${countOf(backfill.failed, 'earlier conversation')} could not be read.`
+		: null;
 
 export type EarlierSpan = 'recent' | 'all';
 
@@ -225,8 +236,6 @@ export interface EarlierOption {
 	detail: string;
 	count: number;
 }
-
-export const RECENT_DAYS = 30;
 
 const DAY_MS = 24 * 60 * 60_000;
 

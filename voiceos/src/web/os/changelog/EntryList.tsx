@@ -7,6 +7,7 @@ import {
 	type ChangelogList,
 	describeBackfill,
 	describePaused,
+	describeUnreadable,
 	describePlaces,
 	describeSummary,
 	describeUnread,
@@ -128,14 +129,16 @@ const Entries = ({ workstream, list }: EntriesProps) => {
 	const idOf = (entry: ChangelogEntry): string => toEntryId({ at: workstream, n: entry.n });
 	const openEntry = (entry: ChangelogEntry): void => run('open_entry', { entry: idOf(entry) });
 	const paused = describePaused(data.paused);
+	const unreadable = describeUnreadable(data.backfill);
+	const isReading = isReadingEarlier(data);
 
 	return (
 		<>
 			<ResultLine reply={findRefusal(reply)} />
 			{paused && <p className="cl-paused">{paused}</p>}
-			{data.backfill && isReadingEarlier(data) && (
+			{data.backfill && isReading && (
 				<div className="cl-reading" role="status">
-					<span>{describeBackfill(data.backfill)}</span>
+					<span>{describeBackfill(data.backfill, data.paused !== '')}</span>
 					<button type="button" className="btn sm" onClick={() => run('stop_earlier')}>
 						Stop
 					</button>
@@ -143,8 +146,9 @@ const Entries = ({ workstream, list }: EntriesProps) => {
 			)}
 			{data.entries.length === 0 && (
 				<p className="os-foot-note c-dim">
-					Nothing here yet. Entries appear as you work in this workstream. What is recorded is kept
-					on its machine, and Claude Sonnet sums it up on your Claude plan.
+					{isReading
+						? 'Nothing here yet. Entries appear as the conversations are read.'
+						: 'Nothing here yet. Entries appear as you work in this workstream. What is recorded is kept on its machine, and Claude Sonnet sums it up on your Claude plan.'}
 				</p>
 			)}
 			{open.length > 0 && <h4 className="cl-h">In progress</h4>}
@@ -167,10 +171,17 @@ const Entries = ({ workstream, list }: EntriesProps) => {
 					<DoneRow key={entry.n} entry={entry} now={now} onOpen={() => openEntry(entry)} />
 				))}
 			</div>
-			{!data.removed && !isReadingEarlier(data) && (
-				<button type="button" className="btn sm ghost cl-earlier" onClick={() => run('earlier')}>
-					Add earlier conversations
-				</button>
+			{!data.removed && !isReading && (
+				<div className="cl-earlier">
+					{unreadable && <span>{unreadable}</span>}
+					<button
+						type="button"
+						className={data.entries.length === 0 ? 'btn sm' : 'btn sm ghost'}
+						onClick={() => run('earlier')}
+					>
+						{unreadable ? 'Try again' : 'Add earlier conversations'}
+					</button>
+				</div>
 			)}
 		</>
 	);

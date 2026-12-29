@@ -156,6 +156,52 @@ describe('ChangelogRecorder', () => {
 		expect(recorder.reminderFor(REF)).toContain('New');
 	});
 
+	it('a session that ended while its brief was on the way → not brought back to ask again', async () => {
+		const waiting: (() => void)[] = [];
+		let briefs = 0;
+
+		const run: CrewRunner = async (args) => {
+			if (args[1] !== '_record') {
+				briefs++;
+				await new Promise<void>((resolve) => waiting.push(resolve));
+			}
+
+			return OK;
+		};
+
+		const recorder = new ChangelogRecorder({ run, itemsWaitMs: 1 });
+		const asked = recorder.refresh(REF);
+
+		recorder.read(REF, init('c1'));
+		recorder.told(REF, { id: 'm1', text: 'One' });
+		recorder.exited(REF);
+		await recorder.flush();
+		waiting[0]?.();
+		await asked;
+		await Bun.sleep(5);
+		expect(briefs).toBe(1);
+	});
+
+	it('two briefs under way, the older answered last → the newer stands', async () => {
+		const waiting: ((title: string) => void)[] = [];
+
+		const run: CrewRunner = async () => {
+			const title = await new Promise<string>((resolve) => waiting.push(resolve));
+
+			return { ...OK, stdout: JSON.stringify({ current: { n: 1, title, state: 'open' } }) };
+		};
+
+		const recorder = new ChangelogRecorder({ run, itemsWaitMs: 1 });
+		const older = recorder.refresh(REF);
+		const newer = recorder.refresh(REF);
+
+		waiting[1]?.('New');
+		await newer;
+		waiting[0]?.('Old');
+		await older;
+		expect(recorder.reminderFor(REF)).toContain('New');
+	});
+
 	it('a session started again → its brief outlives the end of the one before', async () => {
 		const { recorder } = createRecorder();
 

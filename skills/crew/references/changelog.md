@@ -52,8 +52,15 @@ changelog empty?"): the conversations Claude Code still has of the main session 
 3. Without `--dry-run` it returns at once. crew's server, which has to be running (`crew server
    status`), reads them one after the other and writes the entries up.
 4. `crew changelog ls <ref> --json` says how far it is: `backfill: {at, total, read, failed, left}`,
-   over when `left` is 0. `paused` says why nothing moves (`limit`, `login`, `error`); it goes on by
-   itself.
+   over when `left` is 0. `paused` says when Claude cannot be asked (`limit`, `login`, `error`); it goes
+   on by itself. Without Claude Code on that machine nothing moves and nothing says why. When it is
+   over, tell the developer how many `failed`.
 
 `--stop` reads no more of them and keeps what was added. A conversation is read once, so running it
-again adds nothing twice, not even entries that were deleted; ones that failed are tried again.
+again adds nothing twice, not even entries that were deleted; ones that failed are tried again. Only
+`crew changelog rm <ref>`, the whole changelog, lets them all be added again. Running it while some
+are still being read replaces what is left, so look at `ls --json` first.
+
+It cannot reach further back than Claude Code does, which deletes conversations after 30 days unless
+set otherwise. The words it adds are kept until they are deleted here. In a workstream that works in a
+repo's own checkout (`direct`), conversations held there outside crew count too.

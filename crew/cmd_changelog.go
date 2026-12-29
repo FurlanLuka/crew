@@ -61,8 +61,8 @@ func cmdChangelog() {
 	case "join":
 		ref, rest := changelogArgs(args, 2, "crew changelog join <ref> <n> <into>")
 		n, into := entryNumber(rest[0]), entryNumber(rest[1])
-		correctChangelog(ref, func(f *changelog.File, _ map[int]changelog.Item) (*changelog.Entry, error) {
-			return f.Join(n, into)
+		correctChangelog(ref, func(f *changelog.File, items map[int]changelog.Item) (*changelog.Entry, error) {
+			return f.Join(n, into, items)
 		})
 	case "split":
 		cmdChangelogSplit(args)
@@ -606,7 +606,11 @@ func cmdChangelogBackfill(args []string) {
 			taskFail(err)
 		}
 	}
-	found, err := workspace.EarlierConversations(ref, from, !dryRun)
+	look := workspace.AskEarlier
+	if dryRun {
+		look = workspace.EarlierConversations
+	}
+	found, err := look(ref, from)
 	if err != nil {
 		taskFail(err)
 	}

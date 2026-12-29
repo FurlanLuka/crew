@@ -3,6 +3,7 @@
 // argv with toCrewArgv, so nothing the browser types reaches crew as a flag or a second command.
 // Browser-safe on purpose (zod only): the page builds its commands with these types.
 
+import { RECENT_SINCE } from '../shared/earlier.js';
 import { MAX_NAME_LENGTH } from '../shared/fields.js';
 import { z } from 'zod';
 import { TASK_LIMITS, TASK_STATUSES } from '../shared/tasks.js';
@@ -239,7 +240,7 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	// Conversations held before the changelog. dry_run: only which ones there are.
 	variant('changelog_backfill', {
 		ref: word,
-		since: z.literal('30d').optional(),
+		since: z.literal(RECENT_SINCE).optional(),
 		dry_run: z.literal(true).optional(),
 	}),
 	variant('changelog_backfill_stop', { ref: word }),

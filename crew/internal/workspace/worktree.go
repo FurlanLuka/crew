@@ -323,6 +323,7 @@ func AddWorkstream(ref Ref, spec WorkstreamSpec, opts CheckoutOptions) error {
 		if err != nil {
 			return err
 		}
+		clearChangelogName(ref)
 		return addFolderRecord(ref.Workspace, Worktree{Name: ref.Worktree, Dir: dir, Title: spec.Title, Created: time.Now().UTC().Format(time.RFC3339)})
 	}
 	members, overrides, err := workstreamMembers(ref, spec)
@@ -387,6 +388,7 @@ func jobsFor(names []string, opts CheckoutOptions) []ProjectJob {
 // runner's smoke already sees the overrides.
 func addWorktreeRecord(wsName, name string, members []WorkspaceProject, overrides map[string]string) (Ref, error) {
 	ref := Ref{Workspace: wsName, Worktree: name}
+	clearChangelogName(ref)
 	err := Update(wsName, func(ws *Workspace) error {
 		if err := WorktreeAddRefusal(*ws, name); err != nil {
 			return err

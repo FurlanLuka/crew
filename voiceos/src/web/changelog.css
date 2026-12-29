@@ -42,8 +42,14 @@
 	font-variant-numeric: tabular-nums;
 }
 .cl-earlier {
+	display: flex;
 	flex: none;
-	align-self: center;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 4px 10px;
+	color: var(--label-2);
+	font-size: 12.5px;
 }
 .cl-card {
 	display: flex;

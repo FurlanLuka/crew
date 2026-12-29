@@ -141,9 +141,9 @@ func (f *File) TakeBack(id int) (string, error) {
 			return "", fmt.Errorf("%w: %q has been worked on since", ErrNothingToUndo, e.Title)
 		}
 	}
-	was := map[int]*Entry{} // as the correction left them
+	after := map[int]*Entry{} // as the correction left them
 	for _, e := range u.After {
-		was[e.N] = e
+		after[e.N] = e
 	}
 	wentOn := map[int]bool{} // its session has left since
 	for _, n := range touched {
@@ -151,8 +151,8 @@ func (f *File) TakeBack(id int) (string, error) {
 		if now == nil {
 			continue
 		}
-		if now.Closing || now.State != Open {
-			wentOn[home(n)] = wentOn[home(n)] || was[n] == nil || !was[n].Closing && was[n].State == Open
+		if isOver(now) && !isOver(after[n]) {
+			wentOn[home(n)] = true
 		}
 	}
 	nowAt := map[int]*Entry{}
@@ -161,7 +161,7 @@ func (f *File) TakeBack(id int) (string, error) {
 		f.remove(n)
 	}
 	for _, e := range u.Before {
-		if now, left := nowAt[e.N], was[e.N]; now != nil && left != nil && reflect.DeepEqual(e.Items, left.Items) {
+		if now, left := nowAt[e.N], after[e.N]; now != nil && left != nil && reflect.DeepEqual(e.Items, left.Items) {
 			f.Entries = append(f.Entries, takenBack(e, left, now))
 			continue
 		}
@@ -171,8 +171,11 @@ func (f *File) TakeBack(id int) (string, error) {
 		}
 		back.Rev++
 		if extra := since[e.N]; len(extra) > 0 {
-			back.Items = mergeSeqs(back.Items, extra)
-			back.Fresh = mergeSeqs(back.Fresh, extra)
+			// Recorded since, so after all it had; its own are in the order of
+			// their time, which need not be that of their numbers.
+			sort.Ints(extra)
+			back.Items = append(append([]int{}, back.Items...), extra...)
+			back.Fresh = append(append([]int{}, back.Fresh...), extra...)
 		}
 		if wentOn[e.N] && back.State == Open {
 			back.Closing = true
@@ -180,10 +183,14 @@ func (f *File) TakeBack(id int) (string, error) {
 		f.Entries = append(f.Entries, &back)
 	}
 	sort.Slice(f.Entries, func(i, j int) bool { return f.Entries[i].N < f.Entries[j].N })
+	movedOn := map[string]int{}
 	for key, was := range u.Sessions {
 		s := f.session(key)
 		if s.Current == was.AfterCurrent {
 			s.Current = was.Current
+		} else {
+			// It has moved on since, from what is an entry of its own again.
+			movedOn[key] = was.Current
 		}
 		if s.Picked == was.AfterPicked {
 			s.Picked = was.Picked
@@ -197,9 +204,15 @@ func (f *File) TakeBack(id int) (string, error) {
 			s.Picked = 0
 		}
 	}
+	for key, n := range movedOn {
+		f.leave(n, key)
+	}
 	f.Undo = nil
 	return u.What, nil
 }
+
+// isOver: the work on e ended, or is about to be summed up as over. Pure.
+func isOver(e *Entry) bool { return e != nil && (e.Closing || e.State != Open) }
 
 // takenBack is entry now with only what a correction changed put back: it
 // went from before to after, and work and write-ups since then stand. Pure.
@@ -250,7 +263,7 @@ func (f *File) Add(title string, now time.Time) (*Entry, error) {
 	err := f.correct("Added", func() error {
 		e = f.newEntry(clean, now.UTC(), Main)
 		e.ByYou.Title = true
-		f.session(Main).Picked = e.N
+		f.pick(Main, e.N, now)
 		return nil
 	})
 	return e, err
@@ -274,7 +287,7 @@ func (f *File) Rename(n int, title string) (*Entry, error) {
 }
 
 // Join makes two entries one: n's work goes into into.
-func (f *File) Join(n, into int) (*Entry, error) {
+func (f *File) Join(n, into int, items map[int]Item) (*Entry, error) {
 	e, err := f.mustEntry(n)
 	if err != nil {
 		return nil, err
@@ -287,7 +300,7 @@ func (f *File) Join(n, into int) (*Entry, error) {
 		return nil, errors.New("an entry cannot be joined with itself")
 	}
 	return target, f.correct("Joined", func() error {
-		f.joinInto(e, target)
+		f.joinInto(e, target, items)
 		return nil
 	})
 }
@@ -402,7 +415,7 @@ func (f *File) GoOn(n int, now time.Time) (*Entry, error) {
 			e.State, e.Closing = Open, false
 			e.Rev++
 		}
-		f.session(Main).Picked = next.N
+		f.pick(Main, next.N, now)
 		return nil
 	})
 	return next, err

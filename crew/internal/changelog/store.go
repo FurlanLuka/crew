@@ -42,7 +42,8 @@ func Exists(key string) bool {
 	return err == nil
 }
 
-// Load reads key's changelog; one that is not there yet is empty.
+// Load reads key's changelog; one that is not there yet is empty. ref is its
+// workstream, "" for the one it was written under.
 func Load(key, ref string) (*File, error) {
 	data, err := os.ReadFile(filepath.Join(Folder(key), recordName))
 	if errors.Is(err, os.ErrNotExist) {
@@ -54,6 +55,10 @@ func Load(key, ref string) (*File, error) {
 	f := newFile(ref)
 	if err := json.Unmarshal(data, f); err != nil {
 		return nil, fmt.Errorf("changelog %s: %w", filepath.Join(Folder(key), recordName), err)
+	}
+	if ref != "" {
+		// What its workstream is called now, whatever the file was written under.
+		f.Ref = ref
 	}
 	if f.Sessions == nil {
 		f.Sessions = map[string]*Session{}
@@ -99,7 +104,6 @@ func UpdateLocked(key, ref string, change func(*File) error) error {
 	if err != nil {
 		return err
 	}
-	f.Ref = ref
 	if err := change(f); err != nil {
 		return err
 	}
@@ -316,7 +320,7 @@ func (f *File) archive(now time.Time) {
 	at := now.UTC()
 	f.Removed = &at
 	f.Sessions = map[string]*Session{}
-	f.Undo, f.Backfill, f.PastRead = nil, nil, nil
+	f.Undo, f.Backfill, f.PastRead, f.Recorded = nil, nil, nil, nil
 	for _, e := range f.Entries {
 		if e.State == Open {
 			e.State = Left

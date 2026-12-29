@@ -3,6 +3,7 @@ import type { CrewRunner } from '../crew/adapter.js';
 import { createLogger } from '../log.js';
 import type { RawMessage } from '../sessions/events.js';
 import { baseRef, hasChangelog } from '../shared/machine-ref.js';
+import { GONE_CODE } from './crew-codes.js';
 import type { ChangelogEvent, SessionEvent } from './events.js';
 import { createSessionReader } from './read-events.js';
 import { buildReminder, parseBrief, type Brief } from './reminder.js';
@@ -14,8 +15,6 @@ const ITEMS_WAIT_MS = 2_000;
 const CREW_TIMEOUT_MS = 30_000;
 // A session waits for its brief before it starts
 const BRIEF_TIMEOUT_MS = 5_000;
-// crew's exit code when there is no such workstream (cmd_changelog.go): nothing to keep it in
-const GONE_CODE = 3;
 const MAX_HELD_EVENTS = 2_000;
 const DEFAULT_RETRY_MS = [1_000, 5_000, 30_000, 120_000, 300_000];
 
@@ -139,11 +138,15 @@ export class ChangelogRecorder {
 		}
 
 		const session = this.sessionOf(ref);
-		const asked = ++session.briefsAsked;
-		const { recorded } = session;
 
 		// Asked for ahead of a start: an earlier run's end must not forget the session now
 		session.hasExited = false;
+		await this.askBrief(ref, session);
+	}
+
+	private async askBrief(ref: string, session: SessionRecord): Promise<void> {
+		const asked = ++session.briefsAsked;
+		const { recorded } = session;
 
 		try {
 			const { code, stdout } = await this.options.run(['changelog', '_brief', ref], {
@@ -161,7 +164,12 @@ export class ChangelogRecorder {
 			}
 
 			// A record crossed it, and either may be the older: asked again once nothing is under way
-			void Promise.resolve(session.sending).then(() => this.refresh(ref));
+			void Promise.resolve(session.sending).then(() => {
+				// Over by now: asking would bring it back
+				if (this.sessions.get(ref) === session && !session.hasExited) {
+					return this.askBrief(ref, session);
+				}
+			});
 		} catch (error) {
 			log.warn('brief not read', { ref, error: String(error) });
 		}

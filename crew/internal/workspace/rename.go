@@ -69,7 +69,7 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	from.Worktree = src.Name
 	to := Ref{Workspace: from.Workspace, Worktree: newName}
 	members := src.Projects
-	archiveGoneChangelogs()
+	clearChangelogName(to)
 	if err := renameAllowed(ws, members, from, to); err != nil {
 		return Ref{}, nil, err
 	}
@@ -103,6 +103,11 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	// where Was still finds it (changelogKey).
 	if err := changelog.Move(string(from.Slug()), string(to.Slug())); err != nil {
 		debug.Log("changelog", "rename: %s's changelog not moved: %v", to, err)
+	} else if changelog.Exists(string(to.Slug())) {
+		// Says its new name at once: the old one may be another workstream's soon.
+		if err := changelog.UpdateLocked(string(to.Slug()), to.String(), func(*changelog.File) error { return nil }); err != nil {
+			debug.Log("changelog", "rename: %s's changelog keeps its old name inside: %v", to, err)
+		}
 	}
 	// Only now is the new name the workstream's: what names the old one
 	// follows, and the moved file is no longer a rename in progress.

@@ -1,8 +1,10 @@
 import { mkdirSync } from 'node:fs';
 import type { CrewRunner } from '../crew/adapter.js';
 import { createLogger } from '../log.js';
+import { GONE_CODE, STALE_CODE } from './crew-codes.js';
 import {
 	PIECES_PROMPT,
+	type Exchange,
 	type PastJob,
 	type Piece,
 	buildPiecesRequest,
@@ -28,11 +30,33 @@ const AT_ONCE = 2;
 const PAUSE_MS = [5 * 60_000, 15 * 60_000, 30 * 60_000, 60 * 60_000];
 // One entry's write-up did not come out: that entry waits, longer each time, and the others go on
 const ENTRY_WAIT_MS = [10 * 60_000, 30 * 60_000, 2 * 60 * 60_000, 6 * 60 * 60_000];
-// An earlier conversation that does not come out twice is left out
+// An earlier conversation that does not come out twice is left out, so that the others get their turn
 const PAST_TRIES = 2;
-// crew's exit codes (cmd_changelog.go): the workstream is gone, or the entry changed meanwhile
-const GONE_CODE = 3;
-const STALE_CODE = 4;
+const PAST_WAIT_MS = 5 * 60_000;
+
+// An earlier conversation on its way through the model, part by part: a limit halfway costs none of it
+interface Reading {
+	// null: its file was not read yet
+	parts: Exchange[][] | null;
+	pieces: Piece[];
+	failures: number;
+	// How often crew did not take what it came to
+	refusals: number;
+	until: number;
+}
+
+type PartOutcome = 'sorted' | 'failed' | 'unreadable' | 'waiting';
+
+const createReading = (): Reading => ({
+	parts: null,
+	pieces: [],
+	failures: 0,
+	refusals: 0,
+	until: 0,
+});
+
+const growingWait = (failures: number): number =>
+	ENTRY_WAIT_MS[Math.min(failures, ENTRY_WAIT_MS.length - 1)] as number;
 
 export interface ChangelogWriterOptions extends SonnetOptions {
 	run: CrewRunner;
@@ -52,12 +76,13 @@ export class ChangelogWriter {
 	private looking: Promise<void> | null = null;
 	private pausedUntil = 0;
 	private pauses = 0;
-	private failures = 0;
+	// The job Claude last failed on, no other answered since
+	private failedLast: string | null = null;
 	// Unknown at first: a pause an earlier run left is cleared by the first write-up
 	private pausedFor: PauseReason | 'unknown' | null = 'unknown';
 	private entryWaits = new Map<string, { until: number; failures: number }>();
 	private isDueRefused = false;
-	private pastFailures = new Map<string, number>();
+	private readings = new Map<string, Reading>();
 
 	constructor(private readonly options: ChangelogWriterOptions) {
 		this.now = options.now ?? Date.now;
@@ -89,22 +114,22 @@ export class ChangelogWriter {
 	}
 
 	private async writeDue(): Promise<void> {
-		// One earlier conversation, then what is due again: what it came to, and today's work, go first
-		while (await this.writeOnce()) {
+		// A part of an earlier conversation, then what is due again: today's work goes first
+		while (this.canWrite() && (await this.writeOnce())) {
 			// Nothing between them
 		}
 	}
 
-	/** Whether an earlier conversation was read, so that there is more to do at once. */
-	private async writeOnce(): Promise<boolean> {
-		if (
-			this.abort.signal.aborted ||
-			this.now() < this.pausedUntil ||
-			this.options.findClaude() === null
-		) {
-			return false;
-		}
+	private canWrite(): boolean {
+		return (
+			!this.abort.signal.aborted &&
+			this.now() >= this.pausedUntil &&
+			this.options.findClaude() !== null
+		);
+	}
 
+	/** Whether there may be more to do at once: only earlier conversations make it so. */
+	private async writeOnce(): Promise<boolean> {
 		const { code, stdout, stderr } = await this.options.run(['changelog', '_due'], {
 			timeoutMs: CREW_TIMEOUT_MS,
 		});
@@ -129,19 +154,32 @@ export class ChangelogWriter {
 
 		await Promise.all(Array.from({ length: AT_ONCE }, () => this.work(jobs)));
 
-		const [next] = past;
+		// One no longer handed out was stopped: what was read of it goes
+		const wanted = new Set(past.map(pastKeyOf));
 
-		return (
-			next !== undefined &&
-			!this.abort.signal.aborted &&
-			this.now() >= this.pausedUntil &&
-			(await this.readPast(next))
-		);
+		for (const key of this.readings.keys()) {
+			if (!wanted.has(key)) {
+				this.readings.delete(key);
+			}
+		}
+
+		const next = past.find((job) => (this.readings.get(pastKeyOf(job))?.until ?? 0) <= this.now());
+
+		if (!next || !this.canWrite()) {
+			return false;
+		}
+
+		const reading = this.readings.get(pastKeyOf(next)) ?? createReading();
+
+		this.readings.set(pastKeyOf(next), reading);
+		await this.readPast(next, reading);
+
+		return true;
 	}
 
 	private async work(jobs: WriteUpJob[]): Promise<void> {
 		for (let job = jobs.shift(); job; job = jobs.shift()) {
-			if (this.abort.signal.aborted || this.now() < this.pausedUntil) {
+			if (!this.canWrite()) {
 				return;
 			}
 
@@ -210,117 +248,145 @@ export class ChangelogWriter {
 		this.options.onWritten?.(ref);
 	}
 
-	private async readPast(job: PastJob): Promise<boolean> {
+	/** A part of an earlier conversation, and after the last one its pieces for crew. */
+	private async readPast(job: PastJob, reading: Reading): Promise<void> {
+		// Given up on already, and only crew has not heard
+		if (reading.failures >= PAST_TRIES) {
+			await this.importPast(job, reading, true);
+
+			return;
+		}
+
+		const outcome = await this.sortNextPart(job, reading);
+
+		if (outcome === 'waiting') {
+			return;
+		}
+
+		if (outcome === 'failed') {
+			reading.failures++;
+			reading.until = this.now() + PAST_WAIT_MS;
+		}
+
+		const isFailed = outcome === 'unreadable' || reading.failures >= PAST_TRIES;
+
+		if (isFailed || (outcome === 'sorted' && reading.parts?.length === 0)) {
+			await this.importPast(job, reading, isFailed);
+		}
+	}
+
+	private async sortNextPart(job: PastJob, reading: Reading): Promise<PartOutcome> {
+		const { ref } = job;
+
+		try {
+			reading.parts ??= partExchanges(await readConversation(job));
+		} catch (error) {
+			log.warn('earlier conversation cannot be read', { ref, error: String(error) });
+
+			return 'unreadable';
+		}
+
+		const [part] = reading.parts;
+
+		if (!part) {
+			return 'sorted';
+		}
+
+		const asked = await askSonnet(this.options, {
+			systemPrompt: PIECES_PROMPT,
+			prompt: buildPiecesRequest(part, reading.pieces),
+			about: { ref, messages: part.length },
+			signal: this.abort.signal,
+		});
+
+		if (this.abort.signal.aborted) {
+			return 'waiting';
+		}
+
+		if (asked.kind === 'refused') {
+			await this.noteRefusal(pastKeyOf(job), asked.reason);
+
+			// A limit or a login says nothing of this conversation
+			return asked.reason === 'error' ? 'failed' : 'waiting';
+		}
+
+		await this.resume();
+
+		const sorted = sortPart(part, reading.pieces, asked.text);
+
+		if (!sorted) {
+			log.warn('pieces unreadable', { ref, chars: asked.text.length });
+
+			return 'failed';
+		}
+
+		reading.pieces = sorted;
+		reading.parts.shift();
+
+		return 'sorted';
+	}
+
+	private async importPast(job: PastJob, reading: Reading, failed: boolean): Promise<void> {
 		const { ref, conversation } = job;
-		const startedAt = this.now();
-		const pieces = await this.sortPast(job);
-
-		// Claude refused, which says nothing of this conversation
-		if (this.abort.signal.aborted || this.now() < this.pausedUntil) {
-			return false;
-		}
-
-		if (!pieces) {
-			const failures = (this.pastFailures.get(conversation) ?? 0) + 1;
-
-			this.pastFailures.set(conversation, failures);
-
-			// Tried again at the next look; then left out, so that the others get their turn
-			if (failures < PAST_TRIES) {
-				return false;
-			}
-		}
-
+		const pieces = failed ? [] : reading.pieces;
 		const { code, stderr } = await this.options.run(['changelog', '_import', ref], {
-			stdin: JSON.stringify({ conversation, failed: pieces === null, pieces: pieces ?? [] }),
+			stdin: JSON.stringify({ conversation, failed, pieces }),
 			timeoutMs: CREW_TIMEOUT_MS,
 		});
 
-		if (code !== 0) {
-			// Stopped meanwhile: there may be another one to read. Any other refusal waits for the next look
-			log.info('earlier conversation not taken', { ref, code, reason: stderr.split('\n')[0] });
+		if (code === 0) {
+			this.readings.delete(pastKeyOf(job));
+			log.info('earlier conversation read', { ref, failed, pieces: pieces.length });
 
-			return code === STALE_CODE;
+			return;
 		}
 
-		this.pastFailures.delete(conversation);
-		log.info('earlier conversation read', {
-			ref,
-			isRead: pieces !== null,
-			pieces: pieces?.length ?? 0,
-			ms: this.now() - startedAt,
-		});
+		log.info('earlier conversation not taken', { ref, code, reason: stderr.split('\n')[0] });
 
-		return true;
-	}
-
-	/** The pieces of work in an earlier conversation; null: not now, or it cannot be read. */
-	private async sortPast(job: PastJob): Promise<Piece[] | null> {
-		const { ref } = job;
-		const exchanges = await readConversation(job).catch((error: unknown) => {
-			log.warn('earlier conversation cannot be read', { ref, error: String(error) });
-
-			return null;
-		});
-
-		if (!exchanges) {
-			return null;
-		}
-
-		let pieces: Piece[] = [];
-
-		for (const part of partExchanges(exchanges)) {
-			const asked = await askSonnet(this.options, {
-				systemPrompt: PIECES_PROMPT,
-				prompt: buildPiecesRequest(part, pieces),
-				about: { ref, messages: part.length },
-				signal: this.abort.signal,
+		if (code === STALE_CODE || code === GONE_CODE) {
+			// Stopped meanwhile. Asked for again at once, it is read anew, and never over and over
+			this.readings.set(pastKeyOf(job), {
+				...createReading(),
+				until: this.now() + LOOK_EVERY_MS,
 			});
 
-			if (this.abort.signal.aborted) {
-				return null;
-			}
-
-			if (asked.kind === 'refused') {
-				await this.pause(asked.reason);
-
-				return null;
-			}
-
-			await this.resume();
-
-			const sorted = sortPart(part, pieces, asked.text);
-
-			if (!sorted) {
-				log.warn('pieces unreadable', { ref, chars: asked.text.length });
-
-				return null;
-			}
-
-			pieces = sorted;
+			return;
 		}
 
-		return pieces;
+		// Sorted and paid for: only the handing over is tried again
+		reading.until = this.now() + growingWait(reading.refusals);
+		reading.refusals++;
 	}
 
-	// A limit or a login stops every write-up. Anything else may be this one entry's: it waits alone,
-	// until a second one in a row says it is not.
 	private async refused(job: WriteUpJob, reason: PauseReason): Promise<void> {
 		if (reason === 'error') {
-			this.failures++;
 			this.holdBack(job);
 		}
 
-		if (reason !== 'error' || this.failures > 1) {
+		await this.noteRefusal(keyOf(job), reason);
+	}
+
+	// A limit or a login stops all writing. Anything else may be that one job's: it waits alone, until
+	// a second job in a row says it is not
+	private async noteRefusal(key: string, reason: PauseReason): Promise<void> {
+		const isAlone = this.failedLast === null || this.failedLast === key;
+
+		if (reason === 'error') {
+			this.failedLast = key;
+		}
+
+		if (reason !== 'error' || !isAlone) {
 			await this.pause(reason);
 		}
 	}
 
 	private holdBack(job: WriteUpJob): void {
 		const failures = this.entryWaits.get(keyOf(job))?.failures ?? 0;
-		const waitMs = ENTRY_WAIT_MS[Math.min(failures, ENTRY_WAIT_MS.length - 1)] as number;
 
-		this.entryWaits.set(keyOf(job), { until: this.now() + waitMs, failures: failures + 1 });
+		this.entryWaits.set(keyOf(job), {
+			until: this.now() + growingWait(failures),
+			failures: failures + 1,
+		});
 	}
 
 	private async pause(reason: PauseReason): Promise<void> {
@@ -343,7 +409,7 @@ export class ChangelogWriter {
 
 	private async resume(): Promise<void> {
 		this.pauses = 0;
-		this.failures = 0;
+		this.failedLast = null;
 
 		if (this.pausedFor !== null) {
 			this.pausedFor = null;
@@ -353,3 +419,5 @@ export class ChangelogWriter {
 }
 
 const keyOf = ({ ref, n }: WriteUpJob): string => `${ref} ${n}`;
+
+const pastKeyOf = ({ ref, conversation }: PastJob): string => `${ref} ${conversation}`;

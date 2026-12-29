@@ -130,28 +130,91 @@ func TestChangelog_OfARemovedWorkstreamIsKept(t *testing.T) {
 	}
 }
 
-// A project file crew could not read is removed without its workstreams being
-// known: their changelogs are still nobody else's.
-func TestChangelogDue_ArchiveWhatNoWorkstreamHas(t *testing.T) {
+// What a removal left under a live name is put aside when the name is taken
+// again. Until then it waits: after a restore its workstream may come back.
+func TestChangelog_LeftByAWorkstreamThatIsGone(t *testing.T) {
+	main, other := taskStream(t)
+	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
+	recordIn(t, TaskRef{Ref: other}, "2", "Elsewhere")
+	file := config.WorkspaceFile(main.Workspace)
+	record, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	ChangelogDue(time.Now())
+	if err := os.WriteFile(file, record, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(t, main); fmt.Sprint(got) != "[Alerts]" {
+		t.Fatalf("not there when its workstream came back: %v", got)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddWorkstream(main, WorkstreamSpec{Dir: t.TempDir()}, CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(t, main); len(got) != 0 || !changelog.Exists(string(other.Slug())) {
+		t.Fatalf("%v, %v", got, changelog.Keys())
+	}
+	if changelog.LastRemoved(main.Slug()).IsZero() {
+		t.Fatal("not kept")
+	}
+	// A rename onto such a name.
+	if err := os.RemoveAll(WorktreeDir(other)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := RenameWorktree(main, other.Worktree); err != nil {
+		t.Fatal(err)
+	}
+	if changelog.LastRemoved(other.Slug()).IsZero() {
+		t.Fatal("not put aside for the rename")
+	}
+}
+
+// Its project's file could not be read when it was removed.
+func TestRemove_AProjectThatCannotBeRead(t *testing.T) {
 	main, other := taskStream(t)
 	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
 	recordIn(t, TaskRef{Ref: other}, "2", "Elsewhere")
 	if err := os.WriteFile(config.WorkspaceFile(main.Workspace), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ChangelogDue(time.Now())
-	if !changelog.Exists(string(main.Slug())) {
-		t.Fatal("archived though the record could not be read")
-	}
-	if err := os.Remove(config.WorkspaceFile(main.Workspace)); err != nil {
+	if err := Remove(main.Workspace); err != nil {
 		t.Fatal(err)
 	}
-	ChangelogDue(time.Now())
 	if keys := changelog.Keys(); len(keys) != 2 || !changelog.IsArchived(keys[0]) || !changelog.IsArchived(keys[1]) {
 		t.Fatalf("%v", keys)
 	}
-	if len(ChangelogDue(time.Now()).WriteUps) != 0 || len(changelog.Keys()) != 2 {
-		t.Fatal("archived twice")
+}
+
+// Renamed, and its old name given to another: work is still handed out under
+// the name it has, and the other's removal leaves it alone.
+func TestChangelog_ItsOldNameReused(t *testing.T) {
+	main, _ := taskStream(t)
+	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
+	to, _, err := RenameWorktree(main, "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := AddWorkstream(main, WorkstreamSpec{Dir: t.TempDir()}, CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	jobs := ChangelogDue(time.Now()).WriteUps
+	if len(jobs) != 1 || jobs[0].Ref != to.String() {
+		t.Fatalf("%+v", jobs)
+	}
+	if err := RemoveWorktree(main.Workspace, main.Worktree); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddWorkstream(main, WorkstreamSpec{Dir: t.TempDir()}, CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(t, to); fmt.Sprint(got) != "[Alerts]" {
+		t.Fatalf("%v, %v", got, changelog.Keys())
 	}
 }
 

@@ -11,30 +11,43 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/transcript"
 )
 
+// sessionDir is a folder one of a workstream's sessions runs or ran in. A
+// conversation over before since was another workstream's, removed since.
+type sessionDir struct {
+	session string
+	path    string
+	since   time.Time
+}
+
 // sessionDirs is where a workstream's sessions run and ran, under every name
 // it had: the main one in its folder or its one repo, each task in its copy.
-func sessionDirs(ref Ref, wt *Worktree) (map[string][]string, error) {
+func sessionDirs(ref Ref, wt *Worktree) ([]sessionDir, error) {
 	res, err := Resolve(ref)
 	if err != nil {
 		return nil, err
 	}
-	dirs := map[string][]string{}
-	if wt.Dir != "" {
-		dirs[changelog.Main] = []string{wt.Dir}
-	}
-	for _, name := range append([]string{ref.Worktree}, wt.Was...) {
+	var dirs []sessionDir
+	names := append(append([]string{}, wt.Was...), ref.Worktree)
+	for _, name := range names {
 		as := Ref{Workspace: ref.Workspace, Worktree: name}
-		dirs[changelog.Main] = append(dirs[changelog.Main], WorktreeDir(as))
+		since := changelog.LastRemoved(as.Slug())
+		dirs = append(dirs, sessionDir{changelog.Main, WorktreeDir(as), since})
 		for _, p := range res.Projects {
 			if !p.Direct {
-				dirs[changelog.Main] = append(dirs[changelog.Main], WorktreePath(as, p.Name))
+				dirs = append(dirs, sessionDir{changelog.Main, WorktreePath(as, p.Name), since})
 			}
 		}
+	}
+	// A folder of the developer's own does not move with the name: an earlier
+	// workstream on it had the name this one was made under.
+	first := changelog.LastRemoved(Ref{Workspace: ref.Workspace, Worktree: names[0]}.Slug())
+	if wt.Dir != "" {
+		dirs = append(dirs, sessionDir{changelog.Main, wt.Dir, first})
 	}
 	// Among several repos the session runs in the folder above them, never in
 	// one that is the developer's own checkout.
 	if !res.MultiProject() && len(res.Projects) == 1 && res.Projects[0].Direct {
-		dirs[changelog.Main] = append(dirs[changelog.Main], res.Projects[0].Path)
+		dirs = append(dirs, sessionDir{changelog.Main, res.Projects[0].Path, first})
 	}
 	tasks, err := task.Load(ref.Slug())
 	if err != nil {
@@ -45,60 +58,61 @@ func sessionDirs(ref Ref, wt *Worktree) (map[string][]string, error) {
 		// say whose conversation is whose: they stay the main session's.
 		copyOf := task.ScratchPath(t.ID)
 		key := strconv.Itoa(t.N)
-		dirs[key] = []string{copyOf}
+		dirs = append(dirs, sessionDir{session: key, path: copyOf})
 		for _, p := range res.Projects {
-			dirs[key] = append(dirs[key], filepath.Join(copyOf, p.Name))
+			dirs = append(dirs, sessionDir{session: key, path: filepath.Join(copyOf, p.Name)})
 		}
 	}
 	return dirs, nil
 }
 
 // pastOf is every conversation Claude Code still has of a workstream's
-// sessions. One over before a workstream of the same name was removed is
-// that one's.
-func pastOf(ref Ref, wt *Worktree) ([]changelog.Past, error) {
-	dirs, err := sessionDirs(ref, wt)
+// sessions.
+func pastOf(ref Ref) ([]changelog.Past, error) {
+	now, wt, err := currentRef(ref)
 	if err != nil {
 		return nil, err
 	}
-	removed := changelog.LastRemoved(ref.Slug())
+	dirs, err := sessionDirs(now, wt)
+	if err != nil {
+		return nil, err
+	}
 	out := []changelog.Past{}
 	seen := map[string]bool{}
-	for session, list := range dirs {
-		for _, dir := range list {
-			for _, c := range transcript.Find(config.ClaudeConfigDir, dir) {
-				if seen[c.ID] || c.To.Before(removed) {
-					continue
-				}
-				seen[c.ID] = true
-				out = append(out, changelog.Past{Conversation: c.ID, Session: session, Path: c.Path, From: c.From, To: c.To, Bytes: c.Bytes})
+	for _, dir := range dirs {
+		for _, c := range transcript.Find(config.ClaudeConfigDir, dir.path) {
+			if seen[c.ID] || c.To.Before(dir.since) {
+				continue
 			}
+			seen[c.ID] = true
+			out = append(out, changelog.Past{Conversation: c.ID, Session: dir.session, Path: c.Path, From: c.From, To: c.To, Bytes: c.Bytes})
 		}
 	}
 	return out, nil
 }
 
-// EarlierConversations are those of a workstream the changelog does not
-// have. ask has crew's server read them.
-func EarlierConversations(ref Ref, since time.Time, ask bool) ([]changelog.Past, error) {
-	now, wt, err := currentRef(ref)
+// EarlierConversations are those of a workstream the changelog does not have.
+func EarlierConversations(ref Ref, since time.Time) ([]changelog.Past, error) {
+	found, err := pastOf(ref)
 	if err != nil {
 		return nil, err
 	}
-	found, err := pastOf(now, wt)
+	f, _, err := Changelog(ref)
 	if err != nil {
 		return nil, err
 	}
-	if !ask {
-		f, items, err := Changelog(ref)
-		if err != nil {
-			return nil, err
-		}
-		return f.Unread(found, items, since), nil
+	return f.Unread(found, since), nil
+}
+
+// AskEarlier has crew's server read them, and says which.
+func AskEarlier(ref Ref, since time.Time) ([]changelog.Past, error) {
+	found, err := pastOf(ref)
+	if err != nil {
+		return nil, err
 	}
 	var left []changelog.Past
-	err = UpdateChangelog(ref, func(f *changelog.File, items map[int]changelog.Item) error {
-		if left = f.Unread(found, items, since); len(left) == 0 {
+	err = UpdateChangelog(ref, func(f *changelog.File, _ map[int]changelog.Item) error {
+		if left = f.Unread(found, since); len(left) == 0 {
 			return nil
 		}
 		return f.Ask(left, time.Now())
@@ -109,8 +123,9 @@ func EarlierConversations(ref Ref, since time.Time, ask bool) ([]changelog.Past,
 // StopEarlier has crew's server read no more of them: how many it leaves.
 func StopEarlier(ref Ref) (int, error) {
 	n := 0
-	return n, UpdateChangelog(ref, func(f *changelog.File, _ map[int]changelog.Item) (err error) {
+	err := UpdateChangelog(ref, func(f *changelog.File, _ map[int]changelog.Item) (err error) {
 		n, err = f.StopReading()
 		return err
 	})
+	return n, err
 }

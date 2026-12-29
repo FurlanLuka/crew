@@ -11,6 +11,7 @@ import {
 	refOn,
 	splitRef,
 	toLocalRef,
+	hasChangelog,
 } from './machine-ref.js';
 
 describe('splitRef', () => {
@@ -125,5 +126,18 @@ describe('task refs', () => {
 		expect(toTaskRef(ref, 2)).toBe('vm1:store-front/main#2');
 		expect(isTaskRef('store-front/main')).toBe(false);
 		expect(toLocalRef(ref)).toBe('store-front/main#7');
+	});
+});
+
+describe('hasChangelog', () => {
+	it.each([
+		['store-front/main', true],
+		['vm1:store-front/main', true],
+		['store-front/main#3', true],
+		['setup', false],
+		['vm1:setup', false],
+		['chat/a1', false],
+	] as const)('%s → %p', (ref, has) => {
+		expect(hasChangelog(ref)).toBe(has);
 	});
 });

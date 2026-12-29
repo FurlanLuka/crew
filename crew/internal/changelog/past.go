@@ -34,8 +34,9 @@ type Backfill struct {
 type PastJob struct {
 	Ref string `json:"ref"`
 	Past
-	// Until is when recording began in it: what follows is in the changelog.
-	Until *time.Time `json:"until"`
+	// Until is where to stop: recording began there, or the developer asked
+	// then. What a session says from there on is recorded as it goes.
+	Until time.Time `json:"until"`
 }
 
 // Imported is what a conversation came to. Failed: it could not be read.
@@ -51,23 +52,18 @@ type Piece struct {
 	Items []Event `json:"items"`
 }
 
-// recordedFrom is when crew began to record conversation id; zero: it did not.
-func (f *File) recordedFrom(id string, items map[int]Item) time.Time {
-	var from time.Time
-	look := func(it Item) {
-		if it.Conversation == id && (from.IsZero() || it.At.Before(from)) {
-			from = it.At
-		}
+// recording notes when crew began to record a conversation.
+func (f *File) recording(id string, at time.Time) {
+	if id == "" {
+		return
 	}
-	for _, it := range items {
-		look(it)
+	if from, known := f.Recorded[id]; known && !at.Before(from) {
+		return
 	}
-	for _, s := range f.Sessions {
-		for _, it := range append(append([]Item{}, s.Waiting...), s.Queued...) {
-			look(it)
-		}
+	if f.Recorded == nil {
+		f.Recorded = map[string]time.Time{}
 	}
-	return from
+	f.Recorded[id] = at.UTC()
 }
 
 // recordedAtOnce: a conversation whose first words are this close to the
@@ -76,11 +72,11 @@ const recordedAtOnce = time.Minute
 
 // Unread is the conversations of found that hold something the changelog
 // does not, the oldest first. since leaves out those over before it. Pure.
-func (f *File) Unread(found []Past, items map[int]Item, since time.Time) []Past {
+func (f *File) Unread(found []Past, since time.Time) []Past {
 	out := []Past{}
 	for _, p := range found {
-		from := f.recordedFrom(p.Conversation, items)
-		isRecorded := !from.IsZero() && from.Before(p.From.Add(recordedAtOnce))
+		from, known := f.Recorded[p.Conversation]
+		isRecorded := known && from.Before(p.From.Add(recordedAtOnce))
 		if isRecorded || p.To.Before(since) || slices.Contains(f.PastRead, p.Conversation) {
 			continue
 		}
@@ -118,13 +114,13 @@ func (f *File) StopReading() (int, error) {
 }
 
 // NextPast is the conversation to read now, or nil. Pure.
-func (f *File) NextPast(items map[int]Item) *PastJob {
+func (f *File) NextPast() *PastJob {
 	if f.Removed != nil || !f.IsReading() {
 		return nil
 	}
-	job := PastJob{Ref: f.Ref, Past: f.Backfill.Left[0]}
-	if from := f.recordedFrom(job.Conversation, items); !from.IsZero() {
-		job.Until = &from
+	job := PastJob{Ref: f.Ref, Past: f.Backfill.Left[0], Until: f.Backfill.At}
+	if from, known := f.Recorded[job.Conversation]; known && from.Before(job.Until) {
+		job.Until = from
 	}
 	return &job
 }
@@ -158,8 +154,10 @@ func (f *File) Import(in Imported) error {
 
 func (f *File) importPiece(past Past, piece Piece) {
 	var items []Item
+	from, isRecorded := f.Recorded[past.Conversation]
 	for _, ev := range piece.Items {
-		if !ev.Kind.valid() || ev.At.IsZero() {
+		// Recorded meanwhile, by a session that went on with it: here already.
+		if !ev.Kind.valid() || ev.At.IsZero() || (isRecorded && !ev.At.Before(from)) {
 			continue
 		}
 		ev.Conversation = past.Conversation

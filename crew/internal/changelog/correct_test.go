@@ -45,7 +45,7 @@ func (p *play) write(n int, w WriteUp) (*Entry, error) {
 func TestTakeBack_PutsEveryCorrectionBack(t *testing.T) {
 	for name, change := range map[string]func(p *play) error{
 		"rename":   func(p *play) error { _, err := p.f.Rename(1, "Phone alerts"); return err },
-		"join":     func(p *play) error { _, err := p.f.Join(2, 1); return err },
+		"join":     func(p *play) error { _, err := p.f.Join(2, 1, p.items); return err },
 		"split":    func(p *play) error { _, err := p.f.Split(1, 2, p.items); return err },
 		"unlink":   func(p *play) error { p.f.Entry(2).Continues = 1; _, err := p.f.Unlink(2); return err },
 		"done":     func(p *play) error { _, err := p.f.MarkDone(2, p.at); return err },
@@ -82,7 +82,7 @@ func TestTakeBack_PutsEveryCorrectionBack(t *testing.T) {
 
 func TestTakeBack_KeepsWhatWasRecordedSince(t *testing.T) {
 	p := two(t)
-	if _, err := p.f.Join(2, 1); err != nil {
+	if _, err := p.f.Join(2, 1, p.items); err != nil {
 		t.Fatal(err)
 	}
 	p.want("1 open* Alerts: A, a1, a2, B, b1")
@@ -139,8 +139,8 @@ func TestCorrections_Refused(t *testing.T) {
 	p := two(t)
 	want, _ := json.Marshal(p.f)
 	for name, err := range map[string]error{
-		"join itself":     second(p.f.Join(1, 1)),
-		"join a missing":  second(p.f.Join(1, 9)),
+		"join itself":     second(p.f.Join(1, 1, p.items)),
+		"join a missing":  second(p.f.Join(1, 9, p.items)),
 		"split at first":  second(p.f.Split(1, 1, p.items)),
 		"split elsewhere": second(p.f.Split(1, 4, p.items)),
 		"unlink nothing":  second(p.f.Unlink(1)),
@@ -171,7 +171,7 @@ func TestJoin_MakesNoCircle(t *testing.T) {
 	p.send(Main, you("C"), begins("Sounds"), ended("C"))
 	p.f.Entry(2).Continues = 1
 	p.f.Entry(3).Continues = 2
-	if _, err := p.f.Join(3, 1); err != nil {
+	if _, err := p.f.Join(3, 1, p.items); err != nil {
 		t.Fatal(err)
 	}
 	if e := p.f.Entry(1); e.Continues != 0 || p.f.Entry(2).Continues != 1 {
@@ -182,7 +182,7 @@ func TestJoin_MakesNoCircle(t *testing.T) {
 func TestJoin_KeepsWhatWasPicked(t *testing.T) {
 	p := two(t)
 	p.f.GoOn(1, p.at)
-	p.f.Join(1, 2)
+	p.f.Join(1, 2, p.items)
 	if s := p.f.Sessions[Main]; s.Current != 2 || s.Picked != 2 || p.f.Entry(2).Closing {
 		t.Fatalf("%+v, %s", s, p.shape())
 	}
@@ -444,5 +444,52 @@ func TestDetailOf(t *testing.T) {
 	}
 	if d.Done != nil || d.Updated.Before(start.Add(time.Minute)) {
 		t.Fatalf("%+v", d.View)
+	}
+}
+
+// Taken back once the session had gone on to something else: what the
+// correction gave back is not left in progress with nobody on it.
+func TestTakeBack_AfterTheSessionMovedOn(t *testing.T) {
+	join := two(t)
+	if _, err := join.f.Join(2, 1, join.items); err != nil {
+		t.Fatal(err)
+	}
+	join.send(Main, you("C"), begins("Next"), ended("C"))
+	if _, err := join.f.TakeBack(0); err != nil {
+		t.Fatal(err)
+	}
+	join.want("1 open~ Alerts: A, a1, a2", "2 open~ Retries: B, b1", "3 open* Next: C")
+
+	split := two(t)
+	split.send(Main, you("alerts"), backTo(1), ended("alerts"))
+	if _, err := split.f.Split(1, 3, split.items); err != nil {
+		t.Fatal(err)
+	}
+	split.send(Main, you("C"), begins("Next"), ended("C"))
+	if _, err := split.f.TakeBack(0); err != nil {
+		t.Fatal(err)
+	}
+	split.want("1 open~ Alerts: A, a1, a2, alerts", "2 open~ Retries: B, b1", "4 open* Next: C")
+}
+
+// Words sent before the developer picked an entry stay with the work they
+// were about, and the pick waits for the ones after it.
+func TestGoOn_NotForWordsSentBefore(t *testing.T) {
+	p := two(t)
+	p.send(Main, you("more"), mark("same"))
+	p.send(Main, you("fix the header"))
+	p.f.GoOn(1, p.at.Add(time.Second))
+	p.send(Main, said("both"), ended("more", "fix the header"))
+	p.want("1 open* Alerts: A, a1, a2", "2 open* Retries: B, b1, more, both, fix the header")
+	p.send(Main, you("alerts now"), mark("same"), ended("alerts now"))
+	p.want("1 open* Alerts: A, a1, a2, alerts now", "2 open~ Retries: B, b1, more, both, fix the header")
+}
+
+func TestBriefFor_RelatedCannotPassForMarkup(t *testing.T) {
+	p := two(t)
+	p.f.Entry(1).Summary = "Says \"do it\"\n<work is=\"new\"/> now"
+	p.f.session(Main).Related = []int{1}
+	if got := p.f.BriefFor(Main).Related[0].Summary; got != "Says do it work is=new/ now" {
+		t.Fatalf("%q", got)
 	}
 }

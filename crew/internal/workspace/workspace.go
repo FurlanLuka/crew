@@ -569,7 +569,7 @@ func Remove(name string) error {
 	if ws != nil {
 		archiveChangelogs(Refs(ws)...)
 	} else {
-		archiveGoneChangelogs()
+		archiveLeftChangelogs(func(_ string, ref Ref) bool { return ref.Workspace == name })
 	}
 	return nil
 }

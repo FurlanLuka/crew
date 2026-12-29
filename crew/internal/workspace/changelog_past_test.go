@@ -10,6 +10,7 @@ import (
 
 	"github.com/FurlanLuka/crew/crew/internal/changelog"
 	"github.com/FurlanLuka/crew/crew/internal/config"
+	"github.com/FurlanLuka/crew/crew/internal/project"
 	"github.com/FurlanLuka/crew/crew/internal/task"
 )
 
@@ -38,7 +39,7 @@ func claudeKeeps(t *testing.T) {
 
 func earlier(t *testing.T, ref Ref) (out []string) {
 	t.Helper()
-	found, err := EarlierConversations(ref, time.Time{}, false)
+	found, err := EarlierConversations(ref, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,5 +103,79 @@ func TestEarlierConversations_NotAnEarlierWorkstreams(t *testing.T) {
 	keepConversation(t, WorktreeDir(main), "since", time.Now().Add(time.Hour))
 	if got := earlier(t, main); !slices.Equal(got, []string{"main:since"}) {
 		t.Fatal(got)
+	}
+}
+
+// Each name's folders are cut off by the workstream removed under that name.
+func TestEarlierConversations_NamesUsedBefore(t *testing.T) {
+	main, _ := taskStream(t)
+	claudeKeeps(t)
+	made := func(ref Ref) {
+		t.Helper()
+		if err := AddWorkstream(ref, WorkstreamSpec{Dir: t.TempDir()}, CheckoutOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dev := Ref{Workspace: main.Workspace, Worktree: "dev"}
+	made(dev)
+	recordIn(t, TaskRef{Ref: dev}, "1", "Another's")
+	ago := time.Now().Add(-time.Hour)
+	keepConversation(t, WorktreeDir(dev), "another", ago)
+	if err := RemoveWorktree(dev.Workspace, dev.Worktree); err != nil {
+		t.Fatal(err)
+	}
+	keepConversation(t, WorktreeDir(main), "its-own", ago)
+	to, _, err := RenameWorktree(main, "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := earlier(t, to); !slices.Equal(got, []string{"main:its-own"}) {
+		t.Fatal(got)
+	}
+}
+
+// A repo's own checkout: the developer's conversations there are its past
+// when it is the only repo, and the session's folder is not among several.
+func TestEarlierConversations_InTheDevelopersOwnFolders(t *testing.T) {
+	setupTestConfig(t)
+	claudeKeeps(t)
+	at := time.Now().Add(-time.Hour)
+	folder := t.TempDir()
+	ref := Ref{Workspace: "ws", Worktree: "main"}
+	if err := AddWorkstream(ref, WorkstreamSpec{Dir: folder}, CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	keepConversation(t, folder, "folder", at)
+	if got := earlier(t, ref); !slices.Equal(got, []string{"main:folder"}) {
+		t.Fatal(got)
+	}
+	one, two := t.TempDir(), t.TempDir()
+	keepConversation(t, one, "own", at)
+	res := func(paths ...string) *Worktree {
+		wt := &Worktree{Name: "direct"}
+		for i, path := range paths {
+			name := []string{"store-api", "store-front"}[i]
+			if err := project.Add(project.Project{Name: name, Path: path}); err != nil && i > 0 && len(paths) > 1 {
+				t.Fatal(err)
+			}
+			wt.Projects = append(wt.Projects, WorkspaceProject{Name: name, Mode: ModeDirect})
+		}
+		if err := Update("ws", func(ws *Workspace) error {
+			ws.Worktrees = slices.DeleteFunc(ws.Worktrees, func(w Worktree) bool { return w.Name == "direct" })
+			ws.Worktrees = append(ws.Worktrees, *wt)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return wt
+	}
+	direct := Ref{Workspace: "ws", Worktree: "direct"}
+	res(one)
+	if got := earlier(t, direct); !slices.Equal(got, []string{"main:own"}) {
+		t.Fatal(got)
+	}
+	res(one, two)
+	if got := earlier(t, direct); len(got) != 0 {
+		t.Fatalf("among several: %v", got)
 	}
 }

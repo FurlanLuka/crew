@@ -144,11 +144,12 @@ func RecordChangelog(tr TaskRef, b changelog.Batch) (changelog.Brief, error) {
 	}
 	defer release()
 	session := changelog.SessionKey(tr.N)
-	return brief, changelog.UpdateLocked(key, now.String(), func(f *changelog.File) error {
+	err = changelog.UpdateLocked(key, now.String(), func(f *changelog.File) error {
 		f.Record(session, b)
 		brief = f.BriefFor(session)
 		return nil
 	})
+	return brief, err
 }
 
 // RemoveChangelogEntry deletes an entry and its words for good.
@@ -201,7 +202,6 @@ type ChangelogWork struct {
 // changelog that cannot be read is left out, and logged.
 func ChangelogDue(now time.Time) ChangelogWork {
 	work := ChangelogWork{WriteUps: []changelog.Job{}, Past: []changelog.PastJob{}}
-	archiveGoneChangelogs()
 	for _, ref := range workstreamRefs() {
 		found, past, err := changelogDue(ref, now)
 		if err != nil {
@@ -265,7 +265,7 @@ func changelogDue(ref Ref, now time.Time) ([]changelog.Job, *changelog.PastJob, 
 	for _, e := range f.Due(now) {
 		jobs = append(jobs, f.JobFor(e, items))
 	}
-	return jobs, f.NextPast(items), nil
+	return jobs, f.NextPast(), nil
 }
 
 // workstreamRefs is every workstream on this machine.
@@ -348,11 +348,13 @@ func archiveChangelogs(refs ...Ref) {
 	}
 }
 
-// archiveGoneChangelogs puts aside what a removal that stopped halfway, or of
-// a project crew could not read, left under a live name: a workstream made
-// with that name would go on with it. A record that cannot be read is no
-// proof that its workstream is gone.
-func archiveGoneChangelogs() {
+// archiveLeftChangelogs puts aside changelogs no workstream has any more, of
+// those wanted: what a removal that stopped halfway left, or one of a project
+// crew could not read. Only where it matters, when the name is taken again or
+// the project goes: a workstream missing after a restore can come back with the
+// next one, and its changelog is still its own. A record that cannot be read
+// is no proof that its workstream is gone.
+func archiveLeftChangelogs(wants func(key string, ref Ref) bool) {
 	for _, key := range changelog.Keys() {
 		if changelog.IsArchived(key) {
 			continue
@@ -362,15 +364,32 @@ func archiveGoneChangelogs() {
 			continue
 		}
 		ref, err := ParseRef(f.Ref)
-		if err != nil || ref.Worktree == "" {
+		if err != nil || ref.Worktree == "" || !wants(key, ref) {
 			continue
 		}
-		if _, _, err := currentRef(ref); !errors.Is(err, ErrNoChangelogHere) {
+		if _, _, err := currentRef(ref); !errors.Is(err, ErrNoChangelogHere) || hasOwner(key) {
 			continue
 		}
 		if err := changelog.Archive(dev.Slug(key), time.Now()); err != nil {
 			debug.Log("changelog", "%s: not archived: %v", key, err)
 		}
+	}
+}
+
+// hasOwner: a workstream's changelog is at key, whatever name it was last
+// written under.
+func hasOwner(key string) bool {
+	return slices.ContainsFunc(workstreamRefs(), func(ref Ref) bool {
+		now, wt, err := currentRef(ref)
+		return err == nil && changelogKey(now, wt) == key
+	})
+}
+
+// clearChangelogName makes room for a workstream about to be called ref: it
+// never goes on with the changelog of one that is gone.
+func clearChangelogName(ref Ref) {
+	if changelog.Exists(string(ref.Slug())) {
+		archiveLeftChangelogs(func(key string, _ Ref) bool { return key == string(ref.Slug()) })
 	}
 }
 

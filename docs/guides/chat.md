@@ -525,7 +525,11 @@ terminal it is `crew changelog ls`, `show` and `search`.
 takes the conversations Claude Code still has of the main session and its tasks, from the last 30 days or all of
 them. Claude Sonnet reads them one after the other, the oldest first, and makes an entry of each piece of work it
 finds. Many of them take a while and count toward your plan's limit; the list shows how far it is, with **Stop**.
-Nothing is added twice, so you can ask again later. From a terminal it is `crew changelog backfill`.
+Nothing is added twice, so you can ask again later: entries you deleted stay deleted, and only deleting the whole
+changelog lets everything be added again. When some could not be read, the list says how many and **Try again**
+offers them. Claude Code deletes its conversations after 30 days unless you set it otherwise, so "all of them" may
+not reach far back. In a workstream that uses a repo's own checkout, conversations you held there outside crew are
+offered too. From a terminal it is `crew changelog backfill`.
 
 Titles and summaries are written by Claude Sonnet on your Claude login, when the work changes or goes quiet
 for 15 minutes. While that can't run, say at your usage limit, the card says so and crew keeps recording. There
@@ -1087,7 +1091,8 @@ talk to Anthropic as they always do, on your own login. When one session asks an
 answers is a short Claude Code run on the same login. So is each changelog write-up: it sends what was
 recorded for that piece of work (your messages, what the session said and noted, commits, pull requests, sub-agents'
 reports) and the titles and summaries of entries from around the same time. Adding earlier conversations sends
-your messages in them, with the start of each answer. Notifications go out only if you turn them on (below).
+your messages in them, with the start of each answer and what came of it, to sort them; each entry is then written
+up like any other. Notifications go out only if you turn them on (below).
 
 **With the Soniox key alone**, audio goes to Soniox while you dictate, and only then.
 
@@ -1117,7 +1122,7 @@ are left out.
 **What stays on your machine:** everything under `~/.crew/voiceos/` (see
 [Where state lives](#where-state-lives)). The log records what you sent and where it went, so treat
 it as private. Nothing records audio. The [changelog](#the-changelog) in `~/.crew/changelog/` is kept here too. It
-keeps your words for good, even after Claude Code deletes the conversation they came from.
+keeps your words until you delete them, even after Claude Code deletes the conversation they came from.
 
 **Who can open the page:** crew's server listens on `127.0.0.1` only. Other devices reach it through
 crew's dev proxy or Tailscale, and every request needs the sign-in cookie, which is set only by the

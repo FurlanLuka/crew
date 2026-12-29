@@ -266,7 +266,7 @@ func TestRecord_NewSaidAgainAfterARetitle(t *testing.T) {
 
 	// Joined with another meanwhile, it is that one.
 	p.send(Main, you("B"), begins("Sounds"), said("b1"))
-	if _, err := p.f.Join(2, 1); err != nil {
+	if _, err := p.f.Join(2, 1, p.items); err != nil {
 		t.Fatal(err)
 	}
 	p.send(Main, begins("Sounds"), said("b2"), ended("B"))

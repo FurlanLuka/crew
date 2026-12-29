@@ -92,7 +92,7 @@ func (f *File) ApplyWriteUp(n int, w WriteUp, items map[int]Item) (*Entry, error
 	}
 	// One the developer named is theirs to join.
 	if into := shown(w.SameAs); into != nil && into != e && !into.ByYou.Links && !e.ByYou.Title {
-		f.joinInto(e, into)
+		f.joinInto(e, into, items)
 		// The way back out of an earlier correction no longer leads anywhere.
 		f.Undo = nil
 		return into, nil
@@ -134,9 +134,9 @@ func outcomeOf(said string, e *Entry, items map[int]Item) string {
 }
 
 // joinInto moves everything of e into into and removes e.
-func (f *File) joinInto(e, into *Entry) {
-	into.Items = mergeSeqs(into.Items, e.Items)
-	into.Fresh = mergeSeqs(into.Fresh, e.Fresh)
+func (f *File) joinInto(e, into *Entry, items map[int]Item) {
+	into.Items = inOrder(items, into.Items, e.Items)
+	into.Fresh = inOrder(items, into.Fresh, e.Fresh)
 	into.Steps = append(into.Steps, e.Steps...)
 	sortSteps(into.Steps)
 	if e.Started.Before(into.Started) {
@@ -220,9 +220,16 @@ func sortSteps(steps []Step) {
 	sort.SliceStable(steps, func(i, j int) bool { return steps[i].At.Before(steps[j].At) })
 }
 
-func mergeSeqs(a, b []int) []int {
+// inOrder is two entries' items by when they happened: work brought in later
+// from an earlier conversation has the higher numbers. Pure.
+func inOrder(items map[int]Item, a, b []int) []int {
 	out := append(append([]int{}, a...), b...)
-	sort.Ints(out)
+	sort.Slice(out, func(i, j int) bool {
+		if at, other := items[out[i]].At, items[out[j]].At; !at.Equal(other) {
+			return at.Before(other)
+		}
+		return out[i] < out[j]
+	})
 	return out
 }
 

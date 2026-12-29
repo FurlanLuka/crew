@@ -142,6 +142,7 @@ const SAMPLES: { [T in SetupCommandType]: Extract<SetupCommand, { type: T }> } =
 // The other shape of a variant whose flags are optional: crew's help tree must know it too.
 const SECOND_SAMPLES: SetupCommand[] = [
 	{ type: 'chat_add' },
+	{ type: 'changelog_backfill', ref: 'store-front/main', dry_run: true },
 	{ type: 'phones_add' },
 	{ type: 'uninstall', mode: 'keep', confirm: true },
 	{ type: 'env', ref: 'store-front/main', project: 'store-front' },

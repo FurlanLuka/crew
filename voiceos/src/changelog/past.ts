@@ -15,8 +15,8 @@ const pastJobSchema = z.object({
 	ref: z.string(),
 	conversation: z.string(),
 	path: z.string(),
-	// From here on it was recorded as it went
-	until: z.string().nullable(),
+	// From here on it is recorded as it goes
+	until: z.string(),
 });
 
 /** The next earlier conversation of a workstream, as `crew changelog _due` hands it out. */
@@ -42,8 +42,8 @@ export interface Piece {
 	items: PastItem[];
 }
 
-// As crew keeps them: longer ones are cut there anyway
-const ITEM_CHARS = 8_000;
+// More than crew keeps of one: it cuts them itself, and says so with an ellipsis
+const ITEM_CHARS = 16_000;
 
 const readItems = (
 	message: TranscriptMessage & { toolUseResult?: unknown },
@@ -51,21 +51,21 @@ const readItems = (
 	read: ReturnType<typeof createSessionReader>,
 ): PastItem[] =>
 	read({ ...message, tool_use_result: message.toolUseResult }).flatMap((event) =>
-		event.type === 'item' ? [{ ...event, at, text: clipText(event.text, ITEM_CHARS) }] : [],
+		event.type === 'item' ? [{ ...event, at, text: event.text.slice(0, ITEM_CHARS) }] : [],
 	);
 
 /** What was said and done in a conversation, up to where crew began to record it. */
 export const readExchanges = async (
 	lines: AsyncIterable<string>,
-	until: string | null,
+	until: string,
 ): Promise<Exchange[]> => {
 	const exchanges: Exchange[] = [];
 	const read = createSessionReader();
-	const end = until ? Date.parse(until) : Number.POSITIVE_INFINITY;
+	const end = Date.parse(until);
 	const seen = new Set<string>();
 
-	for await (const text of lines) {
-		const line = safeJson(text) as TranscriptLine | null;
+	for await (const row of lines) {
+		const line = safeJson(row) as TranscriptLine | null;
 		const message = line && !line.forkedFrom ? readLineMessage(line) : null;
 		const at = message?.timestamp;
 
@@ -82,10 +82,10 @@ export const readExchanges = async (
 		const typed = message.isCompactSummary ? null : readTyped(message);
 
 		if (typed) {
-			const words = clipText(typed.text, ITEM_CHARS);
+			const text = typed.text.slice(0, ITEM_CHARS);
 
 			exchanges.push({
-				words: { type: 'you', at, kind: 'you', text: words, message: message.uuid },
+				words: { type: 'you', at, kind: 'you', text, message: message.uuid },
 				after: [],
 			});
 		} else if (!message.isCompactSummary) {

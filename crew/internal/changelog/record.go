@@ -51,6 +51,7 @@ func (f *File) Record(key string, b Batch) {
 	s.Batch = b.ID
 	r := recorder{f: f, s: s, key: key}
 	for _, ev := range b.Events {
+		f.recording(ev.Conversation, ev.At)
 		r.apply(ev)
 	}
 }
@@ -92,10 +93,23 @@ func (r *recorder) told(ev Event) {
 		r.s.Queued = append(r.s.Queued, it)
 		return
 	}
-	r.takePicked(ev.At)
+	if r.isForPick(it) {
+		r.takePicked(ev.At)
+	}
 	r.s.Related = nil
 	r.s.Running = true
 	r.s.Waiting = append(r.s.Waiting, it)
+}
+
+// isForPick: words sent since the developer asked to go on with an entry.
+func (r *recorder) isForPick(it Item) bool {
+	return r.s.Picked != 0 && !it.At.Before(r.s.PickedAt)
+}
+
+// pick: the developer's next words in session key go to entry n.
+func (f *File) pick(key string, n int, at time.Time) {
+	s := f.session(key)
+	s.Picked, s.PickedAt = n, at.UTC()
 }
 
 // takePicked: the developer's words go to the entry they asked to go on with.
@@ -164,7 +178,7 @@ func (r *recorder) marked(ev Event) {
 	// The turn turned to something else: what was said meanwhile is why.
 	if (ev.Is == "new" || ev.Is == "back") && len(r.s.Queued) > 0 {
 		// The words the pick was for went elsewhere: it is not for later ones.
-		if picked := r.s.Picked; picked != 0 {
+		if picked := r.s.Picked; picked != 0 && r.isForPick(r.s.Queued[len(r.s.Queued)-1]) {
 			r.s.Picked = 0
 			if e := r.f.Entry(picked); e != nil {
 				r.f.leave(picked, e.Owner)
@@ -194,20 +208,29 @@ func (r *recorder) turnEnded(ev Event) {
 	}
 	// No reply was marked: the words go where the session already was.
 	r.placeWaiting()
-	var read, unread []Item
+	var read, picked, unread []Item
+	var pickedAt time.Time
 	for _, it := range r.s.Queued {
-		if answered(it) {
-			read = append(read, it)
-		} else {
-			unread = append(unread, it)
+		isPicked := r.isForPick(it)
+		if isPicked && pickedAt.IsZero() {
+			pickedAt = it.At
 		}
-	}
-	if len(r.s.Queued) > 0 {
-		// Sent after the pick, so they are for it, whichever turn reads them.
-		r.takePicked(r.s.Queued[0].At)
+		switch {
+		case !answered(it):
+			unread = append(unread, it)
+		case isPicked:
+			picked = append(picked, it)
+		default:
+			read = append(read, it)
+		}
 	}
 	r.s.Queued = nil
 	r.place(read)
+	if !pickedAt.IsZero() {
+		// Sent after the pick, so they are for it, whichever turn reads them.
+		r.takePicked(pickedAt)
+	}
+	r.place(picked)
 	r.s.Aside = false
 	r.s.Waiting = append(early, unread...)
 	r.s.Running = len(r.s.Waiting) > 0

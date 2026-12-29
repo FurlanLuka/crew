@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import { readMachine, toLocalRef } from '../../../shared/machine-ref.js';
 import type { MutationResult } from '../../../shared/os-protocol.js';
+import { RECENT_DAYS, RECENT_SINCE } from '../../../shared/earlier.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import type { SetupCommand } from '../../../crew/commands.js';
 import { countOf } from '../../count.js';
@@ -228,7 +229,11 @@ export const readEarlier = defineMutation({
 			readMachine(workstream),
 			what === 'stop'
 				? { type: 'changelog_backfill_stop', ref }
-				: { type: 'changelog_backfill', ref, ...(what === 'recent' ? { since: '30d' } : {}) },
+				: {
+						type: 'changelog_backfill',
+						ref,
+						...(what === 'recent' ? { since: RECENT_SINCE } : {}),
+					},
 		);
 
 		if (!isOk(reply)) {
@@ -243,7 +248,9 @@ export const readEarlier = defineMutation({
 				? 'Stopped. What was added stays.'
 				: conversations.length > 0
 					? `Reading ${countOf(conversations.length, 'conversation')}. Entries appear as they are read.`
-					: 'There are no earlier conversations to add.';
+					: what === 'recent'
+						? `There are none of the last ${RECENT_DAYS} days to add.`
+						: 'There are no earlier conversations to add.';
 
 		return { status: 'done', speech, toast: speech, open: changelogView.with({ workstream }) };
 	},
@@ -296,9 +303,9 @@ const earlierActions = (
 	return [
 		action(
 			'read_recent',
-			'Add those of the last 30 days',
+			`Add those of the last ${RECENT_DAYS} days`,
 			readEarlier.with({ workstream, what: 'recent' }),
-			{ suggest: false, hint: '“the last 30 days”' },
+			{ suggest: false, hint: `“the last ${RECENT_DAYS} days”` },
 		),
 		action('read_all', 'Add all of them', readEarlier.with({ workstream, what: 'all' }), {
 			suggest: false,
@@ -463,7 +470,7 @@ export const describeChangelog = (data: ChangelogPaneData, fields: ChangelogFiel
 			title: 'Earlier conversations',
 			spokenTitle: 'the earlier conversations',
 			subtitle: data.name,
-			speech: 'The last 30 days, or all of them?',
+			speech: `The last ${RECENT_DAYS} days, or all of them?`,
 			context: { pane: 'choosing which earlier conversations to add to the changelog' },
 		};
 	}

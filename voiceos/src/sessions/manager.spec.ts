@@ -88,6 +88,13 @@ const createHarness = () => {
 
 const waitTick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
+// For what takes several ticks: a busy machine needs longer than one wait gives
+const waitUntil = async (isDone: () => boolean): Promise<void> => {
+	for (let tries = 0; tries < 100 && !isDone(); tries++) {
+		await waitTick();
+	}
+};
+
 describe('SessionManager', () => {
 	it("every session is told it is driven by crew's server, after crew's orientation", async () => {
 		const harness = createHarness();
@@ -1735,9 +1742,9 @@ describe('a task session', () => {
 		});
 
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
-		await waitTick();
+		await waitUntil(() => harness.fake.started.length > 0);
 		harness.store.dispatch({ type: 'task_stop', ref: TASK });
-		await waitTick();
+		await waitUntil(() => harness.released.length > 0);
 
 		// Three tries (two retries), all refused: the claim is left, and said released anyway.
 		expect(harness.crewCalls.filter(isStop)).toHaveLength(3);

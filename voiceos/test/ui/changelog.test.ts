@@ -274,12 +274,62 @@ describe('the changelog', () => {
 		await shoot(page, 'earlier-390');
 		expect(await listOverflow(page)).toEqual([]);
 		await card.getByRole('button', { name: 'Add 2 conversations' }).click();
-		await list.getByText('Reading earlier conversations: 0 of 2 done').waitFor();
+		await list.getByText('Reading earlier conversations: 0 of 2 read').waitFor();
 		await shoot(page, 'reading-390');
 		expect(await listOverflow(page)).toEqual([]);
 		await list.getByRole('button', { name: 'Stop', exact: true }).click();
 		await list.getByRole('button', { name: 'Add earlier conversations' }).waitFor();
 		expect(typesAsked()).toContain('changelog_backfill_stop');
+		await context.close();
+	});
+
+	it('earlier conversations → the last 30 days unless told otherwise', async () => {
+		const { context, page, list } = await openChangelog();
+
+		await list.getByRole('button', { name: 'Add earlier conversations' }).click();
+		await page
+			.locator('.os-side[aria-label="Earlier conversations"]')
+			.getByRole('button', { name: 'Add 1 conversation', exact: true })
+			.click();
+		await list.getByText('Reading earlier conversations: 0 of 1 read').waitFor();
+		expect(h.server.crew.calls.map((call) => call.command)).toContainEqual(
+			expect.objectContaining({ type: 'changelog_backfill', ref: FRONT, since: '30d' }),
+		);
+		await context.close();
+	});
+
+	it('some could not be read → the list says how many, and offers them again', async () => {
+		h.server.crew.setAnswer('changelog_ls', {
+			ref: FRONT,
+			removed: false,
+			paused: '',
+			backfill: { at: '2026-12-01T11:00:00Z', total: 3, read: 1, failed: 2, left: 0 },
+			entries: entriesOf(FRONT),
+		});
+		const { context, page, list } = await openChangelog({ width: 390, height: 800 });
+
+		await list.getByText('2 earlier conversations could not be read.').waitFor();
+		await shoot(page, 'unreadable-390');
+		expect(await listOverflow(page)).toEqual([]);
+		await list.getByRole('button', { name: 'Try again' }).click();
+		await page.locator('.os-side[aria-label="Earlier conversations"]').waitFor();
+		await context.close();
+	});
+
+	it('summaries paused → an entry with newer work says so too', async () => {
+		const entries = entriesOf(FRONT).map((entry) => ({ ...entry, unread: 2 }));
+
+		h.server.crew.setAnswer('changelog_ls', {
+			ref: FRONT,
+			removed: false,
+			paused: 'limit',
+			entries,
+		});
+		Object.assign(entriesOf(FRONT)[0] ?? {}, { unread: 2 });
+		const { context, page, list } = await openChangelog();
+
+		await list.getByRole('button', { name: entries[0]?.title ?? '' }).click();
+		await entryCard(page).getByText('limit is reached').waitFor();
 		await context.close();
 	});
 

@@ -144,7 +144,11 @@ const createWriter = ({
 
 		if (args[1] === '_import') {
 			imported.push(JSON.parse(options?.stdin ?? '') as Record<string, unknown>);
-			past.shift();
+
+			// Any other refusal leaves it asked for
+			if (importCode === 0 || importCode === FIXTURE.exit_codes.stale) {
+				past.shift();
+			}
 
 			return { code: importCode, stdout: '', stderr: '' };
 		}
@@ -312,18 +316,23 @@ const SORTED = [
 		result: '{"pieces":[{"piece":0,"title":"Phone alerts","messages":[1]}]}',
 	},
 ];
+const WRITTEN = [{ type: 'result', subtype: 'success', is_error: false, result: ANSWER }];
+const FAILED = [{ type: 'result', subtype: 'error_during_execution', is_error: true }];
+const PAST_WAIT_MS = 5 * 60_000;
 const NO_ANSWER = [{ type: 'result', subtype: 'success', is_error: false, result: 'No.' }];
 
-const conversation = (id: string): Record<string, unknown> => {
+const conversation = (id: string, messages = 1): Record<string, unknown> => {
 	const path = join(mkdtempSync(join(tmpdir(), 'crew-past-')), `${id}.jsonl`);
-	const line = {
-		type: 'user',
-		uuid: 'm1',
-		timestamp: '2026-11-30T08:00:00Z',
-		message: { role: 'user', content: 'Send me an alert' },
-	};
+	const lines = Array.from({ length: messages }, (_, index) =>
+		JSON.stringify({
+			type: 'user',
+			uuid: `m${index + 1}`,
+			timestamp: '2026-11-30T08:00:00Z',
+			message: { role: 'user', content: 'Send me an alert' },
+		}),
+	);
 
-	writeFileSync(path, `${JSON.stringify(line)}\n`);
+	writeFileSync(path, `${lines.join('\n')}\n`);
 
 	return { ...PAST[0], conversation: id, path };
 };
@@ -366,13 +375,17 @@ describe('conversations held before the changelog', () => {
 	});
 
 	it("today's work goes first", async () => {
-		const { writer, calls } = createWriter({ past: [conversation('c1')], answers: [] });
+		const { writer, calls } = createWriter({
+			past: [conversation('c1')],
+			answers: [WRITTEN, WRITTEN, WRITTEN, SORTED],
+		});
 
 		await writer.look();
 
 		const first = calls.findIndex((call) => call.startsWith('_import'));
 
-		expect(calls.slice(0, first === -1 ? undefined : first)).toContain('_write store-front/main 1');
+		expect(first).toBeGreaterThan(-1);
+		expect(calls.slice(0, first).filter((call) => call.startsWith('_write'))).toHaveLength(3);
 	});
 
 	it('Claude refuses → it waits, and is not given up on however often', async () => {
@@ -391,20 +404,102 @@ describe('conversations held before the changelog', () => {
 	});
 
 	it.each([
-		['no answer that can be read', () => conversation('c1')],
-		['its file gone', () => ({ ...PAST[0], conversation: 'c1', path: '/nowhere/c1.jsonl' })],
-	])('%s, twice → left out, and the next one read', async (_, first) => {
+		['no answer that can be read', NO_ANSWER],
+		['an error', FAILED],
+	])('%s, twice → left out, the next one read, and nothing paused', async (_, answer) => {
+		const { writer, clock, calls, imported, asked } = createWriter({
+			answers: [answer, answer, SORTED],
+			past: [conversation('c1'), conversation('c2')],
+			hasWriteUps: false,
+		});
+
+		await writer.look();
+		await writer.look();
+		expect(asked).toHaveLength(1);
+		expect(imported).toEqual([]);
+
+		clock.now += PAST_WAIT_MS;
+		await writer.look();
+		expect(imported).toMatchObject([
+			{ conversation: 'c1', failed: true, pieces: [] },
+			{ conversation: 'c2', failed: false },
+		]);
+		expect(calls).not.toContain('_paused error');
+	});
+
+	it('its file gone → left out at once, and the next one read', async () => {
 		const { writer, imported } = createWriter({
-			answers: [NO_ANSWER, NO_ANSWER].slice(0, first().path === '/nowhere/c1.jsonl' ? 0 : 2),
-			past: [first()],
+			answers: [SORTED],
+			past: [{ ...PAST[0], conversation: 'c1', path: '/nowhere/c1.jsonl' }, conversation('c2')],
+			hasWriteUps: false,
+		});
+
+		await writer.look();
+		expect(imported).toMatchObject([
+			{ conversation: 'c1', failed: true, pieces: [] },
+			{ conversation: 'c2', failed: false },
+		]);
+	});
+
+	it('a long one → part by part, what is due between them, and handed over once', async () => {
+		const { writer, calls, imported } = createWriter({
+			answers: [SORTED, SORTED],
+			past: [conversation('c1', 121)],
+			hasWriteUps: false,
+		});
+
+		await writer.look();
+		expect(calls.filter((call) => !call.startsWith('_paused'))).toEqual([
+			'_due',
+			'_due',
+			'_import store-front/main',
+			'_due',
+		]);
+		expect(imported).toMatchObject([
+			{ pieces: [{ items: [{ message: 'm1' }] }, { items: [{ message: 'm121' }] }] },
+		]);
+	});
+
+	it('a limit halfway through a long one → goes on from there', async () => {
+		const { writer, clock, asked, imported } = createWriter({
+			answers: [SORTED, REFUSED, SORTED],
+			past: [conversation('c1', 121)],
 			hasWriteUps: false,
 		});
 
 		await writer.look();
 		expect(imported).toEqual([]);
 
+		clock.now += PAST_WAIT_MS;
 		await writer.look();
-		expect(imported).toEqual([{ conversation: 'c1', failed: true, pieces: [] }]);
+		expect(asked).toHaveLength(3);
+		expect(imported).toHaveLength(1);
+	});
+
+	it('crew cannot take it → handed over again after a wait that grows, Claude not asked twice', async () => {
+		const { writer, clock, asked, imported } = createWriter({
+			answers: [SORTED],
+			past: [conversation('c1')],
+			importCode: 1,
+			hasWriteUps: false,
+		});
+
+		await writer.look();
+		expect(imported).toHaveLength(1);
+
+		for (const [waitMs, times] of [
+			[10 * 60_000, 1],
+			[30 * 60_000, 2],
+		] as const) {
+			clock.now += waitMs - 1;
+			await writer.look();
+			expect(imported).toHaveLength(times);
+			clock.now += 1;
+			await writer.look();
+			expect(imported).toHaveLength(times + 1);
+		}
+
+		expect(asked).toHaveLength(1);
 	});
 
 	it('stopped while it was read → what was found is dropped, and it goes on', async () => {

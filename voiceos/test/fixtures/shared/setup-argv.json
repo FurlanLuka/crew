@@ -347,6 +347,10 @@
 		"argv": ["chat", "add", "--json"]
 	},
 	{
+		"type": "changelog_backfill",
+		"argv": ["changelog", "backfill", "store-front/main", "--dry-run", "--json"]
+	},
+	{
 		"type": "phones_add",
 		"argv": ["voice", "phones", "add", "--json"]
 	},

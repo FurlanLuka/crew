@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+import { buildRetryText } from '../shared/approval.js';
+import { HAND_NOTE } from '../state/tasks.js';
+import { buildReminder } from './reminder.js';
 import {
 	type Exchange,
 	PIECES_PROMPT,
@@ -25,7 +28,7 @@ const reply = (n: number, ...content: Record<string, unknown>[]) => ({
 	message: { role: 'assistant', content },
 });
 
-const read = (lines: unknown[], until: string | null = null): Promise<Exchange[]> =>
+const read = (lines: unknown[], until = '2030-01-01T00:00:00Z'): Promise<Exchange[]> =>
 	readExchanges(
 		(async function* () {
 			for (const line of lines) {
@@ -74,6 +77,39 @@ describe("a conversation read off Claude Code's file", () => {
 		]);
 
 		expect(textsOf(exchanges)).toEqual([['Mine']]);
+	});
+
+	it('its words as they were typed, line breaks and all', async () => {
+		const exchanges = await read([user(1, 'First\n\n- a list\n  - in it')]);
+
+		expect(textsOf(exchanges)).toEqual([['First\n\n- a list\n  - in it']]);
+	});
+
+	const reminder = buildReminder({ current: null, earlier: [], related: [] });
+	const queued = {
+		type: 'attachment',
+		uuid: 'q1',
+		timestamp: `${AT}2:00Z`,
+		attachment: { type: 'queued_command', source_uuid: 'u2', prompt: 'And a sound' },
+	};
+
+	it.each([
+		["crew's reminder ahead of the words → the words", [user(1, `${reminder}Mine`)], ['Mine']],
+		[
+			"a task's hand-over → not the developer's",
+			[user(1, `${HAND_NOTE}\n\nTask store-front/main#3 hands its work over: done`)],
+			[],
+		],
+		['a call allowed once → not typed', [user(1, buildRetryText('run ls'))], []],
+		[
+			'words sent while it worked → once',
+			[queued, queued, user(2, 'And a sound')],
+			['And a sound'],
+		],
+	])('%s', async (_, lines, words) => {
+		const exchanges = await read(lines);
+
+		expect(exchanges.map((each) => each.words.text)).toEqual(words);
 	});
 
 	it('only up to where crew began to record it', async () => {

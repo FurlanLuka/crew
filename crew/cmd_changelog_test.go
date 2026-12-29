@@ -132,6 +132,32 @@ func keepConversation(t *testing.T, ref workspace.Ref, id, from string, to time.
 	}
 }
 
+// A removed workstream's changelog is read-only but for this: its words can go.
+func TestChangelogRm_OfARemovedWorkstream(t *testing.T) {
+	ref := changelogStream(t)
+	fx := readChangelogFixture(t)
+	runChangelog(t, fx.Main, "_record", ref.String())
+	if err := workspace.RemoveWorktree(ref.Workspace, ref.Worktree); err != nil {
+		t.Fatal(err)
+	}
+	var found struct {
+		Results []struct{ Key string }
+	}
+	search := func() int {
+		if err := json.Unmarshal([]byte(runChangelog(t, nil, "search", "phone", "--all")), &found); err != nil {
+			t.Fatal(err)
+		}
+		return len(found.Results)
+	}
+	if search() != 1 || !strings.Contains(found.Results[0].Key, "~") {
+		t.Fatalf("%+v", found)
+	}
+	runChangelog(t, nil, "rm", found.Results[0].Key, "1", "--yes")
+	if n := search(); n != 0 {
+		t.Fatalf("still found: %d", n)
+	}
+}
+
 func TestGoldenChangelogBackfill(t *testing.T) {
 	ref := changelogStream(t)
 	fx := readChangelogFixture(t)
@@ -167,12 +193,12 @@ func TestGoldenChangelogBackfill(t *testing.T) {
 		read(&out, "_due")
 		return out
 	}
-	if past := due().Past; len(past) != 1 || past[0].Conversation != "c0de-0" || past[0].Until != nil {
+	if past := due().Past; len(past) != 1 || past[0].Conversation != "c0de-0" || past[0].Until.IsZero() {
 		t.Fatalf("%+v", past)
 	}
 	runChangelog(t, fx.Import, "_import", ref.String())
 	past := due().Past
-	if len(past) != 1 || past[0].Conversation != "c0de-1" || past[0].Until == nil || !past[0].Until.Equal(day("2026-12-01T09:30:00Z")) {
+	if len(past) != 1 || past[0].Conversation != "c0de-1" || !past[0].Until.Equal(day("2026-12-01T09:30:00Z")) {
 		t.Fatalf("%+v", past)
 	}
 	past[0].Path, past[0].Bytes = "/home/dev/.claude/projects/-shop/c0de-1.jsonl", 2048
