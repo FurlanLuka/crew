@@ -17,8 +17,8 @@ import {
 	createChatApi,
 	type ApiCaller,
 	type CreateChatApiOptions as ChatApiOptions,
-	type PushRoutes,
 } from '../api/http.js';
+import type { PushRoutes } from '../api/push-routes.js';
 import { deviceFromUserAgent, type FindPhone, type Phone, type RecordPhoneSeen } from './phones.js';
 import { createPhoneRoutes } from './phone-page.js';
 import { handleCrewRequest, type RunSetupCommand } from '../crew/api.js';

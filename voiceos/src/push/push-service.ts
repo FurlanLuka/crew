@@ -12,6 +12,7 @@ import {
 	type Alert,
 	listForPhone,
 	listOfSameSessions,
+	listHeard,
 	settle,
 	track,
 	type Tracked,
@@ -92,7 +93,9 @@ const readFinished = (stamped: Stamped, before: State, state: State): Alert[] =>
 			boot: String(stamped.at),
 		});
 
-		return news ? [{ id: `finished:${news.id}`, ref: news.ref, kind: 'finished' }] : [];
+		return news
+			? [{ id: `finished:${news.id}`, ref: news.ref, kind: 'finished', reply: news.text }]
+			: [];
 	});
 };
 
@@ -113,7 +116,16 @@ export const createPush = ({
 		...(fetch ? { fetch } : {}),
 	});
 
-	let tracked: Tracked = { waiting: new Map(), told: new Set(store.told) };
+	let tracked: Tracked = {
+		waiting: new Map(),
+		told: new Set(store.told),
+		earlier: new Map(
+			Object.entries(store.heard).map(([id, { reached, joined }]) => [
+				id,
+				{ reached: new Set(reached), joined: new Set(joined) },
+			]),
+		),
+	};
 	// The last turn of each session that ended with nothing to answer.
 	let finishedTurns: Alert[] = [];
 	let before = readState();
@@ -156,8 +168,10 @@ export const createPush = ({
 		tracked = settle(tracked, store.list());
 		const told = [...tracked.told];
 
-		if (told.join('\n') !== store.told.join('\n')) {
-			keep(() => store.setTold(told));
+		const heard = listHeard(tracked);
+
+		if (JSON.stringify([told, heard]) !== JSON.stringify([store.told, store.heard])) {
+			keep(() => store.setTold(told, heard));
 		}
 	};
 

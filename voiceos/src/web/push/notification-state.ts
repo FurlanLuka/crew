@@ -47,7 +47,7 @@ export const describeObstacle = (
 		case 'insecure':
 			return "Notifications need a secure (https) address, and this one isn't. On the computer, set up Tailscale in Settings → Phone and tablet, make a new code, and save crew again from it.";
 		case 'needs_install':
-			return 'Save crew to your home screen first, and open it from there. iPhone only sends notifications to saved apps.';
+			return "iPhone only sends notifications to apps saved to the home screen. Open this phone's link again, or make a new code on the computer, save crew from that page, and open it from its icon.";
 		case 'unsupported':
 			return platform === 'ios'
 				? 'This iPhone or iPad needs iOS 16.4 or later for notifications.'

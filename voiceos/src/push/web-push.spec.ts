@@ -13,6 +13,7 @@ import {
 	isPushEndpoint,
 	isPushKey,
 	type PushRequest,
+	readRest,
 } from './web-push.js';
 
 const vapid = createVapidKeys();
@@ -189,6 +190,81 @@ describe('createPushSender', () => {
 	});
 });
 
+describe('a push service that holds things up', () => {
+	it('never answers → given up on, to be tried again', async () => {
+		const { request } = setup();
+		const send = createPushSender({
+			vapid,
+			timeoutMs: 5,
+			fetch: (_url, { signal }) =>
+				new Promise((_resolve, reject) => {
+					signal?.addEventListener('abort', () => reject(signal.reason));
+				}),
+		});
+
+		expect(await send(request)).toBe('retry');
+	});
+
+	it('asks to be left alone → nothing is posted there until then; another phone is not held up', async () => {
+		const { request, time } = setup();
+		const posted: string[] = [];
+		const send = createPushSender({
+			vapid,
+			now: () => time.now,
+			fetch: async (url) => {
+				posted.push(url);
+
+				return new Response(null, { status: 429, headers: { 'retry-after': '600' } });
+			},
+		});
+		const other = { ...request, target: fakePhone('https://web.push.apple.com/other').target };
+
+		expect(await send(request)).toBe('retry');
+		expect(await send(request)).toBe('retry');
+		expect(posted).toHaveLength(1);
+		await send(other);
+		expect(posted).toHaveLength(2);
+
+		time.now += 600_000;
+		await send(request);
+		expect(posted).toHaveLength(3);
+	});
+
+	it('two on their way at once, one failing without a word → still left alone', async () => {
+		const { request } = setup();
+		const answers = [
+			Promise.withResolvers<Response>(),
+			Promise.withResolvers<Response>(),
+			Promise.withResolvers<Response>(),
+		];
+		let posts = 0;
+		const send = createPushSender({
+			vapid,
+			fetch: () => answers[posts++]!.promise,
+		});
+		const both = [send(request), send(request)];
+
+		answers[0]!.resolve(new Response(null, { status: 429, headers: { 'retry-after': '600' } }));
+		await both[0];
+		answers[1]!.resolve(new Response(null, { status: 503 }));
+		await both[1];
+		expect(await send(request)).toBe('retry');
+		expect(posts).toBe(2);
+	});
+
+	it.each([
+		[null, 0],
+		['', 0],
+		['soon', 0],
+		['120', 120_000],
+		['999999', 3_600_000],
+		['Fri, 15 Jan 2027 08:05:00 GMT', 300_000],
+		['Fri, 15 Jan 2027 07:00:00 GMT', 0],
+	])('Retry-After %p → %d ms', (header, ms) =>
+		expect(readRest(header, Date.parse('Fri, 15 Jan 2027 08:00:00 GMT'))).toBe(ms),
+	);
+});
+
 describe('what the log says of a failure', () => {
 	const linesOf = async (act: () => Promise<unknown>): Promise<string> => {
 		const dir = mkdtempSync(join(tmpdir(), 'crew-push-log-'));
@@ -234,16 +310,19 @@ describe('what the log says of a failure', () => {
 		expect(await answer('{"reason":"see https://x/abc"}')).toContain('"reason":null');
 	});
 
-	it('an answer that breaks off → still what its status says', async () => {
+	it.each([
+		[201, 'sent'],
+		[410, 'gone'],
+	] as const)('an answer of %d that breaks off → still %s', async (status, outcome) => {
 		const broken = new ReadableStream({
 			start: (controller) => controller.error(new Error('reset')),
 		});
 		const send = createPushSender({
 			vapid,
-			fetch: async () => new Response(broken, { status: 410 }),
+			fetch: async () => new Response(broken, { status }),
 		});
 
-		expect(await send(setup().request)).toBe('gone');
+		expect(await send(setup().request)).toBe(outcome);
 	});
 
 	it('sent → nothing', async () => {

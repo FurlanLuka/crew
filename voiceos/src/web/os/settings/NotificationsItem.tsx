@@ -9,6 +9,7 @@ export const NotificationsItem = () => {
 		hasFailed,
 		isBusy,
 		line,
+		retry,
 		turnOn,
 		turnOff,
 		setWantsFinished,
@@ -63,6 +64,13 @@ export const NotificationsItem = () => {
 				</div>
 			)}
 			{line && <small role="status">{line}</small>}
+			{line && state === null && (
+				<div className="os-btns">
+					<button type="button" className="btn sm" onClick={retry}>
+						Try again
+					</button>
+				</div>
+			)}
 		</div>
 	);
 };

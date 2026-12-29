@@ -57,6 +57,25 @@ describe('toHomeData', () => {
 		expect(data.needs.map((row) => row.screen.ref)).toContain('store-front/main#4');
 	});
 
+	it('a task whose reply ended by asking, its Claude idle → in needs alone, done or not', () => {
+		const asked = { needsUser: { text: 'Should I push it?', at: 1 } };
+		const data = toHomeData(
+			overview({
+				sessions: [3, 4].map((n) => summary(`store-front/main#${n}`, asked)),
+				tasks: [
+					task(3, { status: 'done', isRunning: true }),
+					task(4, { status: 'done', isRunning: false }),
+				],
+			}),
+		);
+
+		expect(data.needs.map((row) => row.screen.ref)).toEqual(
+			expect.arrayContaining(['store-front/main#3', 'store-front/main#4']),
+		);
+		expect(data.working).toEqual([]);
+		expect(data.finished).toEqual([]);
+	});
+
 	it('a running task on a machine out of reach, or with a blocked call → not at work', () => {
 		const running = { status: 'working', isRunning: true } as const;
 		const data = toHomeData(

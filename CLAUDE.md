@@ -410,12 +410,15 @@ error for them.
   it. `listAllowedOrigins` is re-evaluated per check and adds `https://<host>` from it.
   **Notifications** (`voiceos/src/push/`, `web/push/`, `/api/v1/push`): Web Push for a phone signed in with its
   own key, turned on there only, over HTTPS. `api/needs.ts` holds the rules Home's
-  list (`web/os/needs.ts`) and the phone's (`push/push-needs.ts`) share; the phone's leaves some out on purpose,
+  list (`web/os/needs.ts`) and the phone's (`push/push-needs.ts`) share (`push/push-needs-home.spec.ts` holds them together); the phone's leaves some out on purpose,
   listed at its top. A need waits 5 s from when crew first listed it (60 s while any page says it is on
   its device's screen, the `on_screen` frame), is tried for as long as it is open unless
-  the push service refuses it, and is told once, over a restart too (`told` in
-  `~/.config/crew-voiceos/push.json`, 0600, outside what a backup copies). A notification never carries a
-  command, a question or a plan. `isRevoked` forgets a phone only once phones.json could be read and lacks it.
+  the push service refuses it, and is told once a phone, over a restart too (`told` and `heard` in
+  `~/.config/crew-voiceos/push.json`, 0600, outside what a backup copies). A notification says what is
+  wanted, then what the session was at, in the session's own words (`push/push-about.ts`: its question, its last
+  `<spoken>` line, a task's summary; no model); never a permission's or a blocked call's command, anything marked
+  as code, a web address, a wanted secret's name, or a plan past its title. `isRevoked` forgets a phone only once phones.json could be read and lacks it.
+  An address may name a session that is gone or not listed yet: `use-address.ts` waits, then says why and lands on Home.
   A phone gets the same Chat, laid out by the window (`web/small-screen.ts`, below); its address never
   follows the screen, whose back is a mark on the history entry (`use-phone-history.ts`).
   `web/phone.ts` is what the page knows of the device (a phone's link, an installed app, a large screen).

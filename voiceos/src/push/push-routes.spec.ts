@@ -337,7 +337,7 @@ describe('its settings and its test', () => {
 		expect(await phone.read(service.sent[0]!.body)).toContain('notification');
 
 		service.answers.push(500);
-		expect(await (await test()).text()).toContain('Check that the computer is online');
+		expect(await (await test()).text()).toContain('It may be busy, or the computer offline');
 		service.answers.push(400);
 		expect(await (await test()).text()).toContain('Turn notifications off and on');
 

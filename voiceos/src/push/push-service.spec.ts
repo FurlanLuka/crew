@@ -10,6 +10,7 @@ import { fakeClock, fakeJev, fakeOmnio, fakeSocket, quietHaiku, tick } from '../
 import type { Input } from '../shared/protocol.js';
 import type { TaskInfo } from '../shared/tasks.js';
 import { Store } from '../state/store.js';
+import { planResync } from '../remote/resync.js';
 import { createPush } from './push-service.js';
 import { fakePhone, fakePushService } from './test-support.js';
 
@@ -180,7 +181,7 @@ describe('a session that needs the developer', () => {
 		expect(service.sent).toHaveLength(1);
 		expect(await read()).toEqual({
 			title: 'store-front/main needs you',
-			body: 'It asks for permission.',
+			body: 'It wants to run a command.',
 			navigate: `${ORIGIN}/chat/session/store-front/main`,
 			tag: FRONT,
 		});
@@ -234,7 +235,32 @@ describe('a session that needs the developer', () => {
 		endTurn(FRONT, 'Should I push it?');
 		await pass(7);
 
-		expect(await read()).toMatchObject({ body: 'It stopped to ask you something.' });
+		expect(await read()).toMatchObject({ body: 'Should I push it?' });
+	});
+
+	it('a line said, then a permission → the line under it, never the message', async () => {
+		const { store, ask, pass, read } = setup();
+
+		store.dispatch({ type: 'send', ref: FRONT, text: 'go on' });
+		store.dispatch({ type: 'turn_started', ref: FRONT });
+		store.dispatch({
+			type: 'assistant_text',
+			ref: FRONT,
+			text: "<spoken>The tests pass.</spoken>\n\nI'll run curl -H secret now.",
+		});
+		ask('a1');
+		await pass(7);
+
+		expect(await read()).toMatchObject({ body: 'It wants to run a command.\nThe tests pass.' });
+	});
+
+	it('a line that ends by asking → its question first', async () => {
+		const { endTurn, pass, read } = setup();
+
+		endTurn(FRONT, '<spoken asks>The test is fixed. Should I push it?</spoken>');
+		await pass(7);
+
+		expect(await read()).toMatchObject({ body: 'Should I push it?\nThe test is fixed.' });
 	});
 
 	it('a session that streams all along → looked at once a second, not at every word', async () => {
@@ -260,6 +286,28 @@ describe('a session that needs the developer', () => {
 });
 
 describe('the same session again', () => {
+	it('a question answered, then another → rings for each', async () => {
+		const { endTurn, pass, service } = setup();
+
+		endTurn(FRONT, 'Should I push it?');
+		await pass(10);
+		endTurn(FRONT, 'Should I open a pull request?');
+		await pass(10);
+		expect(service.sent).toHaveLength(2);
+	});
+
+	it('a second blocked call → rings again', async () => {
+		const { store, pass, service } = setup();
+		const deny = () =>
+			store.dispatch({ type: 'denied', ref: FRONT, toolName: 'Bash', summary: 'git push' });
+
+		deny();
+		await pass(10);
+		deny();
+		await pass(10);
+		expect(service.sent).toHaveLength(2);
+	});
+
 	it('a blocked call told and left there → a later reply that asks still rings', async () => {
 		const { store, endTurn, pass, service, read } = setup();
 
@@ -270,7 +318,7 @@ describe('the same session again', () => {
 		endTurn(FRONT, 'Should I push it?');
 		await pass(10);
 		expect(service.sent).toHaveLength(2);
-		expect(await read()).toMatchObject({ body: 'It stopped to ask you something.' });
+		expect(await read()).toMatchObject({ body: 'Should I push it?' });
 	});
 
 	it('a task that asks and is marked as waiting too → one word', async () => {
@@ -369,6 +417,68 @@ describe('a machine out of reach', () => {
 		});
 		await pass(20);
 		expect(service.sent).toHaveLength(1);
+	});
+});
+
+describe('its server restarted while', () => {
+	const TASK = `${REMOTE}#1`;
+	const withTask = {
+		type: 'worktrees',
+		worktrees: [
+			worktree(FRONT),
+			worktree(CHECKOUT),
+			{ ...worktree(REMOTE), tasks: [task({ status: 'done' })] },
+		],
+	} satisfies Input;
+	const restart = (store: Store) =>
+		store.dispatch({
+			type: 'machine_resynced',
+			id: 'vm1',
+			inputs: planResync(store.state, 'vm1', { sessions: [], asks: [], asides: [] } as never)
+				.inputs,
+		});
+
+	it('a done task had nothing left to do → silent; one at work → rings', async () => {
+		const { store, pass, service, read } = setup();
+
+		linkRemote(store);
+		store.dispatch(withTask);
+		store.dispatch({ type: 'session_started', ref: TASK });
+		restart(store);
+		await pass(20);
+		expect(store.state.sessions[TASK]?.status).toBe('stopped');
+		expect(service.sent).toHaveLength(0);
+
+		store.dispatch({ type: 'session_started', ref: TASK });
+		store.dispatch({ type: 'send', ref: TASK, text: 'go on' });
+		store.dispatch({ type: 'turn_started', ref: TASK });
+		restart(store);
+		await pass(20);
+		expect(service.sent).toHaveLength(1);
+		expect(await read()).toMatchObject({
+			body: 'Claude stopped with an error. Restart it.\nTidy up',
+		});
+	});
+});
+
+describe('two phones, one of them not reached', () => {
+	it('→ the one that rang stays quiet over a restart, the other is still told', async () => {
+		const first = setup({ phones: ['p1', 'p2'] });
+
+		first.store.dispatch(listed([task({ status: 'needs_you' })]));
+		// p1 is taken, p2 not.
+		first.service.answers.push(201, 'offline');
+		await first.pass(7);
+		expect(first.service.sent).toHaveLength(2);
+		first.push.stop();
+
+		const again = setup({ file: first.file, phones: ['p1', 'p2'] });
+
+		again.store.dispatch(listed([task({ status: 'needs_you' })]));
+		await again.pass(20);
+		expect(again.service.sent.map(({ endpoint }) => endpoint)).toEqual([
+			'https://web.push.apple.com/p2',
+		]);
 	});
 });
 
@@ -517,10 +627,13 @@ describe('a finished turn', () => {
 		expect(service.sent).toHaveLength(0);
 
 		push.setWantsFinished('p2', true);
-		endTurn(FRONT, 'Done.');
+		endTurn(FRONT, '<spoken>The search is faster.</spoken>\n\nAll of it.');
 		await pass(10);
 		expect(service.sent.map(({ endpoint }) => endpoint)).toEqual(['https://web.push.apple.com/p2']);
-		expect(await read()).toMatchObject({ title: 'store-front/main finished' });
+		expect(await read()).toMatchObject({
+			title: 'store-front/main finished',
+			body: 'The search is faster.',
+		});
 		expect(service.sent[0]?.headers.get('urgency')).toBe('normal');
 	});
 
@@ -570,7 +683,10 @@ describe('a finished turn', () => {
 			],
 		});
 		await pass(10);
-		expect(await read()).toMatchObject({ title: 'vm1:signals/main finished' });
+		expect(await read()).toMatchObject({
+			title: 'vm1:signals/main finished',
+			body: 'Done.',
+		});
 	});
 
 	it('told beside sessions that still ask → as pressing as they are', async () => {

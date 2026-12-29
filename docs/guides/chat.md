@@ -807,7 +807,15 @@ You're told when a session:
 It rings for what comes up after you turn it on; **Send a test** checks it now. **Also when a session
 finishes** adds the replies to your messages that end with nothing to answer; it rings even if you read
 that reply on the computer, unless you wrote back. Tapping the notification opens that session; when
-several wait at once, one notification counts them and opens Home.
+several wait at once, one notification counts them and opens Home. If the session is gone by the time you
+tap, crew opens anyway and says what became of it.
+
+A notification says what the session wants, its question first, and under it what it was working on, in
+the words the session wrote. For several sessions there's a line for each, or for the first three when
+there are more than four. The command a session wants to run, anything it wrote as code, web addresses,
+the name of a wanted secret and a plan beyond its title are left out. The rest can be read on a locked
+phone: to hide it, set **Show Previews** to **When Unlocked** on an iPhone, or hide sensitive
+notifications in Android's lock screen settings.
 
 A notification goes out about five seconds after a session starts waiting, so one you answer at once
 never rings. While crew is on a screen somewhere it waits a minute, and a phone that has crew open isn't
@@ -941,7 +949,7 @@ the [Discord Developer Portal](https://discord.com/developers/applications).
 | `~/.crew/voiceos/attachments/` | Files you attached, kept for 30 days. |
 | `~/.crew/voiceos/machines.json` | The other machines. |
 | `~/.crew/voiceos/phones.json` | Your phones, each with a hash of its key (the key itself is only in the phone's link). |
-| `~/.config/crew-voiceos/push.json` | The phones that get notifications: where to send them, crew's signing keys, and what was already told (0600). Deleting it and restarting turns them off until crew is next opened on each phone. |
+| `~/.config/crew-voiceos/push.json` | The phones that get notifications: where to send them, crew's signing keys, and what was already told (0600). Deleting it and restarting turns them off until crew is next opened on each phone. `crew uninstall --purge` removes it. |
 | `~/.crew/voiceos/phones-seen.json` | When crew last saw each phone, and what kind it is. |
 | `~/.crew/voiceos/tailscale.json` | Where crew is on your tailnet, while `crew server tailscale serve` shares it. |
 | `~/.crew/voiceos/logs/voiceos.log` | The log, rotated into `.1` … `.5` (`crew server logs`). |
@@ -1053,9 +1061,10 @@ answers is a short Claude Code run on the same login. Notifications go out only 
   screen.
 
 **Notifications**, if you turn them on, reach your phone through its browser's push service (Apple's or
-Google's on most phones). They carry the session's name and what kind of answer it needs, or that it
-finished, encrypted so that only your phone can read them. The command, the question and the conversation
-are never in them.
+Google's on most phones). They carry the session's name, what it wants (its question included) and what it was
+working on, in its own words, encrypted so that only your phone can read them. The command it wants to
+run, anything it wrote as code, web addresses, the name of a wanted secret and a plan beyond its title
+are left out.
 
 **What stays on your machine:** everything under `~/.crew/voiceos/` (see
 [Where state lives](#where-state-lives)). The log records what you sent and where it went, so treat

@@ -1,6 +1,6 @@
 // What waits on the developer, pure: the rules Home's list (web/os/needs.ts) and a phone's notifications
 // (push/push-needs.ts) share. The phone's leaves some of Home's out on purpose, said at its top.
-import type { ApiMachine, ApiSessionSummary, ApiTask } from './schema.js';
+import type { ApiAsk, ApiMachine, ApiSessionSummary, ApiTask } from './schema.js';
 
 // This Mac is always in reach; another machine only while connected.
 export const isOffline = (
@@ -26,3 +26,12 @@ export const openQuestionOf = (
 export const isTaskNeedingYou = (
 	task: Pick<ApiTask, 'isClosed' | 'isHanded' | 'status'>,
 ): boolean => !task.isClosed && !task.isHanded && task.status === 'needs_you';
+
+// The tasks the main session has now: a crash or a question of theirs waits on no one here either.
+export const listHandedRefs = (tasks: Pick<ApiTask, 'ref' | 'isHanded'>[]): Set<string> =>
+	new Set(tasks.filter((task) => task.isHanded).map((task) => task.ref));
+
+// The session an ask is answered in: a secret, where it is held.
+export const answerRefOf = (
+	ask: { kind: Exclude<ApiAsk['kind'], 'secret'>; ref: string } | { kind: 'secret'; to: string },
+): string => (ask.kind === 'secret' ? ask.to : ask.ref);

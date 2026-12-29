@@ -4,7 +4,7 @@ import type { ApiDevServer, ApiSessionSummary, ApiTask } from '../../api/schema.
 import { machineOf } from '../../shared/machine-ref.js';
 import { countOf, joinNames } from '../count.js';
 import { opensHere, type PageAddress } from '../opens-here.js';
-import { isOffline, isTaskNeedingYou } from '../../api/needs.js';
+import { isOffline } from '../../api/needs.js';
 import { clip, describeKind, lookOfSession, machineTitle, toneOfTask } from './look.js';
 import { listNeeds, type NeedRow } from './needs.js';
 import type { Overview } from './os-context.js';
@@ -49,7 +49,11 @@ const taskRow = (task: ApiTask): HomeRow => ({
 
 const updatedAt = (task: ApiTask): number => Date.parse(task.updated) || 0;
 
-const listWorking = ({ sessions, tasks, asks, denials, machines }: Overview): HomeRow[] => {
+// waiting: what is listed under needs already, so nothing shows twice.
+const listWorking = (
+	{ sessions, tasks, asks, denials, machines }: Overview,
+	waiting: Set<string>,
+): HomeRow[] => {
 	const isWorking = (session: ApiSessionSummary): boolean =>
 		session.kind !== 'task' &&
 		lookOfSession({
@@ -73,14 +77,14 @@ const listWorking = ({ sessions, tasks, asks, denials, machines }: Overview): Ho
 		...tasks
 			.filter((task) => !task.isClosed && toneOfTask(task) === 'running')
 			.filter((task) => !isOffline(machines, machineOf(task.ref)))
-			.filter((task) => ![...asks, ...denials].some((each) => each.ref === task.ref))
+			.filter((task) => !waiting.has(task.ref) && !asks.some((each) => each.ref === task.ref))
 			.map(taskRow),
 	];
 };
 
-const listFinished = (tasks: ApiTask[]): HomeRow[] =>
+const listFinished = (tasks: ApiTask[], waiting: Set<string>): HomeRow[] =>
 	tasks
-		.filter((task) => !task.isClosed && !task.isHanded && !isTaskNeedingYou(task))
+		.filter((task) => !task.isClosed && !task.isHanded && !waiting.has(task.ref))
 		.filter((task) => toneOfTask(task) === 'good')
 		.sort((a, b) => updatedAt(b) - updatedAt(a))
 		.slice(0, MAX_FINISHED)
@@ -105,11 +109,13 @@ const pickExample = ({ workstreams, active, machines }: Overview): HomeExample |
 export const toHomeData = (overview: Overview): HomeData => {
 	const workstreams = overview.workstreams.filter((each) => !each.isChat);
 	const held = new Set(workstreams.map((each) => each.machine));
+	const needs = listNeeds(overview);
+	const waiting = new Set(needs.map((row) => row.screen.ref));
 
 	return {
-		needs: listNeeds(overview),
-		finished: listFinished(overview.tasks),
-		working: listWorking(overview),
+		needs,
+		finished: listFinished(overview.tasks, waiting),
+		working: listWorking(overview, waiting),
 		example: pickExample(overview),
 		workstreamCount: workstreams.length,
 		machines: [null, ...overview.machines.map((machine) => machine.id)]

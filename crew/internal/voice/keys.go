@@ -77,6 +77,16 @@ func KeysDir() string {
 
 func KeyPath(name string) string { return filepath.Join(KeysDir(), name+".key") }
 
+// RemovePushFile forgets the phones that get notifications: their addresses and the keys that reach
+// them. It sits beside the API keys, outside ~/.crew.
+func RemovePushFile() error {
+	err := os.Remove(filepath.Join(KeysDir(), "push.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
 // IsKeyName says whether crew server keys set takes the name.
 func IsKeyName(name string) bool {
 	for _, known := range SettableKeyNames() {

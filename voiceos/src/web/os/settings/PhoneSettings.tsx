@@ -180,7 +180,7 @@ export const PhoneSettings = () => {
 					<div className="os-item">
 						<p>
 							This device is signed in with its own key. New codes, Tailscale and revoking a device
-							are done on This Mac.
+							are done on the computer.
 						</p>
 					</div>
 				</>

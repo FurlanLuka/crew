@@ -1,6 +1,8 @@
 // The worker as a phone runs it: the bytes crew serves, against a browser that is made up.
 import { beforeAll, describe, expect, it } from 'bun:test';
 import { createPhoneRoutes } from '../gateway/phone-page.js';
+import { CHAT_HOME_PATH } from '../shared/chat-path.js';
+import { TEST_TEXT, toPayload } from './push-message.js';
 
 const ORIGIN = 'https://mac.tail.ts.net';
 const routes = createPhoneRoutes as unknown as (options: object) => Record<string, () => Response>;
@@ -78,25 +80,27 @@ const run = (windows: FakeWindow[] = []) => {
 describe('a push', () => {
 	it('→ shown as crew worded it, ringing again for a newer one of the same session', async () => {
 		const { shown, fire } = run();
-		const notification = {
-			title: 'store-front/main needs you',
-			body: 'It asks to run a command.',
-			navigate: `${ORIGIN}/chat/session/store-front%2Fmain`,
-			tag: 't1',
-		};
-
-		expect(await fire('push', { data: { json: () => ({ web_push: 8030, notification }) } })).toBe(
-			1,
+		// As crew writes it: the two files share no code.
+		const payload = toPayload(
+			{
+				...TEST_TEXT,
+				title: 'store-front/main needs you',
+				path: '/chat/session/a/main',
+				tag: 't1',
+			},
+			ORIGIN,
 		);
+
+		expect(await fire('push', { data: { json: () => JSON.parse(payload) } })).toBe(1);
 		expect(shown).toEqual([
 			{
-				title: notification.title,
+				title: 'store-front/main needs you',
 				options: {
-					body: notification.body,
+					body: TEST_TEXT.body,
 					tag: 't1',
 					renotify: true,
 					icon: '/icons/icon-192.png',
-					data: { navigate: notification.navigate },
+					data: { navigate: `${ORIGIN}/chat/session/a/main` },
 				},
 			},
 		]);
@@ -119,7 +123,12 @@ describe('a push', () => {
 		const { shown, fire } = run();
 
 		await fire('push', event);
-		expect(shown).toMatchObject([{ title: 'crew', options: { body: 'A session needs you.' } }]);
+		expect(shown).toMatchObject([
+			{
+				title: 'crew',
+				options: { body: 'A session needs you.', data: { navigate: CHAT_HOME_PATH } },
+			},
+		]);
 	});
 });
 

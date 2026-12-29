@@ -90,10 +90,23 @@ describe('listPushNeeds', () => {
 		expect(kindsOf(withSession(idle, REF, { status: 'running' }))).toEqual([]);
 	});
 
+	it('two blocked calls numbered alike, as after a restart → two needs', () => {
+		const state = stateOf({ denied: REF });
+		const [denial] = state.denials;
+		const later = { ...state, denials: [{ ...denial!, at: denial!.at + 1 }] };
+
+		expect(listPushNeeds(state)).toEqual([
+			{ id: `denial:${REF}:${denial!.at}`, ref: REF, kind: 'blocked' },
+		]);
+		expect(listPushNeeds(later)[0]?.id).not.toBe(listPushNeeds(state)[0]?.id);
+	});
+
 	it('a reply that ended by asking → told; at work again, an old one → not', () => {
 		const idle = stateOf({ needs: REF });
 
-		expect(kindsOf(idle)).toEqual([`reply ${REF}`]);
+		expect(listPushNeeds(idle)).toEqual([
+			{ id: `reply:${REF}:${idle.sessions[REF]?.needsUser?.at}`, ref: REF, kind: 'reply' },
+		]);
 		expect(kindsOf(withSession(idle, REF, { status: 'running' }))).toEqual([]);
 	});
 

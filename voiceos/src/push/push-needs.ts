@@ -2,7 +2,13 @@
 // rules as Home's list (api/needs.ts), less what a phone has no use for: a confirmation of the
 // developer's own act (command, redirect), a blocked call while its session still works, a failing dev
 // server (they come and go while code changes), and anything on a machine out of reach.
-import { crashOf, isTaskNeedingYou, openQuestionOf } from '../api/needs.js';
+import {
+	answerRefOf,
+	crashOf,
+	isTaskNeedingYou,
+	listHandedRefs,
+	openQuestionOf,
+} from '../api/needs.js';
 import { listAsks, listDenials, listSessions, listTasks } from '../api/read.js';
 import type { ApiSessionSummary } from '../api/schema.js';
 import { isRemoteSetupRef } from '../shared/machine-ref.js';
@@ -32,12 +38,12 @@ export const listPushNeeds = (state: State): PushNeed[] => {
 	const sessions = listSessions(state);
 	const sessionOf = new Map(sessions.map((session) => [session.ref, session]));
 	const tasks = listTasks(state);
-	const handed = new Set(tasks.filter((task) => task.isHanded).map((task) => task.ref));
+	const handed = listHandedRefs(tasks);
 
 	const asks = listAsks(state).flatMap((ask): PushNeed[] =>
 		ask.kind === 'command' || ask.kind === 'redirect'
 			? []
-			: [{ id: `ask:${ask.id}`, ref: ask.kind === 'secret' ? ask.to : ask.ref, kind: ask.kind }],
+			: [{ id: `ask:${ask.id}`, ref: answerRefOf(ask), kind: ask.kind }],
 	);
 	// By its time: the store numbers a blocked call from the start again after a restart.
 	const blocked = listDenials(state)

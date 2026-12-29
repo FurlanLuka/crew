@@ -34,6 +34,8 @@ export interface Notifications {
 	isBusy: boolean;
 	// What the last press came to, or why they could not be read or mended since.
 	line: string | null;
+	// Reads them again, when that is what failed.
+	retry: () => void;
 	turnOn: () => void;
 	turnOff: () => void;
 	setWantsFinished: (wantsFinished: boolean) => void;
@@ -126,6 +128,7 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 		hasFailed: push?.mine?.hasFailed ?? false,
 		isBusy,
 		line: trouble ?? said,
+		retry: () => void refresh(),
 		turnOn: () =>
 			void run(
 				'turning on',

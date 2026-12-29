@@ -955,7 +955,7 @@ var Root = CommandInfo{
 			Description: "Stop every dev server and crew's server, and remove the crew binary. ~/.crew — workspace config and every worktree checkout — is kept unless --purge is given, which removes the checkouts through git and deletes the directory.",
 			Usage:       "crew uninstall [--purge] [--yes]",
 			Flags: []FlagInfo{
-				{Name: "--purge", Description: "Also remove every workspace's checkouts and ~/.crew. Uncommitted work in checkouts is lost."},
+				{Name: "--purge", Description: "Also remove every workspace's checkouts, ~/.crew and the phones that get notifications. Uncommitted work in checkouts is lost; the API keys in ~/.config/crew-voiceos stay."},
 				{Name: "--yes", Description: "Skip the confirmation prompt"},
 			},
 			Examples: []string{"crew uninstall", "crew uninstall --purge"},

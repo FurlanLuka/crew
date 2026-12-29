@@ -1,29 +1,22 @@
-// What a phone shows, pure: which session, and what kind of answer it waits for. Never the command, the
-// question or the plan: a lock screen is read by whoever is near it.
+// What a phone shows, pure: which session, what it wants, and what it was at (push-about.ts).
 import { createHmac } from 'node:crypto';
 import { CHAT_HOME_PATH, chatSessionPath } from '../shared/chat-path.js';
 import { baseRef, taskNumberOf } from '../shared/machine-ref.js';
 import { readSessionLabel } from '../shared/machines.js';
 import type { State } from '../shared/protocol.js';
 import { truncateTo } from '../shared/tasks.js';
-import type { Alert, AlertKind } from './push-track.js';
+import { aboutOf } from './push-about.js';
+import type { Alert } from './push-track.js';
 
 const TITLE_CHARS = 80;
-const BODY_CHARS = 160;
+// What a phone shows of it once opened up; closed it shows two or three lines.
+const LEAD_CHARS = 180;
+const CONTEXT_CHARS = 180;
+// One of several gets a line of its own.
+const LINE_CHARS = 90;
+const MAX_LINES = 4;
 // As much as a push service takes of a topic.
 const TOPIC_CHARS = 32;
-
-const BODY: Record<AlertKind, string> = {
-	permission: 'It asks for permission.',
-	question: 'It has a question for you.',
-	plan: 'Its plan is ready for you to approve.',
-	secret: 'Another session wants a secret from it. Allow or refuse.',
-	blocked: 'A call it tried was blocked.',
-	reply: 'It stopped to ask you something.',
-	stopped: 'Claude stopped with an error. Restart it.',
-	task: "The task can't go on without you.",
-	finished: 'Open it to read the reply.',
-};
 
 export interface PushText {
 	title: string;
@@ -65,10 +58,13 @@ export const toPushText = (state: State, alerts: Alert[], needs: Alert[] = []): 
 		const isFinished = first.kind === 'finished';
 		// Cut in the name, so what it says of it always shows.
 		const label = truncateTo(labelOf(state, first.ref), TITLE_CHARS);
+		const { lead, context } = aboutOf(state, first);
 
 		return {
 			title: `${label} ${isFinished ? 'finished' : 'needs you'}`,
-			body: BODY[first.kind],
+			body: [truncateTo(lead, LEAD_CHARS), context && truncateTo(context, CONTEXT_CHARS)]
+				.filter(Boolean)
+				.join('\n'),
 			path: chatSessionPath(first.ref),
 			tag: first.ref,
 			isNeed: !isFinished,
@@ -83,8 +79,16 @@ export const toPushText = (state: State, alerts: Alert[], needs: Alert[] = []): 
 		}
 	}
 
-	const listed = [...all.values()];
-	const names = listed.map(({ ref }) => labelOf(state, ref)).join(', ');
+	// What waits goes first: only the first few are named.
+	const listed = [...all.values()].toSorted(
+		(a, b) => Number(a.kind === 'finished') - Number(b.kind === 'finished'),
+	);
+	// All of them when they fit, else the last line counts the rest.
+	const shown = listed.length > MAX_LINES ? listed.slice(0, MAX_LINES - 1) : listed;
+	const lines = shown.map((alert) =>
+		truncateTo(`${labelOf(state, alert.ref)}: ${aboutOf(state, alert).lead}`, LINE_CHARS),
+	);
+	const more = listed.length - shown.length;
 	const needing = listed.filter(({ kind }) => kind !== 'finished').length;
 	const title =
 		needing === listed.length
@@ -95,7 +99,7 @@ export const toPushText = (state: State, alerts: Alert[], needs: Alert[] = []): 
 
 	return {
 		title,
-		body: truncateTo(names, BODY_CHARS),
+		body: [...lines, ...(more > 0 ? [`and ${more} more`] : [])].join('\n'),
 		path: CHAT_HOME_PATH,
 		tag: 'several',
 		isNeed: needing > 0,

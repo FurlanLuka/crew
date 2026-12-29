@@ -25,7 +25,8 @@ type Report struct {
 // them. Deleting that is a separate decision, so it takes a flag. With purge,
 // each workspace is removed through workspace.Remove — which detaches the git
 // worktrees properly rather than leaving the canonical repos pointing at
-// directories that no longer exist — and then the config dir goes.
+// directories that no longer exist — and then the config dir goes, with the
+// phones' notification addresses. The API keys stay.
 func Run(purge bool) (Report, error) {
 	var report Report
 
@@ -49,6 +50,9 @@ func Run(purge bool) (Report, error) {
 		}
 		if err := os.RemoveAll(config.ConfigDir); err != nil {
 			return report, fmt.Errorf("removing %s: %w", config.ConfigDir, err)
+		}
+		if err := voice.RemovePushFile(); err != nil {
+			return report, fmt.Errorf("forgetting the phones that get notifications: %w", err)
 		}
 	} else {
 		report.Kept = config.ConfigDir
