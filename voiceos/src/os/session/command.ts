@@ -19,6 +19,8 @@ export type SessionCommand =
 			resultId: string;
 			actionId: string;
 			args?: Args;
+			/** Clicked outside the pane: what is in the centre now may offer it instead */
+			isOnAnyCard?: boolean;
 			turnId: string;
 	  }
 	| {

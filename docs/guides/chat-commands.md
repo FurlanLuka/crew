@@ -58,7 +58,6 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "show the checks" | With Setup on screen: what it is setting up, and its checks, open beside it. |
 | "ask Setup to add the signals repo", "tell Setup to start store-front" | Sends Setup what comes after, from any screen, without leaving it. |
 | "show my workstreams", "show my repos" | The big card lists them, from every machine. |
-| "show the work group", "open my personal sessions" | The big card lists that group's sessions alone. |
 | "dev servers", "show me the dev servers", "open the dev servers" | The session's dev servers open beside the big card. |
 | "open the page", "open this dev server", "open web" | That server's page opens in a new browser tab. With none up, the dev servers open instead. With several running, Chat asks which when it isn't clear. If the browser blocks the tab, tap **Open** on the line that appears. |
 | "show tasks", "what are the tasks" | The workstream's tasks open beside it. |
@@ -70,7 +69,7 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "go there", "open it directly", "take me there" | Within a minute of news from another session, opens that session. Later, the words go to the session on screen. |
 | "open store-front", "open signals", "open the checkout task" | Opens that session or task in the big card. A workstream's name alone never finds its tasks; "open the first one" picks from a list on screen. |
 | "close this" | Closes the card in play. |
-| "go back", "can I go back?" | Closes the card beside, or brings back the newest entry on the rail. Nothing is said aloud, you see it, unless there is nothing to go back to or it dropped a question you had not answered. |
+| "go back", "can I go back?" | Closes the card beside, or brings back what was in the big card before. Nothing is said aloud, you see it, unless there is nothing to go back to or it dropped a question you had not answered. |
 | "allow" | Allows the permission it asks for, this once. |
 | "deny", or "deny, use the staging database instead" | Denies it; anything after "deny" is your reason, sent word for word. "deny" alone denies with no reason. |
 | "approve the plan" | Approves the plan; "reject the plan, keep the old schema" sends it back with your words. |
@@ -88,9 +87,9 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "task details", "what is this task about" | On a task: where it stands, its facts and what it is about, beside it. |
 | "restart it" | On a session whose Claude stopped: starts it again. |
 | "activate checkout api on studio-mini", "deactivate signals" | Opens a card that asks, "Activate checkout-api on studio-mini?"; "yes" does it. When more than one session has that name it lists them to pick from. |
-| "rename signals to billing", "put signals in work" | The same: it asks, then renames the session or moves it to that group. |
+| "rename signals to billing" | The same: it asks, then renames the session. |
 | "start a session", "start a session called research on studio-mini" | Opens Start a session: the machine first, then an inactive session to activate or a new plain one. |
-| "details of store-front" | From the Sessions list: its name, its group and whether it is active, beside the list. "call it billing" or "deactivate it" then act on that one. |
+| "details of store-front" | From the Sessions list: its name and whether it is active, beside the list. "call it billing" or "deactivate it" then act on that one. |
 | "show the settings", "show the voice keys", "show the code for my phone" | Opens Settings, or one of its cards. Saving a key, making a code and revoking a device are clicks. |
 | "what can I say" | Opens What you can say, with examples. |
 | "stop listening" | Voice stays on, but nothing you say does anything or is sent, until "listen". Say either on its own. |

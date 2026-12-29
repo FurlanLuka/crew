@@ -1,7 +1,7 @@
 // A store as Chat's tests and screenshots see it, through the chat API only: two
 // workstreams here (one with a permission waiting and a working task, one with a plan), one on a
 // connected machine with a blocked call and a dead server, one on a machine out of reach, an
-// inactive one, a plain session, Chat's groups "work" and "ops", saved tools. Generic example names
+// inactive one, a plain session, a color on two of them, saved tools. Generic example names
 // only.
 import type { WorktreeInfo } from '../../src/shared/protocol.js';
 import type { Input, StreamItem } from '../../src/shared/protocol.js';
@@ -202,8 +202,8 @@ export const seedVoiceOs = (store: Store): void => {
 		{ type: 'activate', ref: ADMIN },
 		{ type: 'activate', ref: NOTES },
 		{ type: 'session_started', ref: NOTES },
-		{ type: 'create_group', refs: [FRONT, API], name: 'work' },
-		{ type: 'create_group', refs: [SIGNALS, ADMIN], name: 'ops' },
+		{ type: 'set_color', ref: FRONT, color: '#a98bff' },
+		{ type: 'set_color', ref: SIGNALS, color: '#3fc6c6' },
 		{ type: 'machine_resynced', id: 'vm1', inputs: [{ type: 'session_started', ref: SIGNALS }] },
 		{
 			type: 'machine_status',

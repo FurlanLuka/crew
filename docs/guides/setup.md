@@ -58,8 +58,8 @@ A machine that already had workstreams never sees the first run, and neither doe
 ## The Setup session
 
 Setup is a Claude Code session in your home folder with the crew CLI. There is one, for every
-machine you have, and it is one long conversation. It can't be closed, deactivated or put in a
-group. **Ask Setup** on [Home](chat.md#home) opens it, and so does "open Setup".
+machine you have, and it is one long conversation. It can't be closed, deactivated or given a
+color. **Ask Setup** on [Home](chat.md#home) opens it, and so does "open Setup".
 
 ![Setup after adding store-front and store-api: each crew command it ran, a green "recorded" line under the ones that recorded something, and its answer that the store is running](../images/crew/crew.png)
 

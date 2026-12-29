@@ -1,13 +1,11 @@
-// The cards that manage sessions, beside whatever is open: one session (its name, its group, whether
-// it runs), one group, starting one (the machine first), and a request that names its session, which
+// The cards that manage sessions, beside whatever is open: one session (its name, whether it
+// runs), starting one (the machine first), and a request that names its session, which
 // asks before it does anything. Each follows the shared lists live.
 import { action, type MaybeAction, param, root } from '../workspace/define-tool.js';
 import type { ActionSpec } from '../../../shared/os-protocol.js';
 import { z } from 'zod';
 import { countOf } from '../../count.js';
-import { GroupCard } from '../GroupCard.js';
 import {
-	type GroupDetails,
 	MANAGE_VERBS,
 	type ManageData,
 	type ManageMatch,
@@ -15,7 +13,6 @@ import {
 	type SessionDetails,
 	questionOf,
 	type StartOptions,
-	toGroupDetails,
 	toManageAnswer,
 	toSessionDetails,
 	toStartOptions,
@@ -27,17 +24,11 @@ import { defineTool } from './kit.js';
 import { openRef } from './session-tools.js';
 import {
 	activateAndOpen,
-	createGroup,
-	deactivateGroup,
 	deactivateSession,
-	joinGroup,
-	leaveGroup,
 	manageNamed,
 	removeSession,
-	renameGroup,
 	renameSession,
 	startPlain,
-	ungroup,
 } from './manage-mutations.js';
 import { activateSession, restartSession } from './mutations.js';
 import { loadOverview } from './overview.js';
@@ -50,20 +41,12 @@ export interface SessionDetailsData {
 	details: SessionDetails | null;
 }
 
-// A group is two or more: one taken out of two ends it, which its yes says.
-const lastPairConfirm = (label: string, held: { name: string; size: number } | null) =>
-	held && held.size <= 2
-		? {
-				confirm: `Take ${label} out of ${held.name}? A group needs two sessions, so ${held.name} ends.`,
-			}
-		: {};
-
 export const sessionDetailsActions = ({ details }: SessionDetailsData): MaybeAction[] => {
 	if (!details) {
 		return [];
 	}
 
-	const { ref, label, group } = details;
+	const { ref, label } = details;
 	const session = { ref, label };
 
 	return [
@@ -72,34 +55,6 @@ export const sessionDetailsActions = ({ details }: SessionDetailsData): MaybeAct
 			suggest: false,
 			hint: 'the session this card is about: “call it billing”, “rename it to …”',
 		}),
-		...(details.isActive
-			? details.groups
-					.filter((each) => each.id !== group?.id)
-					.map((each) =>
-						action(
-							`join:${each.id}`,
-							`Move it to the ${each.name} group`,
-							joinGroup.with({ ...session, groupId: each.id, groupName: each.name }),
-							{ suggest: false, ...lastPairConfirm(label, group) },
-						),
-					)
-			: []),
-		group &&
-			action(
-				'leave',
-				'Take it out of its group',
-				leaveGroup.with({ ...session, groupId: group.id, groupName: group.name }),
-				{ suggest: false, ...lastPairConfirm(label, group) },
-			),
-		details.isActive &&
-			details.others.length > 0 &&
-			// The second session comes from the card's list.
-			action('new_group', 'Make a new group with it', createGroup.with(session), {
-				params: { name: param.text('The group'), other: param.text('The other session') },
-				suggest: false,
-				hint: 'a click on the card',
-				...lastPairConfirm(label, group),
-			}),
 		details.isActive
 			? action('deactivate', 'Deactivate this session', deactivateSession.with(session), {
 					suggest: false,
@@ -141,94 +96,20 @@ export const sessionDetails = defineTool({
 		title: details?.label ?? fields.ref,
 		spokenTitle: details ? `${details.label}'s details` : 'a session that is gone',
 		subtitle: details
-			? [details.group?.name, details.machine, details.state.toLowerCase()]
-					.filter(Boolean)
-					.join(' · ')
+			? `${details.machine} · ${details.state.toLowerCase()}`
 			: 'This session is gone.',
 		context: details
 			? {
-					pane: "one session's details: its name, its group and whether it is active",
+					pane: "one session's details: its name and whether it is active",
 					session: details.label,
 					machine: details.machine,
 					isActive: details.isActive,
 					state: details.state,
-					group: details.group?.name ?? 'none',
 				}
 			: { pane: 'a session that is gone' },
 	}),
 	actions: ({ data }) => sessionDetailsActions(data),
 	component: SessionDetailsCard,
-});
-
-// --- One group ---
-
-export interface GroupDetailsData {
-	details: GroupDetails | null;
-}
-
-export const groupDetailsActions = ({ details }: GroupDetailsData): MaybeAction[] => {
-	if (!details) {
-		return [];
-	}
-
-	const { id, name, members, size } = details;
-	const group = { groupId: id, groupName: name };
-
-	return [
-		action('rename', 'Rename this group', renameGroup.with(group), {
-			params: { name: param.text('The new name') },
-			suggest: false,
-			hint: 'the group this card is about: “call it work”',
-		}),
-		...members.map(({ ref, label }) =>
-			action(
-				`take_out:${ref}`,
-				`Take ${label} out of ${name}`,
-				leaveGroup.with({ ...group, ref, label }),
-				{ suggest: false, ...lastPairConfirm(label, { name, size }) },
-			),
-		),
-		members.length > 0 &&
-			action(
-				'deactivate_all',
-				'Deactivate every session in this group',
-				deactivateGroup.with({
-					groupName: name,
-					members: members.map(({ ref, label }) => ({ ref, label })),
-				}),
-				{
-					suggest: false,
-					confirm: `Deactivate ${countOf(members.length, 'session')} in ${name}? That stops Claude${members.some((each) => each.isWorking) ? ', and some are working' : ''}. The conversations are kept.`,
-				},
-			),
-		action('ungroup', 'Ungroup these sessions', ungroup.with(group), {
-			suggest: false,
-			hint: 'the group goes, its sessions stay active',
-		}),
-	];
-};
-
-export const groupDetails = defineTool({
-	name: TOOL.groupDetails,
-	fields: z.object({ group: z.string().min(1) }),
-	...SIDE,
-	load: async ({ fields, api }): Promise<GroupDetailsData> => ({
-		details: toGroupDetails(await loadOverview(api), fields.group),
-	}),
-	describe: ({ data: { details } }) => ({
-		title: details?.name ?? 'Group',
-		spokenTitle: details ? `the ${details.name} group` : 'a group that is gone',
-		subtitle: details ? `Group · ${countOf(details.size, 'session')}` : 'This group is gone.',
-		context: details
-			? {
-					pane: "one group's details",
-					group: details.name,
-					sessions: details.members.map((each) => `${each.label} on ${each.machine}`),
-				}
-			: { pane: 'a group that is gone' },
-	}),
-	actions: ({ data }) => groupDetailsActions(data),
-	component: GroupCard,
 });
 
 // --- Starting one ---
@@ -325,13 +206,12 @@ const manageFields = z.object({
 	to: z.string().optional(),
 });
 
-const doneBy = (match: ManageMatch, { request, answer }: ManageData) =>
+const doneBy = (match: ManageMatch, { request }: ManageData) =>
 	manageNamed.with({
 		ref: match.ref,
 		label: match.label,
 		verb: request.verb,
 		...(request.verb === 'rename' ? { to: request.to?.trim() ?? '' } : {}),
-		...(answer.group ? { to: answer.group.name, groupId: answer.group.id } : {}),
 	});
 
 export const manageActions = (data: ManageData): MaybeAction[] => {
@@ -443,11 +323,5 @@ export const MANAGE_ROOTS: ActionSpec[] = [
 		'Rename a session by its name',
 		'only when a session and its new name are said: “rename signals to billing”',
 		{ to: param.text('The new name') },
-	),
-	manageRoot(
-		'group',
-		'Put a session in a group',
-		'only when a session and a group are named: “put signals in work”, “move notes to the ops group”',
-		{ to: param.text("The group's name") },
 	),
 ];

@@ -106,6 +106,16 @@ interface OpenTab {
 	sockets: string[];
 }
 
+// The sidebar: the active sessions, always in the same order.
+export const railOf = (page: Page) => page.getByRole('navigation', { name: 'Active sessions' });
+
+export const railRow = (page: Page, name: string) =>
+	railOf(page).locator('.os-rail-row', { has: page.getByText(name, { exact: true }) });
+
+// A session with its tasks.
+export const railSession = (page: Page, name: string) =>
+	railOf(page).locator('.os-rail-session', { has: page.getByText(name, { exact: true }) });
+
 export const open = async (
 	path: string,
 	viewport = { width: 1440, height: 900 },
@@ -196,14 +206,16 @@ export const listOverflow = (page: Page): Promise<string[]> =>
 	page.evaluate(() => {
 		const parts = [
 			...document.querySelectorAll(
-				'.os-pane, .os-list, .os-stream, .os-side-body, .os-body, .setup-row, .home-grid',
+				'.os-card, .os-pane, .os-list, .os-stream, .os-side-body, .os-body, .setup-row, .home-grid, .os:not(.os-phone) .os-rail-list',
 			),
 		].filter((part) => part.scrollWidth > part.clientWidth + 1);
 		const controls = [...document.querySelectorAll('button, input, select, textarea, code')].filter(
 			(control) => {
 				const { left, right, width } = control.getBoundingClientRect();
-				// A strip that scrolls sideways by design (the rail's chips, a log) holds what is off its edge.
-				const isInStrip = control.closest('.os-rail, .os-history, .seg, .log, pre') !== null;
+				// A strip that scrolls sideways by design (a phone's chips of sessions, a phone's head buttons, a log) holds what is off its edge.
+				const isInStrip =
+					control.closest('.os-phone .os-rail, .os-phone .os-head-actions, .seg, .log, pre') !==
+					null;
 
 				return width > 0 && !isInStrip && (left < -1 || right > window.innerWidth + 1);
 			},

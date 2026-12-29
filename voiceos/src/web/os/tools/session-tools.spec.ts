@@ -133,6 +133,7 @@ describe('the session view', () => {
 			'needs',
 			'details',
 			'rename',
+			'color',
 			'deactivate',
 			'runs',
 			'open_run',

@@ -8,7 +8,6 @@ import {
 	denialListSchema,
 	devLogsSchema,
 	devServersSchema,
-	groupListSchema,
 	machineListSchema,
 	sessionListSchema,
 	sessionRunsSchema,
@@ -26,11 +25,10 @@ export type ResourceKey =
 	| { kind: 'asks' }
 	| { kind: 'denials' }
 	| { kind: 'machines' }
-	| { kind: 'groups' }
 	| { kind: 'tools' }
 	| { kind: 'tasks' }
 	| { kind: 'status' }
-	// limit: a page smaller than the API's default (a rail entry's few last items).
+	// limit: a page smaller than the API's default (a sidebar row's few last items).
 	| { kind: 'session'; ref: string; limit?: number }
 	| { kind: 'runs'; ref: string }
 	| { kind: 'servers'; workstream: string }
@@ -44,7 +42,6 @@ const SCHEMAS = {
 	asks: askListSchema,
 	denials: denialListSchema,
 	machines: machineListSchema,
-	groups: groupListSchema,
 	tools: toolListSchema,
 	tasks: taskListSchema,
 	status: statusSchema,
@@ -132,8 +129,8 @@ const isTouchedBy = (event: ApiEvent, key: ResourceKey): boolean => {
 			return key.kind === 'tools';
 		case 'machine_changed':
 			return key.kind === 'machines' || key.kind === 'sessions' || key.kind === 'workstreams';
-		case 'groups_changed':
-			return key.kind === 'groups';
+		case 'active_changed':
+			return key.kind === 'sessions';
 		case 'status_changed':
 			return key.kind === 'status';
 	}
@@ -142,6 +139,28 @@ const isTouchedBy = (event: ApiEvent, key: ResourceKey): boolean => {
 // Of the keys something on screen wants, the ones to fetch again, each once.
 export const keysToRefetch = (events: ApiEvent[], wanted: ResourceKey[]): ResourceKey[] =>
 	wanted.filter((key) => events.some((event) => isTouchedBy(event, key)));
+
+export interface RefetchPlan {
+	now: ResourceKey[];
+	// Pages a session streaming would have read many times a second: held to one read in a while.
+	later: ResourceKey[];
+}
+
+// A sidebar row's page, there for its last line: nobody reads along in it.
+const isRowKey = (key: ResourceKey): boolean => key.kind === 'session' && key.limit !== undefined;
+
+// shown: what is on screen. A row waits only when nothing but its session's conversation moved.
+export const planRefetch = (events: ApiEvent[], shown: ResourceKey[]): RefetchPlan => {
+	const changes = events.filter((event) => event.type !== 'session_streamed');
+	const canWait = (key: ResourceKey) =>
+		isRowKey(key) && !changes.some((event) => isTouchedBy(event, key));
+	const touched = keysToRefetch(events, shown);
+
+	return {
+		now: touched.filter((key) => !canWait(key)),
+		later: touched.filter(canWait),
+	};
+};
 
 export type Entry<T = unknown> =
 	| { status: 'loading'; data: T | null }

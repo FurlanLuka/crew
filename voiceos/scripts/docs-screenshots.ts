@@ -969,10 +969,13 @@ const withTasks = (world: State): State => {
 	);
 };
 
-// Two sessions of the store kept together, the build box's on its own.
-const withWork = (world: State): State =>
+// Two sessions told apart by their colors, the same ones in every picture.
+const withColors = (world: State): State =>
 	play(
-		[{ input: { type: 'create_group', refs: [MAIN, WRK1], name: 'search' }, secondsAgo: 20 }],
+		[
+			{ input: { type: 'set_color', ref: MAIN, color: '#a98bff' }, secondsAgo: 20 },
+			{ input: { type: 'set_color', ref: WRK1, color: '#3fc6c6' }, secondsAgo: 20 },
+		],
 		world,
 	);
 
@@ -1138,8 +1141,8 @@ const SHOTS: Shot[] = [
 			),
 		prepare: (page) => openBeside(page, 'Dev servers'),
 	},
-	{ name: 'home', path: '/chat', world: { isWrk1Asking: true }, stage: withWork },
-	{ name: 'sessions', path: '/chat/sessions', world: { isWrk1Asking: true }, stage: withWork },
+	{ name: 'home', path: '/chat', world: { isWrk1Asking: true } },
+	{ name: 'sessions', path: '/chat/sessions', world: { isWrk1Asking: true } },
 	{ name: 'session', path: sessionPath(MAIN), stage: withMainLine },
 	{ name: 'question', path: sessionPath(WRK1), world: { isWrk1Asking: true } },
 	{
@@ -1201,7 +1204,6 @@ const SHOTS: Shot[] = [
 		path: '/chat/sessions',
 		viewport: PHONE,
 		world: { isWrk1Asking: true },
-		stage: withWork,
 	},
 	{
 		name: 'phone-question',
@@ -1641,7 +1643,9 @@ const main = async (): Promise<void> => {
 
 		for (const shot of SHOTS.filter((shot) => isPicked(shot, only))) {
 			const world = buildWorld(shot.world);
-			const staged = shot.stage ? shot.stage(world) : world;
+			const played = shot.stage ? shot.stage(world) : world;
+			// The first run has no sessions to color yet.
+			const staged = shot.firstRun ? played : withColors(played);
 
 			crew = createFakeCrew({
 				seed: shot.crew === 'empty' ? 'empty' : 'golden',

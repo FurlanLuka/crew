@@ -19,7 +19,7 @@ export const HOME_SCREEN = { kind: 'home' } satisfies Screen;
 // The root that opens it: here because the registry imports the cards.
 export const HOME_ROOT = 'home';
 
-// The Crew session: the first entry of the rail and of Sessions.
+// The Crew session: the first row of the sidebar and of Sessions.
 export const CREW_SCREEN = { kind: 'session', ref: SETUP_REF } satisfies Screen;
 
 export type SessionScreen = Extract<Screen, { kind: 'session' }>;

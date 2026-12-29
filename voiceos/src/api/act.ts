@@ -78,10 +78,16 @@ export type SessionRequest =
 	| { type: 'reload'; kind: 'plugins' | 'skills'; force?: true | undefined }
 	| { type: 'activate' }
 	| { type: 'deactivate' }
-	| { type: 'rename'; name: string };
+	| { type: 'rename'; name: string }
+	| { type: 'set_color'; color: string | null };
 
-// Only a workstream's session (main or plain) is in the active set: a task runs when it is started.
-const ACTIVE_SET_REQUESTS = new Set<SessionRequest['type']>(['activate', 'deactivate']);
+// Only a workstream's session (main or plain) is in the active set: a task runs when it is started. It
+// takes its workstream's color too.
+const WORKSTREAM_REQUESTS = new Set<SessionRequest['type']>([
+	'activate',
+	'deactivate',
+	'set_color',
+]);
 
 const SEND_REFUSALS: Record<TypedSendRefusal, (ref: string) => ActPlan> = {
 	empty: () => refuse('INVALID_BODY', 'There are no words to send.'),
@@ -160,7 +166,7 @@ const planSessionRequest = (state: State, ref: string, request: SessionRequest):
 	// Activating the Crew session starts it again after a crash.
 	const isCrewRestart = request.type === 'activate' && ref === SETUP_REF;
 
-	if (ACTIVE_SET_REQUESTS.has(request.type) && !isWorkstream(state, ref) && !isCrewRestart) {
+	if (WORKSTREAM_REQUESTS.has(request.type) && !isWorkstream(state, ref) && !isCrewRestart) {
 		return refuse('WORKSTREAM_NOT_FOUND', `${ref} is not a workstream's session.`);
 	}
 
@@ -215,6 +221,8 @@ const planSessionRequest = (state: State, ref: string, request: SessionRequest):
 			return accept({ type: 'deactivate', ref });
 		case 'rename':
 			return planRename(state, ref, request.name);
+		case 'set_color':
+			return accept({ type: 'set_color', ref, color: request.color });
 	}
 };
 

@@ -36,7 +36,6 @@ export const overview = (overrides: Partial<Overview> = {}): Overview => ({
 	workstreams: [WORKSTREAM],
 	tasks: [task(1), task(2, { status: 'needs_you', summary: 'Which cart?' })],
 	machines: MACHINES,
-	groups: [],
 	active: ['store-front/main', 'chat/notes'],
 	isLoaded: true,
 	error: null,
@@ -92,13 +91,12 @@ export const fakeApi = (
 };
 
 export const OVERVIEW_READS = {
-	sessions: { sessions: overview().sessions },
+	sessions: { sessions: overview().sessions, active: overview().active },
 	asks: { asks: [] },
 	denials: { denials: [] },
 	workstreams: { workstreams: [WORKSTREAM] },
 	tasks: { tasks: overview().tasks },
 	machines: { machines: MACHINES },
-	groups: { groups: [], active: overview().active },
 };
 
 interface ClickParams {

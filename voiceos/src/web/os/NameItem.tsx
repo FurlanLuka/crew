@@ -1,4 +1,4 @@
-// A name and the form that changes it, on a session's and a group's details.
+// A name and the form that changes it, on a session's details.
 import { type FormEvent, useState } from 'react';
 import { MAX_NAME_LENGTH } from '../../shared/fields.js';
 
@@ -8,17 +8,10 @@ interface NameItemProps {
 	note?: string | undefined;
 	// Saved empty it goes back to crew's own name.
 	canClear?: boolean;
-	maxLength?: number;
 	onSave: (name: string) => void;
 }
 
-export const NameItem = ({
-	name,
-	note,
-	canClear = false,
-	maxLength = MAX_NAME_LENGTH,
-	onSave,
-}: NameItemProps) => {
+export const NameItem = ({ name, note, canClear = false, onSave }: NameItemProps) => {
 	const [typed, setTyped] = useState<string | null>(null);
 	const words = typed?.trim() ?? '';
 
@@ -55,7 +48,7 @@ export const NameItem = ({
 							// biome-ignore lint/a11y/noAutofocus: the form opens on request; typing is next.
 							autoFocus
 							value={typed}
-							maxLength={maxLength}
+							maxLength={MAX_NAME_LENGTH}
 							onFocus={(event) => event.target.select()}
 							onChange={(event) => setTyped(event.target.value)}
 						/>

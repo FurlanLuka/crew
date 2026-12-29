@@ -1,34 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from 'bun:test';
 import type { MaybeAction } from '../workspace/define-tool.js';
-import { toGroupDetails, toManageAnswer, toSessionDetails, toStartOptions } from '../manage.js';
+import { toManageAnswer, toSessionDetails, toStartOptions } from '../manage.js';
 import type { OsClient } from '../client.js';
-import { MACHINES, summary } from '../spec-fixtures.js';
+import { MACHINES, session, summary } from '../spec-fixtures.js';
 import { isMakingPlain, onStart, releasePlain, type StartOutcome } from '../started.js';
 import { activateAndOpen, removeSession, startPlain } from './manage-mutations.js';
-import {
-	groupDetailsActions,
-	manageActions,
-	sessionDetailsActions,
-	startActions,
-} from './manage-tools.js';
+import { manageActions, sessionDetailsActions, startActions } from './manage-tools.js';
+import { markShown } from './mutations.js';
+import { sessionActions, toSessionPaneData } from './session-tools.js';
 import { byId, click, fakeApi, ids, overview } from './tool-fixtures.js';
 
 const signals = summary('vm1:signals/wrk1', { label: 'signals' });
 const idle = summary('crew/main', { label: 'crew', isActive: false, status: 'stopped' });
-const group = (members: string[]) => ({
-	id: 'g1',
-	name: 'work',
-	color: 'blue' as const,
-	members,
-	size: members.length,
-});
-
-const PAIR = ['store-front/main', 'chat/notes'];
-
-const seeded = (members = PAIR) =>
+const seeded = () =>
 	overview({
 		sessions: [...overview().sessions, signals, idle],
-		groups: [group(members)],
 		machines: [{ ...MACHINES[0], status: 'connected', detail: null } as (typeof MACHINES)[number]],
 	});
 
@@ -36,18 +22,12 @@ const detailsOf = (ref: string, from = seeded()): MaybeAction[] =>
 	sessionDetailsActions({ details: toSessionDetails(from, ref) });
 
 describe("a session's details", () => {
-	it('active → rename, groups, deactivate; no restart, and only a plain one can be removed', () => {
-		expect(ids(detailsOf('store-front/main'))).toEqual([
-			'rename',
-			'leave',
-			'new_group',
-			'deactivate',
-		]);
+	it('active → rename, deactivate; no restart, and only a plain one can be removed', () => {
+		expect(ids(detailsOf('store-front/main'))).toEqual(['rename', 'deactivate']);
 		expect(ids(detailsOf('chat/notes'))).toContain('remove');
-		expect(ids(detailsOf('vm1:signals/wrk1'))).toContain('join:g1');
 	});
 
-	it('inactive → activate, open to read it, and no group to move to', () =>
+	it('inactive → activate, open to read it', () =>
 		expect(ids(detailsOf('crew/main'))).toEqual(['rename', 'activate', 'open']));
 
 	it('gone → nothing to do', () => expect(detailsOf('gone/main')).toEqual([]));
@@ -59,18 +39,11 @@ describe("a session's details", () => {
 		expect(byId(detailsOf('a/main', busy), 'deactivate').confirm).toContain('working');
 	});
 
-	it('leaving a group of two says the group ends; of three it does not ask', () => {
-		const three = seeded([...PAIR, 'vm1:signals/wrk1']);
-
-		expect(byId(detailsOf('chat/notes'), 'leave').confirm).toContain('work ends');
-		expect(byId(detailsOf('chat/notes', three), 'leave').confirm).toBeUndefined();
-	});
-
 	it('its clicks → the API, a remote ref whole', async () => {
-		const joined = await click(byId(detailsOf('vm1:signals/wrk1'), 'join:g1'));
+		const stopped = await click(byId(detailsOf('vm1:signals/wrk1'), 'deactivate'));
 
-		expect(joined.acts).toEqual([
-			{ method: 'POST', path: '/groups/g1/members', body: { ref: 'vm1:signals/wrk1' } },
+		expect(stopped.acts).toEqual([
+			{ method: 'POST', path: '/sessions/vm1%3Asignals%2Fwrk1/deactivate' },
 		]);
 
 		const renamed = await click(byId(detailsOf('chat/notes'), 'rename'), {
@@ -83,30 +56,36 @@ describe("a session's details", () => {
 	});
 });
 
-describe("a group's details", () => {
-	const actions = groupDetailsActions({ details: toGroupDetails(seeded(), 'g1') });
+describe('colorSession', () => {
+	const color = (given: Record<string, string>) =>
+		click(byId(sessionActions(toSessionPaneData(session({}), overview())), 'color'), { given });
 
-	it('deactivate all → asks, then each in turn; the sum is said', async () => {
-		const all = byId(actions, 'deactivate_all');
+	it('a click → that color, or none', async () => {
+		const shown = markShown('a/main');
 
-		expect(all.confirm).toContain('2 sessions in work');
-		expect(ids(actions)).toContain('take_out:chat/notes');
-		const { acts, result } = await click(all);
-
-		expect(acts.map((act) => act.path)).toEqual([
-			'/sessions/store-front%2Fmain/deactivate',
-			'/sessions/chat%2Fnotes/deactivate',
+		expect((await color({ color: '#a98bff', shown })).acts).toEqual([
+			{ method: 'POST', path: '/sessions/a%2Fmain/color', body: { color: '#a98bff' } },
 		]);
-		expect(result).toMatchObject({ status: 'done' });
+		expect((await color({ color: '', shown })).acts).toEqual([
+			{ method: 'POST', path: '/sessions/a%2Fmain/color', body: { color: null } },
+		]);
 	});
 
-	it('every one refused → a conflict that names them', async () => {
-		const { result } = await click(byId(actions, 'deactivate_all'), {
-			answer: { ok: false, status: 503, code: 'UNAVAILABLE', message: 'out of reach' },
-		});
+	// Saved as its menu is left, by a press on another button of the card: that click must still hold.
+	it('→ no card is read again for it', async () => {
+		const { result } = await color({ color: '#a98bff', shown: markShown('a/main') });
 
-		expect(result.status).toBe('conflict');
-		expect(result.speech).toContain('store-front: ');
+		expect(result).toMatchObject({ status: 'done', keepsScreen: true });
+	});
+
+	it('said aloud → refused, and told where to pick it', async () => {
+		const said = await color({ color: 'teal' });
+
+		expect(said.acts).toEqual([]);
+		expect(said.result).toMatchObject({
+			status: 'conflict',
+			speech: 'Pick a color with the Color button.',
+		});
 	});
 });
 
@@ -288,14 +267,14 @@ describe('a request by name', () => {
 		manageActions({ request, answer: toManageAnswer(from, request) });
 
 	it('one match → a yes and a no; the yes does it and shows its details', async () => {
-		const actions = actionsFor({ verb: 'group', named: 'signals', to: 'work' });
+		const actions = actionsFor({ verb: 'rename', named: 'signals', to: 'billing' });
 
 		// The yes names its session: a card that changed under it has another.
 		expect(ids(actions)).toEqual(['do_it:vm1:signals/wrk1', 'keep']);
 		const { acts, result } = await click(byId(actions, 'do_it:vm1:signals/wrk1'));
 
 		expect(acts).toEqual([
-			{ method: 'POST', path: '/groups/g1/members', body: { ref: 'vm1:signals/wrk1' } },
+			{ method: 'POST', path: '/sessions/vm1%3Asignals%2Fwrk1/name', body: { name: 'billing' } },
 		]);
 		expect(result).toMatchObject({ open: { args: { ref: 'vm1:signals/wrk1' } } });
 	});

@@ -1,7 +1,7 @@
 // Chat: a workspace of cards drawn in the tab's own layout. The group in play is the
-// big card (its main pane) and the card beside it (its side pane); parked groups are the rail's text entries
-// on the left. Back goes to the newest of them; ⌘Z and a toast's Undo undo. A click and words said
-// take the same path: crew's server picks the tool (src/os), and the browser runs it against the chat
+// big card (its main pane) and the card beside it (its side pane); the sidebar on the left lists
+// the active sessions. Back goes to the newest group parked behind it; ⌘Z and a toast's Undo undo. A
+// click and words said take the same path: crew's server picks the tool (src/os), and the browser runs it against the chat
 // API (client.ts). The voice keys are optional: without them there
 // is no talking to it, and everything else works.
 import type { WorkspaceView } from '../../shared/os-protocol.js';
@@ -15,13 +15,12 @@ import { useSetup } from '../first-run/use-setup.js';
 import { isPhonePath, shouldShowInstall } from '../phone.js';
 import { readWish } from '../push/notifications.js';
 import { useNotificationUpkeep } from '../push/use-notifications.js';
-import { useIsSmall } from '../small-screen.js';
+import { SHORT_SCREEN, TIGHT_SCREEN, useIsSmall, useMediaQuery } from '../small-screen.js';
 import { type ApiRequest, describeRefusal } from './adapt.js';
 import { BareBar, BareShell } from './BareShell.js';
 import { type ActResult, createOsClient, type OsClient } from './client.js';
 import { ConfirmBar } from './ConfirmBar.js';
 import { ConnectionLine } from './ConnectionLine.js';
-import { HistoryRail, hasRailEntries, isCrewGroup, withoutHome } from './HistoryRail.js';
 import { LoadingCard } from './LoadingCard.js';
 import { MachineNoticeLine } from './MachineNoticeLine.js';
 import { CREW_SCREEN, HOME_SCREEN, type Screen } from './nav.js';
@@ -38,6 +37,8 @@ import { OsToasts } from './OsToasts.js';
 import { OsTopBar } from './OsTopBar.js';
 import { OsWorkspace } from './OsWorkspace.js';
 import { PaneView } from './PaneView.js';
+import { hasSidebar } from './rail.js';
+import { SessionRail } from './SessionRail.js';
 import { screenOfPane } from './tools/screens.js';
 import { useAddress } from './use-address.js';
 import { useBack } from './use-back.js';
@@ -246,9 +247,8 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 	const isDictating = useDictation() !== null;
 	const { isSmall, canTalk } = useOsActions();
 	const isSlow = useIsLate(connection === 'connecting', SLOW_CONNECT_MS);
-	const [centre, ...others] = view?.groups ?? [];
+	const centre = view?.groups[0];
 	const removed = useCloseRemoved(view?.groups ?? NO_GROUPS);
-	const parked = withoutRemoved(withoutHome(others), removed);
 	const main = centre?.panes[0];
 	const side = centre?.panes[1];
 	const setup = useSetup({ firstRun, main });
@@ -260,9 +260,17 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 			mainId === undefined ? null : { id: mainId, isHome: isMainHome, isRemoved: isMainRemoved },
 		[mainId, isMainHome, isMainRemoved],
 	);
-	// No rail while Crew is alone: the big card takes the width, the lists sit in the top bar.
-	const hasRail = !setup.info.isOn && hasRailEntries({ centre, parked, isSmall });
-	const isOnCrew = centre !== undefined && isCrewGroup(centre);
+	const isShort = useMediaQuery(SHORT_SCREEN);
+	const isTight = useMediaQuery(TIGHT_SCREEN);
+	// Without it the lists sit in the top bar.
+	const hasRail = hasSidebar({
+		isSettingUp: setup.info.isOn,
+		isSmall,
+		isShort,
+		isTight,
+		main: main === undefined ? null : isMainHome ? 'home' : 'other',
+		hasSide: side !== undefined,
+	});
 	const pendingLabel = view?.pendingLabel ?? null;
 
 	useOpening({
@@ -307,11 +315,7 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 
 	return (
 		<SetupContext.Provider value={setup.info}>
-			<div
-				className={`os ${isSmall ? 'os-phone' : ''}`}
-				data-side={side?.tool ?? ''}
-				data-talk={canTalk ? 'on' : 'off'}
-			>
+			<div className={`os ${isSmall ? 'os-phone' : ''}`} data-talk={canTalk ? 'on' : 'off'}>
 				{setup.info.isOn ? (
 					<BareBar />
 				) : (
@@ -331,7 +335,7 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 				<div className="os-body" data-rail={hasRail ? 'on' : 'off'}>
 					{setup.row && <SetupRow {...setup.row} />}
 					<div className="os-cards">
-						{hasRail && <HistoryRail isOnCrew={isOnCrew} parked={parked} isOffline={isCrewDown} />}
+						{hasRail && <SessionRail main={main} isOffline={isCrewDown} />}
 						{main ? (
 							<PaneView key={main.id} pane={main} isMain side={side ?? null} />
 						) : (

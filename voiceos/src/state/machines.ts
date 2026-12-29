@@ -61,6 +61,7 @@ const dropMachineSessions = (state: State, removed: string[]): State => {
 		order: state.order.filter(isKept),
 		active: state.active.filter(isKept),
 		names: Object.fromEntries(Object.entries(state.names).filter(([ref]) => isKept(ref))),
+		colors: Object.fromEntries(Object.entries(state.colors).filter(([ref]) => isKept(ref))),
 		modes: Object.fromEntries(Object.entries(state.modes).filter(([ref]) => isKept(ref))),
 		asks: state.asks.filter((ask) => isKept(ask.ref)),
 		devServers: Object.fromEntries(Object.entries(state.devServers).filter(([ref]) => isKept(ref))),

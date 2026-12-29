@@ -55,9 +55,9 @@ const follow = (state: State, move: Move): State => ({
 	...state,
 	modes: moveKeys(move, state.modes),
 	names: moveKeys(move, state.names),
+	colors: moveKeys(move, state.colors),
 	attachments: moveKeys(move, state.attachments),
 	active: moveList(move, state.active),
-	groups: state.groups.map((group) => ({ ...group, refs: moveList(move, group.refs) })),
 	sessions: moveSessions(move, state),
 });
 
@@ -69,12 +69,15 @@ const forget = (state: State, ref: string): State => ({
 	...state,
 	modes: dropKeys(ref, state.modes),
 	names: dropKeys(ref, state.names),
+	colors: dropKeys(ref, state.colors),
 	active: state.active.filter((kept) => kept !== ref),
 });
 
 // This Mac's workstreams something is kept of here, whether or not they ever had a conversation.
-export const listKept = ({ modes, names, active }: State): string[] => {
-	const refs = [...Object.keys(modes), ...Object.keys(names), ...active].map(baseRef);
+export const listKept = ({ modes, names, colors, active }: State): string[] => {
+	const refs = [...[modes, names, colors].flatMap((kept) => Object.keys(kept)), ...active].map(
+		baseRef,
+	);
 
 	return [...new Set(refs)].filter((ref) => machineOf(ref) === null && !isSetupRef(ref));
 };
