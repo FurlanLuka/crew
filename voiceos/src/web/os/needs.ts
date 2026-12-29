@@ -10,7 +10,14 @@ import type {
 	ApiWorkstream,
 } from '../../api/schema.js';
 import { baseRef, taskNumberOf } from '../../shared/machine-ref.js';
-import { crashOf, isOffline, isTaskNeedingYou, openQuestionOf } from '../../api/needs.js';
+import {
+	answerRefOf,
+	crashOf,
+	isOffline,
+	isTaskNeedingYou,
+	listHandedRefs,
+	openQuestionOf,
+} from '../../api/needs.js';
 import { ASK_KIND_WORDS, askTitle, clip } from './look.js';
 import type { SessionScreen } from './nav.js';
 
@@ -51,7 +58,7 @@ export const listNeeds = ({
 	machines,
 }: NeedsParams): NeedRow[] => {
 	const fromAsks = asks.map((ask): NeedRow => {
-		const ref = ask.kind === 'secret' ? ask.to : ask.ref;
+		const ref = answerRefOf(ask);
 
 		return {
 			id: `ask:${ask.id}`,
@@ -84,7 +91,7 @@ export const listNeeds = ({
 			}),
 		),
 	);
-	const handed = new Set(tasks.filter((task) => task.isHanded).map((task) => task.ref));
+	const handed = listHandedRefs(tasks);
 	// It stopped by itself and stays so until someone restarts it; a task handed over waits on no one.
 	const fromCrashes = sessions.flatMap((session): NeedRow[] => {
 		const isQuiet = isOffline(machines, session.machine) || handed.has(session.ref);

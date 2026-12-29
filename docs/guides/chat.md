@@ -826,7 +826,8 @@ You're told when a session:
 It rings for what comes up after you turn it on; **Send a test** checks it now. **Also when a session
 finishes** adds the replies to your messages that end with nothing to answer; it rings even if you read
 that reply on the computer, unless you wrote back. Tapping the notification opens that session; when
-several wait at once, one notification counts them and opens Home.
+several wait at once, one notification counts them and opens Home. If the session is gone by the time you
+tap, crew opens anyway and says what became of it.
 
 A notification goes out about five seconds after a session starts waiting, so one you answer at once
 never rings. While crew is on a screen somewhere it waits a minute, and a phone that has crew open isn't
@@ -957,7 +958,7 @@ workstreams and workspaces are projects.
 | `~/.crew/voiceos/machines.json` | The other machines. |
 | `~/.crew/voiceos/discord.json`, `~/.config/crew-voiceos/discord.key` | Where Discord messages go, and the bot's token. |
 | `~/.crew/voiceos/phones.json` | Your phones, each with a hash of its key (the key itself is only in the phone's link). |
-| `~/.config/crew-voiceos/push.json` | The phones that get notifications: where to send them, crew's signing keys, and what was already told (0600). Deleting it and restarting turns them off until crew is next opened on each phone. |
+| `~/.config/crew-voiceos/push.json` | The phones that get notifications: where to send them, crew's signing keys, and what was already told (0600). Deleting it and restarting turns them off until crew is next opened on each phone. `crew uninstall --purge` removes it. |
 | `~/.crew/voiceos/phones-seen.json` | When crew last saw each phone, and what kind it is. |
 | `~/.crew/voiceos/tailscale.json` | Where crew is on your tailnet, while `crew server tailscale serve` shares it. |
 | `~/.crew/voiceos/logs/voiceos.log` | The log, rotated into `.1` … `.5` (`crew server logs`). |

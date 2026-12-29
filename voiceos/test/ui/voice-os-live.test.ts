@@ -118,6 +118,7 @@ describe('voice on as the tab opens', () => {
 					const streams: MediaStream[] = [];
 
 					Object.assign(window, { micStreams: streams });
+
 					navigator.mediaDevices.getUserMedia = async (asked) => {
 						const stream = await real(asked);
 

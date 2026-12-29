@@ -7,6 +7,7 @@ import { toFailure } from '../os/client.js';
 import { isStandalone } from '../os/use-install.js';
 import { readPlatform } from '../phone.js';
 import { type BrowserFacts, keyOf } from './notification-state.js';
+import { within } from './within.js';
 
 const WORKER = '/push-worker.js';
 const WISH = 'crew.notifications';
@@ -114,6 +115,9 @@ const keepWish = (key: string, wish: Wish): void => {
 	}
 };
 
+// What was last pressed on this device, which only a phone's own link can: null for never.
+export const readWish = (): Wish | null => readKept(WISH);
+
 const tellCrew = async (push: ApiPush, signal: AbortSignal): Promise<ApiPush> => {
 	const subscription = await subscribe(push, signal);
 
@@ -138,22 +142,7 @@ let last: Promise<unknown> = Promise.resolve();
 // One change of the two halves at a time: a mend under way would undo a press. One given up on changes
 // nothing more, whenever the browser answers it: the signal says so.
 const inTurn = <T>(act: (signal: AbortSignal) => Promise<T>): Promise<T> => {
-	const run = () => {
-		const givenUp = new AbortController();
-
-		return Promise.race([
-			act(givenUp.signal),
-			new Promise<never>((_resolve, reject) => {
-				setTimeout(() => {
-					const error = new Error('took too long');
-
-					givenUp.abort(error);
-					reject(error);
-				}, TURN_MS);
-			}),
-		]);
-	};
-
+	const run = () => within(TURN_MS, act);
 	const turn = last.then(run, run);
 
 	last = turn;
@@ -192,18 +181,9 @@ const dropSubscription = async (signal: AbortSignal): Promise<void> => {
 // With either half gone nothing rings any more: a phone out of crew's reach can still turn them off. The
 // half left over goes when crew is next opened.
 const takeAway = async (signal: AbortSignal): Promise<void> => {
-	const late = new AbortController();
-	const stop = () => late.abort(new Error('took too long'));
-	const isLate = new Promise<never>((_resolve, reject) => {
-		late.signal.addEventListener('abort', () => reject(late.signal.reason));
-	});
-
-	signal.addEventListener('abort', stop);
-	setTimeout(stop, HALF_MS);
-
 	const [crews, browsers] = await Promise.allSettled([
-		ask(pushSchema, 'DELETE', { signal: late.signal }),
-		Promise.race([dropSubscription(late.signal), isLate]),
+		within(HALF_MS, (late) => ask(pushSchema, 'DELETE', { signal: late }), signal),
+		within(HALF_MS, dropSubscription, signal),
 	]);
 
 	if (crews.status === 'rejected' && browsers.status === 'rejected') {
@@ -249,7 +229,7 @@ const mend = async (signal: AbortSignal): Promise<ApiPush> => {
 		return push;
 	}
 
-	const wish = readKept(WISH);
+	const wish = readWish();
 	const isLeft = push.mine !== null || (await findSubscription()) !== null;
 
 	if (wish === 'off') {

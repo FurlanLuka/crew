@@ -12,6 +12,7 @@ import {
 	type Alert,
 	listForPhone,
 	listOfSameSessions,
+	listReached,
 	settle,
 	track,
 	type Tracked,
@@ -113,7 +114,11 @@ export const createPush = ({
 		...(fetch ? { fetch } : {}),
 	});
 
-	let tracked: Tracked = { waiting: new Map(), told: new Set(store.told) };
+	let tracked: Tracked = {
+		waiting: new Map(),
+		told: new Set(store.told),
+		earlier: new Map(Object.entries(store.reached).map(([id, phones]) => [id, new Set(phones)])),
+	};
 	// The last turn of each session that ended with nothing to answer.
 	let finishedTurns: Alert[] = [];
 	let before = readState();
@@ -156,8 +161,10 @@ export const createPush = ({
 		tracked = settle(tracked, store.list());
 		const told = [...tracked.told];
 
-		if (told.join('\n') !== store.told.join('\n')) {
-			keep(() => store.setTold(told));
+		const reached = listReached(tracked);
+
+		if (JSON.stringify([told, reached]) !== JSON.stringify([store.told, store.reached])) {
+			keep(() => store.setTold(told, reached));
 		}
 	};
 

@@ -1,7 +1,8 @@
-// On the app saved to a phone, until they are on or it is waved away: one quiet line on Home that turns
-// notifications on. Settings has the rest.
+// On the app saved to a phone, until they are turned on or off once, or it is waved away: one quiet line
+// on Home that turns notifications on. Settings has the rest.
 import { useState } from 'react';
 import type { NotificationState } from '../push/notification-state.js';
+import { readWish } from '../push/notifications.js';
 import { useNotifications } from '../push/use-notifications.js';
 import { useOsActions } from './os-context.js';
 import { useDismissed } from './use-dismissed.js';
@@ -15,15 +16,18 @@ const AFTER: Partial<Record<NotificationState, string>> = {
 export const NotificationsLine = () => {
 	const { isPhoneKey } = useOsActions();
 	const [isDismissed, dismiss] = useDismissed('crew.notificationsHintDismissed');
+	// Turned off in Settings: that was the answer.
+	const [isDeclined] = useState(() => readWish() === 'off');
+	const isHidden = isDismissed || isDeclined;
 	// What pressing it here came to is said, not only what was already so.
 	const [isPressed, setIsPressed] = useState(false);
 	const { state, isBusy, line, turnOn } = useNotifications(
-		isPhoneKey && !isDismissed && isStandalone(),
+		isPhoneKey && !isHidden && isStandalone(),
 	);
 
 	const after = isPressed && state ? AFTER[state] : undefined;
 
-	if (isDismissed || (state !== 'off' && !after)) {
+	if (isHidden || (state !== 'off' && !after)) {
 		return null;
 	}
 

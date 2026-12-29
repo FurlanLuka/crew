@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'bun:test';
+import type { Screen } from './nav.js';
+import { summary, task } from './spec-fixtures.js';
+import { readAddress } from './use-address.js';
+
+const REF = 'store-front/main';
+
+const read = (address: Screen | null, patch: Partial<Parameters<typeof readAddress>[0]> = {}) =>
+	readAddress({ address, sessions: [summary(REF)], tasks: [], gone: [], isLate: false, ...patch });
+
+const at = (ref: string): Screen => ({ kind: 'session', ref });
+
+describe('readAddress', () => {
+	it.each<[string, Screen | null]>([
+		['none', null],
+		['no session', { kind: 'home' }],
+		['a listed one', at(REF)],
+		['Setup, listed or not', at('setup')],
+	])('%s → opened at once', (_name, address) => expect(read(address)).toEqual({ kind: 'open' }));
+
+	it('not listed → waited for, until it is, or for long enough', () => {
+		const address = at('vm1:signals/main');
+
+		expect(read(address)).toEqual({ kind: 'waiting' });
+		expect(read(address, { sessions: [summary('vm1:signals/main')] })).toEqual({ kind: 'open' });
+		expect(read(address, { isLate: true })).toMatchObject({
+			words: expect.stringContaining('may be out of reach'),
+		});
+	});
+
+	it('removed, or called something else now → said, a task by its workstream', () => {
+		const gone = (movedTo: string | null) => ({ gone: [{ ref: 'a/old', movedTo }] });
+
+		expect(read(at('a/old'), gone(null))).toMatchObject({ words: 'a/old is no longer in crew.' });
+		expect(read(at('a/old#2'), gone('a/new'))).toMatchObject({
+			words: 'a/old is called a/new now. Open it from Sessions.',
+		});
+	});
+
+	it('a task closed since → said at once', () => {
+		const closed = { tasks: [task(1, { isClosed: true })] };
+
+		expect(read(at(`${REF}#1`), closed)).toMatchObject({ words: `Task ${REF}#1 is closed.` });
+		expect(read(at(`${REF}#2`), closed)).toMatchObject({
+			words: `Task ${REF}#2 is no longer in crew.`,
+		});
+	});
+});

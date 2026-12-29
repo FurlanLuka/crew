@@ -9,7 +9,13 @@ import type {
 	ApiStreamItem,
 	ApiTask,
 } from '../../api/schema.js';
-import { crashOf, isMeantToRun, isOffline, isTaskNeedingYou } from '../../api/needs.js';
+import {
+	crashOf,
+	isMeantToRun,
+	isOffline,
+	isTaskNeedingYou,
+	openQuestionOf,
+} from '../../api/needs.js';
 import { taskNumberOf } from '../../shared/machine-ref.js';
 import { TASK_STATUS_LABELS } from '../../shared/tasks.js';
 import { describeConfirm } from '../prompts.js';
@@ -64,7 +70,7 @@ export const lookOfSession = ({ session, denials, asks, isOffline }: LookParams)
 		return { tone: 'needs', state: 'Claude stopped' };
 	}
 
-	if (session.status === 'blocked' || session.needsUser) {
+	if (session.status === 'blocked' || openQuestionOf(session) !== null) {
 		return { tone: 'needs', state: 'Needs you' };
 	}
 

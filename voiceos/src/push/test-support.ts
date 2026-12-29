@@ -31,6 +31,7 @@ export interface Sent {
 	headers: Headers;
 	body: Uint8Array<ArrayBuffer>;
 	redirect: RequestRedirect | undefined;
+	signal: AbortSignal | null | undefined;
 }
 
 export const fakePhone = (endpoint = 'https://web.push.apple.com/abc') => {
@@ -104,6 +105,7 @@ export const fakePushService = () => {
 				headers: new Headers(init.headers),
 				body: init.body as Uint8Array<ArrayBuffer>,
 				redirect: init.redirect,
+				signal: init.signal,
 			});
 
 			const waited = held;

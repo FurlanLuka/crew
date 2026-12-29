@@ -13,6 +13,7 @@ import { SetupRow } from '../first-run/SetupRow.js';
 import { type FirstRun, useFirstRun } from '../first-run/use-first-run.js';
 import { useSetup } from '../first-run/use-setup.js';
 import { isPhonePath, shouldShowInstall } from '../phone.js';
+import { readWish } from '../push/notifications.js';
 import { useNotificationUpkeep } from '../push/use-notifications.js';
 import { useIsSmall } from '../small-screen.js';
 import { type ApiRequest, describeRefusal } from './adapt.js';
@@ -37,6 +38,7 @@ import { OsToasts } from './OsToasts.js';
 import { OsTopBar } from './OsTopBar.js';
 import { OsWorkspace } from './OsWorkspace.js';
 import { PaneView } from './PaneView.js';
+import { useAddress } from './use-address.js';
 import { useBack } from './use-back.js';
 import { isStandalone, readInstallDismissed } from './use-install.js';
 import { useCloseRemoved, withoutRemoved } from './use-close-removed.js';
@@ -168,6 +170,15 @@ const OsShell = ({ initial }: OsShellProps) => {
 	}, [act, toast, isSmall, read, isOutdated, refreshKeys, firstRun.restart]);
 
 	if (status === 'unauthorized') {
+		// A phone revoked since: it has no terminal, and a notification still on it opens this.
+		if (isStandalone() || readWish() !== null) {
+			return (
+				<Card title="This phone is signed out of crew">
+					<p>On the computer, make a new code in Settings → Phone and tablet, and open it here.</p>
+				</Card>
+			);
+		}
+
 		return (
 			<Card title="Open crew from a terminal">
 				<p>
@@ -242,7 +253,7 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 	const isOnCrew = centre !== undefined && isCrewGroup(centre);
 	const pendingLabel = view?.pendingLabel ?? null;
 
-	useOpening({ main, address, isSettingUp: setup.info.isOn });
+	useOpening({ main, address: useAddress(address), isSettingUp: setup.info.isOn });
 	useOpenStarted(main);
 
 	const { target, back } = useBack({ centre, main });

@@ -3,6 +3,7 @@ import {
 	type Alert,
 	isDue,
 	listForPhone,
+	listReached,
 	LOOKING_MS,
 	planForPhone,
 	SETTLE_MS,
@@ -16,7 +17,7 @@ const ask: Alert = { id: 'ask:1', ref: REF, kind: 'permission' };
 const denial: Alert = { id: `denial:${REF}:1`, ref: REF, kind: 'blocked' };
 const task: Alert = { id: 'task:a#1', ref: 'a#1', kind: 'task' };
 
-const EMPTY: Tracked = { waiting: new Map(), told: new Set() };
+const EMPTY: Tracked = { waiting: new Map(), told: new Set(), earlier: new Map() };
 
 const step = (
 	tracked: Tracked,
@@ -51,7 +52,7 @@ describe('track', () => {
 	});
 
 	it('told, then hidden behind another and back → not told again', () => {
-		const told: Tracked = { waiting: new Map(), told: new Set([denial.id]) };
+		const told: Tracked = { waiting: new Map(), told: new Set([denial.id]), earlier: new Map() };
 		const hidden = step(told, { alerts: [ask, denial] });
 
 		expect(waitingOf(hidden)).toEqual([['ask:1', 0]]);
@@ -59,7 +60,7 @@ describe('track', () => {
 	});
 
 	it('told, and seen at work since → new when it needs you again', () => {
-		const told: Tracked = { waiting: new Map(), told: new Set([task.id]) };
+		const told: Tracked = { waiting: new Map(), told: new Set([task.id]), earlier: new Map() };
 		const working = step(told, { alerts: [], again: [task.id] });
 
 		expect(working.told.has(task.id)).toBe(false);
@@ -84,7 +85,7 @@ describe('track', () => {
 
 	it('told ids → the newest 500 kept, and any still open however old', () => {
 		const told = new Set(['ask:1', ...Array.from({ length: 600 }, (_, index) => `old:${index}`)]);
-		const next = step({ waiting: new Map(), told }, { alerts: [ask] }).told;
+		const next = step({ ...EMPTY, told }, { alerts: [ask] }).told;
 
 		expect(next.size).toBe(501);
 		expect(next.has('old:599')).toBe(true);
@@ -188,4 +189,36 @@ describe('planForPhone', () => {
 	] as const)('crew %s → %s', (_name, lastLook, plan) =>
 		expect(planForPhone({ since: 1000, lastLook })).toBe(plan),
 	);
+});
+
+describe('listReached', () => {
+	it('one phone rang, another still to hear of it → kept over a restart, for that phone alone', () => {
+		const phones = ['p1', 'p2'].map((phoneId) => ({ phoneId, wantsFinished: true }));
+		const finished: Alert = { id: 'finished:1', ref: 'b/main', kind: 'finished' };
+		const before = step(EMPTY, { alerts: [ask, finished] });
+
+		for (const each of before.waiting.values()) {
+			each.reached.add('p1');
+		}
+
+		// No restart lists a finished turn again.
+		expect(listReached(settle(before, phones))).toEqual({ 'ask:1': ['p1'] });
+
+		const restarted: Tracked = { ...EMPTY, earlier: new Map([['ask:1', new Set(['p1'])]]) };
+		// Its machine is not back yet: nothing is forgotten meanwhile.
+		const unlisted = step(restarted, { alerts: [] });
+
+		expect(listReached(unlisted)).toEqual({ 'ask:1': ['p1'] });
+
+		const back = step(unlisted, { alerts: [ask] });
+
+		expect([...(back.waiting.get('ask:1')?.reached ?? [])]).toEqual(['p1']);
+		expect(back.earlier.size).toBe(0);
+	});
+
+	it('it can need the developer again → what was heard before counts no more', () => {
+		const restarted: Tracked = { ...EMPTY, earlier: new Map([[task.id, new Set(['p1'])]]) };
+
+		expect(step(restarted, { alerts: [], again: [task.id] }).earlier.size).toBe(0);
+	});
 });

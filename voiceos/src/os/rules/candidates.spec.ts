@@ -70,6 +70,7 @@ describe('candidatesOf', () => {
 		const totals = { tool: 'task', args: { ref: 'store-front/main#7' } };
 		const main = 'main';
 		const side = 'side';
+
 		/** Whether a near-tie between this action and going back to the card is one request */
 		const isOne = (spec: Parameters<typeof actionSpec>[0], from: string | null) => {
 			const action = actionSpec({ id: 'open', ...totals, ...spec });

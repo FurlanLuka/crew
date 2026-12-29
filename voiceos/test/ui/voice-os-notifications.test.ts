@@ -4,13 +4,15 @@
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import type { BrowserContext, Page } from 'playwright';
 import { fakePhone } from '../../src/push/test-support.js';
+import { chatSessionPath } from '../../src/shared/chat-path.js';
 import { permissionAsk } from '../support/reduce.js';
 import { PAGE_PHONE_KEY, PAGE_TOKEN } from './page-server.js';
-import { SIGNALS } from './os-seed.js';
+import { FRONT, SIGNALS } from './os-seed.js';
 import {
 	bigCard,
 	h,
 	open,
+	openQuiet,
 	registerHarness,
 	sideCard,
 	useFreshServer,
@@ -25,6 +27,7 @@ registerHarness();
 const IPHONE =
 	'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const HOME = 'things need you';
+const PHONE = { width: 390, height: 844 };
 
 interface PhoneOptions {
 	isInstalled?: boolean;
@@ -296,7 +299,7 @@ describe('Settings on the phone', () => {
 
 	it.each<[string, PhoneOptions, string]>([
 		['insecure', { isSecure: false }, 'need a secure (https) address'],
-		['needs_install', { isInstalled: false }, 'Save crew to your home screen first'],
+		['needs_install', { isInstalled: false }, 'saved to the home screen'],
 		['unsupported', { hasPush: false }, 'needs iOS 16.4 or later'],
 	])('%s → why, and no button', async (state, options, words) => {
 		const { context, page, item } = await openSettings(options);
@@ -501,8 +504,10 @@ describe('a session asks', () => {
 		const last = said();
 
 		await page.clock.runFor(60_000);
-		await page.evaluate(() => undefined);
-		expect(said()).toBe(last);
+		// Its own frame comes after any the minute sent: one more, and no other.
+		await look(page, 'visible');
+		await waitUntil(isOnScreen);
+		expect(said()).toBe(last + 1);
 		await context.close();
 	});
 
@@ -829,15 +834,21 @@ describe('one half lost, then crew opened again', () => {
 		'turned off out of crew’s reach, %s → off here at once, there when it is back',
 		async (_name, isRefused) => {
 			const { context, page, item } = await turnOnInSettings();
+			let isAsked = false;
 
 			await page.route('**/api/v1/push', (route) => {
 				if (route.request().method() !== 'DELETE') {
 					return route.fallback();
 				}
 
+				isAsked = true;
+
 				return isRefused ? route.abort() : undefined;
 			});
+			await page.clock.install();
 			await item.getByRole('button', { name: 'Turn off' }).click();
+			await waitUntil(() => isAsked);
+			await page.clock.runFor(5_500);
 			await stateIs(page, 'off');
 			expect(await subscribedWith(page)).toBeNull();
 			expect(await has()).toBe(true);
@@ -850,12 +861,123 @@ describe('one half lost, then crew opened again', () => {
 		},
 	);
 
+	it('turned off with neither half to be had → still on, and said; off when it can be', async () => {
+		const { context, page, item } = await turnOnInSettings();
+
+		await page.evaluate(() => localStorage.setItem('test.isStuck', '1'));
+		await page.route('**/api/v1/push', (route) =>
+			route.request().method() === 'DELETE' ? route.abort() : route.fallback(),
+		);
+		await item.getByRole('button', { name: 'Turn off' }).click();
+		await item.getByRole('status').waitFor();
+		await stateIs(page, 'on');
+
+		await page.evaluate(() => localStorage.removeItem('test.isStuck'));
+		await page.unroute('**/api/v1/push');
+		await page.reload();
+		await stateIs(page, 'off');
+		expect(await has()).toBe(false);
+		await context.close();
+	});
+
+	it('crew out of reach when the card opens → a way to try again', async () => {
+		const { context, page, item } = await turnOnInSettings();
+
+		await page.route('**/api/v1/push', (route) => route.abort());
+		await page.reload();
+		await item.getByRole('button', { name: 'Try again' }).waitFor();
+		await page.unroute('**/api/v1/push');
+		await item.getByRole('button', { name: 'Try again' }).click();
+		await stateIs(page, 'on');
+		expect(await item.getByRole('button', { name: 'Try again' }).count()).toBe(0);
+		await context.close();
+	});
+
+	it('turned off → Home does not ask again', async () => {
+		const { context, page, item } = await turnOnInSettings();
+
+		await item.getByRole('button', { name: 'Turn off' }).click();
+		await stateIs(page, 'off');
+		await page.goto(h.server.url('/chat/home'));
+		await page.reload({ waitUntil: 'networkidle' });
+		await waitForTitle(page, HOME);
+		expect(await page.locator('.os-hint-line', { hasText: 'Want to know' }).count()).toBe(0);
+		await context.close();
+	});
+
+	it('removed from crew, then a notification tapped → what to do on the computer, no terminal', async () => {
+		const { context, page } = await turnOnInSettings();
+
+		await context.clearCookies();
+		await page.goto(h.server.url(`/chat/session/${SIGNALS}`));
+		await page.getByText('This phone is signed out of crew').waitFor();
+		expect(await page.getByText('in a terminal').count()).toBe(0);
+		await context.close();
+	});
+
 	it('never on → nothing is asked or subscribed', async () => {
 		const { context, page } = await openSettings();
 
 		await stateIs(page, 'off');
 		expect(await subscribedWith(page)).toBeNull();
 		expect(await page.evaluate(() => Notification.permission)).toBe('default');
+		await context.close();
+	});
+});
+
+describe('tapped for a session that is gone', () => {
+	useFreshServer('test');
+
+	const listWithout = (gone: string) => {
+		const { order, sessions } = h.server.store.state;
+
+		h.server.store.dispatch({
+			type: 'worktrees',
+			worktrees: order.flatMap((ref) => {
+				const session = sessions[ref];
+
+				return session && ref !== gone ? [session] : [];
+			}),
+		});
+	};
+
+	const CLOSED = `${FRONT}#1`;
+
+	it('removed since, crew closed → Home, and why', async () => {
+		h.server.store.dispatch({ type: 'worker_exited', ref: FRONT, error: null });
+		listWithout(FRONT);
+		await h.server.crew.runCrew('local', { type: 'rm_workstream', ref: FRONT, confirm: true });
+
+		const { context, page } = await openQuiet(`/chat/session/${FRONT}`, PHONE);
+
+		await page.getByText(`${FRONT} is no longer in crew.`).waitFor();
+		await waitForTitle(page, 'need');
+		await shoot(page, 'Notifications-gone');
+		await context.close();
+	});
+
+	it('a task closed since, crew open → the card stays, and why', async () => {
+		const { context, page } = await openPhone(`/chat/session/${SIGNALS}`);
+
+		await waitForTitle(page, 'signals');
+		await page.goto(h.server.url(chatSessionPath(CLOSED)));
+		await page.getByText(`Task ${CLOSED} is closed.`).waitFor();
+		await waitForTitle(page, 'signals');
+		await context.close();
+	});
+
+	it('not listed yet, as crew starts → opened once it is', async () => {
+		const { order, sessions } = h.server.store.state;
+		const all = order.flatMap((ref) => sessions[ref] ?? []);
+
+		h.server.store.dispatch({ type: 'worker_exited', ref: FRONT, error: null });
+		listWithout(FRONT);
+
+		const { context, page } = await openQuiet(`/chat/session/${FRONT}`, PHONE);
+
+		await page.getByText('Opening…').waitFor();
+		h.server.store.dispatch({ type: 'worktrees', worktrees: all });
+		await waitForTitle(page, 'store-front');
 		await context.close();
 	});
 });

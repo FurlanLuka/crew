@@ -33,6 +33,8 @@ export interface Tracked {
 	// Most pressing first.
 	waiting: Map<string, Waiting>;
 	told: Set<string>;
+	// Before a restart: the phones done with a need others had still to hear of, until it is listed again.
+	earlier: Map<string, Set<string>>;
 }
 
 export interface PushPhone {
@@ -54,6 +56,7 @@ export const track = ({ tracked, alerts, canNeedAgain, now }: TrackParams): Trac
 	const waiting = new Map<string, Waiting>();
 	// Sessions whose question was told and is still open.
 	const asked = new Set<string>();
+	const earlier = new Map([...tracked.earlier].filter(([id]) => !canNeedAgain(id)));
 
 	for (const alert of alerts) {
 		// A task that asked is marked as waiting a while after: the same matter, not a second one.
@@ -72,9 +75,11 @@ export const track = ({ tracked, alerts, canNeedAgain, now }: TrackParams): Trac
 		const kept = tracked.waiting.get(alert.id) ?? {
 			alert,
 			since: now,
-			reached: new Set(),
+			reached: new Set(earlier.get(alert.id)),
 			joined: new Set(),
 		};
+
+		earlier.delete(alert.id);
 
 		// The computer's clock may be set back: it would wait until the old time came round again.
 		kept.since = Math.min(kept.since, now);
@@ -90,7 +95,11 @@ export const track = ({ tracked, alerts, canNeedAgain, now }: TrackParams): Trac
 	const open = new Set(alerts.map(({ id }) => id));
 	const past = [...told].filter((id) => !open.has(id)).slice(-TOLD_KEPT);
 
-	return { waiting, told: new Set([...past, ...[...told].filter((id) => open.has(id))]) };
+	return {
+		waiting,
+		told: new Set([...past, ...[...told].filter((id) => open.has(id))]),
+		earlier: new Map([...earlier].filter(([id]) => !told.has(id)).slice(-TOLD_KEPT)),
+	};
 };
 
 const isFor = (
@@ -100,14 +109,30 @@ const isFor = (
 	!reached.has(phoneId) && !joined.has(phoneId) && (alert.kind !== 'finished' || wantsFinished);
 
 // Told once no phone is left to hear of it, so at once while none is subscribed.
-export const settle = ({ waiting, told }: Tracked, phones: PushPhone[]): Tracked => {
+export const settle = ({ waiting, told, earlier }: Tracked, phones: PushPhone[]): Tracked => {
 	const isLeft = (each: Waiting) => phones.some((phone) => isFor(each, phone));
 
 	return {
 		waiting: new Map([...waiting].filter(([, each]) => isLeft(each))),
 		told: new Set([...told, ...[...waiting].flatMap(([id, each]) => (isLeft(each) ? [] : [id]))]),
+		earlier,
 	};
 };
+
+// What a restart must not forget: the phones done with a need that others still wait for. A finished
+// turn is not among them, since no restart lists it again.
+export const listReached = ({ waiting, earlier }: Tracked): Record<string, string[]> =>
+	Object.fromEntries(
+		[
+			...[...earlier].map(([id, phones]): [string, string[]] => [id, [...phones]]),
+			...[...waiting.values()]
+				.filter(({ alert }) => alert.kind !== 'finished')
+				.map(({ alert, reached, joined }): [string, string[]] => [
+					alert.id,
+					[...reached, ...joined],
+				]),
+		].filter(([, phones]) => phones.length > 0),
+	);
 
 interface DueParams {
 	since: number;

@@ -83,6 +83,7 @@ export const startMic = async ({ onChunk, onEnded }: MicHandlers): Promise<Mic> 
 	source.connect(node);
 
 	const [track] = stream.getAudioTracks();
+
 	const resume = () => {
 		// Refused only when closed, which nobody is waiting on
 		context.resume().catch(() => undefined);

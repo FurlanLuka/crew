@@ -7,8 +7,6 @@ import { createLogger } from '../log.js';
 import { LOCAL_MACHINE, SETUP_REF } from '../shared/machine-ref.js';
 import type { RunSetupCommand } from '../crew/api.js';
 import type { OpenRefusal, Os } from '../os/os.js';
-import { type BucketRule, RateLimiter } from '../os/rate-limit.js';
-import type { Push } from '../push/push-service.js';
 import type { Store } from '../state/store.js';
 import {
 	planAllowDenial,
@@ -31,6 +29,7 @@ import {
 import type { FirstRun } from '../memory/first-run.js';
 import { writePageLog } from './page-log.js';
 import { readDevLogs } from './dev-logs.js';
+import { createPushRoutes, type PushRoutes } from './push-routes.js';
 import { createEventHub, type StreamCaller, type StreamServer } from './event-stream.js';
 import {
 	planGroupCreate,
@@ -84,8 +83,6 @@ import {
 	nameBodySchema,
 	noticeDismissBodySchema,
 	pageLogBodySchema,
-	pushSettingsBodySchema,
-	pushSubscribeBodySchema,
 	reloadBodySchema,
 	sendBodySchema,
 	startSessionBodySchema,
@@ -100,7 +97,6 @@ import {
 	type ApiErrorCode,
 	type ApiOsConfig,
 	type ApiOsSession,
-	type ApiPush,
 	type ApiStartedSession,
 } from './schema.js';
 
@@ -171,26 +167,6 @@ export interface CreateChatApiOptions {
 }
 
 export type OsRoutes = Pick<Os, 'readConfig' | 'openSession' | 'hasSession'>;
-
-export type PushRoutes = Pick<
-	Push,
-	| 'publicKey'
-	| 'listPhones'
-	| 'read'
-	| 'subscribe'
-	| 'setWantsFinished'
-	| 'unsubscribe'
-	| 'sendTest'
->;
-
-const PUSH_LIMITS: Record<'test', BucketRule> = { test: { capacity: 5, refillMs: 10_000 } };
-
-// Where a phone's browser takes a subscription at all: HTTPS, or this machine itself.
-const isSecureOrigin = (origin: string): boolean => {
-	const { protocol, hostname } = new URL(origin);
-
-	return protocol === 'https:' || hostname === 'localhost' || hostname === '127.0.0.1';
-};
 
 const OPEN_REFUSALS: Record<OpenRefusal, { code: ApiErrorCode; message: string }> = {
 	RATE_LIMITED: { code: 'RATE_LIMITED', message: 'Too many new sessions; try again in a moment.' },
@@ -274,41 +250,6 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		}
 
 		return options.os;
-	};
-
-	const pushLimiter = new RateLimiter({ rules: PUSH_LIMITS });
-
-	const requirePush = (): PushRoutes => {
-		if (!options.push) {
-			throw new ApiFailure('UNAVAILABLE', 'notifications are not available here');
-		}
-
-		return options.push;
-	};
-
-	// Only a phone gets them, and each turns on only its own.
-	const requirePhone = ({ phoneId }: ApiCaller): string => {
-		if (!phoneId) {
-			throw new ApiFailure('UNAVAILABLE', 'Notifications are turned on from the phone itself.');
-		}
-
-		return phoneId;
-	};
-
-	const notSubscribed = (): ApiFailure =>
-		new ApiFailure('NOT_FOUND', 'This phone gets no notifications.');
-
-	const readPush = ({ phoneId }: ApiCaller): Response => {
-		const push = requirePush();
-
-		return Response.json(
-			{
-				publicKey: push.publicKey,
-				mine: phoneId ? push.read(phoneId) : null,
-				phones: phoneId ? [] : push.listPhones(),
-			} satisfies ApiPush,
-			{ headers: { 'cache-control': 'no-store' } },
-		);
 	};
 
 	// Never shown on a phone, so never begun or ended by one.
@@ -766,90 +707,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			run: ({ params }) =>
 				apply(planDevFix(store.state, params[0] ?? '', readServerName(params[1] ?? ''))),
 		},
-		{ method: 'GET', pattern: ['push'], run: ({ caller }) => readPush(caller) },
-		{
-			method: 'POST',
-			pattern: ['push'],
-			run: async ({ request, caller }) => {
-				const phoneId = requirePhone(caller);
-				const push = requirePush();
-				// A tap opens crew at this address, so it is checked for a bearer caller too.
-				const origin = request.headers.get('origin') ?? '';
-
-				if (!options.readOrigins().includes(origin) || !isSecureOrigin(origin)) {
-					throw new ApiFailure(
-						'ORIGIN_NOT_ALLOWED',
-						'Notifications need a secure address of crew.',
-					);
-				}
-
-				const body = await readBody(request, pushSubscribeBodySchema);
-				const refusal = push.subscribe(phoneId, { ...body, origin });
-
-				if (refusal) {
-					throw new ApiFailure(
-						'INVALID_BODY',
-						refusal === 'BAD_ENDPOINT'
-							? "crew does not know this browser's push service."
-							: 'These are not the keys of a push subscription.',
-					);
-				}
-
-				return readPush(caller);
-			},
-		},
-		{
-			method: 'POST',
-			pattern: ['push', 'settings'],
-			run: async ({ request, caller }) => {
-				const phoneId = requirePhone(caller);
-				const { wantsFinished } = await readBody(request, pushSettingsBodySchema);
-
-				if (!requirePush().setWantsFinished(phoneId, wantsFinished)) {
-					throw notSubscribed();
-				}
-
-				return readPush(caller);
-			},
-		},
-		{
-			method: 'POST',
-			pattern: ['push', 'test'],
-			run: async ({ caller }) => {
-				const phoneId = requirePhone(caller);
-				const push = requirePush();
-
-				if (!pushLimiter.allow('test', phoneId)) {
-					throw new ApiFailure('RATE_LIMITED', 'Too many tests; try again in a moment.');
-				}
-
-				const outcome = await push.sendTest(phoneId);
-
-				if (outcome === null) {
-					throw notSubscribed();
-				}
-
-				if (outcome !== 'sent') {
-					throw new ApiFailure(
-						'UNAVAILABLE',
-						outcome === 'retry'
-							? "crew couldn't get the test to this phone's push service. Check that the computer is online, then try again."
-							: "The test didn't get through. Turn notifications off and on, then try again.",
-					);
-				}
-
-				return Response.json({ ok: true });
-			},
-		},
-		{
-			method: 'DELETE',
-			pattern: ['push'],
-			run: ({ caller }) => {
-				requirePush().unsubscribe(requirePhone(caller));
-
-				return readPush(caller);
-			},
-		},
+		...createPushRoutes({ push: options.push, readOrigins: options.readOrigins }),
 		{ method: 'GET', pattern: ['events'], run: openStream },
 	];
 

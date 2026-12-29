@@ -53,6 +53,8 @@ const JWT_RENEW_MS = JWT_LIFE_MS / 2;
 // Refused for its signature, it is made anew this seldom.
 const JWT_RESIGN_MS = 60 * 60 * 1000;
 const SEND_TIMEOUT_MS = 10_000;
+// However long a push service asks to be left alone, it is tried again this often.
+const MAX_REST_MS = 60 * 60 * 1000;
 const RECORD_SIZE = 4096;
 const POINT_BYTES = 65;
 const AUTH_BYTES = 16;
@@ -191,6 +193,7 @@ interface CreatePushSenderParams {
 	vapid: VapidKeys;
 	fetch?: Fetch;
 	now?: () => number;
+	timeoutMs?: number;
 }
 
 export type SendPush = (request: PushRequest) => Promise<PushOutcome>;
@@ -210,6 +213,14 @@ const describeError = (error: unknown): string => {
 		: error.name;
 };
 
+// Retry-After, in seconds or as a date; 0 with none that can be read.
+export const readRest = (header: string | null, now: number): number => {
+	const text = header?.trim() ?? '';
+	const ms = /^\d+$/.test(text) ? Number(text) * 1000 : Date.parse(text) - now;
+
+	return ms > 0 ? Math.min(ms, MAX_REST_MS) : 0;
+};
+
 export const readOutcome = (status: number): PushOutcome => {
 	if (status >= 200 && status < 300) {
 		return 'sent';
@@ -227,9 +238,20 @@ export const createPushSender = ({
 	vapid,
 	fetch: post = fetch,
 	now = Date.now,
+	timeoutMs = SEND_TIMEOUT_MS,
 }: CreatePushSenderParams): SendPush => {
 	const privateKey = createPrivateKey(vapid.privateKey);
 	const signed = new Map<string, { header: string; at: number }>();
+	// The push services that asked to be left alone, for every phone of theirs.
+	const resting = new Map<string, { at: number; ms: number }>();
+
+	const isResting = (audience: string): boolean => {
+		const rest = resting.get(audience);
+		const passed = rest ? now() - rest.at : 0;
+
+		// Below 0 the clock was set back.
+		return rest !== undefined && passed >= 0 && passed < rest.ms;
+	};
 
 	const authorize = (audience: string): string => {
 		const kept = signed.get(audience);
@@ -263,6 +285,10 @@ export const createPushSender = ({
 	return async ({ target, body, topic, urgency, ttlSeconds }) => {
 		const { origin: audience, hostname: host } = new URL(target.endpoint);
 
+		if (isResting(audience)) {
+			return 'retry';
+		}
+
 		try {
 			const response = await post(target.endpoint, {
 				method: 'POST',
@@ -277,18 +303,25 @@ export const createPushSender = ({
 				body: new Uint8Array(encrypt({ text: body, p256dh: target.p256dh, auth: target.auth })),
 				// A push service never redirects, and one that did could send this anywhere.
 				redirect: 'manual',
-				signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+				signal: AbortSignal.timeout(timeoutMs),
 			});
 
 			const outcome = readOutcome(response.status);
 
+			// The status is the answer: a body that breaks off or never comes changes nothing.
 			if (outcome === 'sent') {
-				await response.body?.cancel();
+				await response.body?.cancel().catch(() => undefined);
 			} else {
-				// The status is the answer: a body that never comes changes nothing.
 				const reason = await response.text().then(readReason, () => null);
 
 				log.warn('the push service refused', { host, status: response.status, reason });
+			}
+
+			if (outcome === 'retry') {
+				resting.set(audience, {
+					at: now(),
+					ms: readRest(response.headers.get('retry-after'), now()),
+				});
 			}
 
 			const age = now() - (signed.get(audience)?.at ?? now());
