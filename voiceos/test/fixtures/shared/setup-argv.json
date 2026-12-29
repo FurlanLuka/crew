@@ -4,36 +4,16 @@
 		"argv": ["ls", "projects", "--json"]
 	},
 	{
-		"type": "ls_workspaces",
-		"argv": ["ls", "workspaces", "--json"]
-	},
-	{
 		"type": "ls_worktrees",
 		"argv": ["ls", "worktrees", "store-front", "--size", "--json"]
-	},
-	{
-		"type": "ls_bindings",
-		"argv": ["ls", "bindings", "store-front", "--check=store-front/main", "--json"]
-	},
-	{
-		"type": "ls_bindings_preview",
-		"argv": ["ls", "bindings", "store-front", "--preview", "--json"]
 	},
 	{
 		"type": "ls_overrides",
 		"argv": ["ls", "overrides", "store-front/main", "--json"]
 	},
 	{
-		"type": "ls_bases",
-		"argv": ["ls", "bases", "store-front", "--json"]
-	},
-	{
 		"type": "show",
 		"argv": ["show", "store-front/main", "--json"]
-	},
-	{
-		"type": "scan_checkouts",
-		"argv": ["add", "project", "--scan", "--json"]
 	},
 	{
 		"type": "setup_status",
@@ -68,14 +48,6 @@
 		"argv": ["fix", "store-front/main", "--print"]
 	},
 	{
-		"type": "import_plan",
-		"argv": ["import", "-", "--plan", "--json"]
-	},
-	{
-		"type": "export",
-		"argv": ["export", "--projects=store-front,store-api", "--workspaces=store-front", "-"]
-	},
-	{
 		"type": "clean_dry_run",
 		"argv": ["clean", "--dry-run", "--json"]
 	},
@@ -96,54 +68,6 @@
 		"argv": ["update", "--check", "--json"]
 	},
 	{
-		"type": "server_status",
-		"argv": ["voice", "status", "--json"]
-	},
-	{
-		"type": "machines_ls",
-		"argv": ["voice", "machines", "ls", "--json"]
-	},
-	{
-		"type": "keys_status",
-		"argv": ["voice", "keys", "status", "--json"]
-	},
-	{
-		"type": "debug_tail",
-		"argv": ["debug", "--tail=50"]
-	},
-	{
-		"type": "doctor",
-		"argv": ["doctor", "--json"]
-	},
-	{
-		"type": "migrate_dry_run",
-		"argv": ["migrate", "--dry-run", "--json"]
-	},
-	{
-		"type": "rm_workspace_project_dry_run",
-		"argv": ["rm", "workspace", "store-front", "signals", "--dry-run", "--json"]
-	},
-	{
-		"type": "rm_worktree_dry_run",
-		"argv": ["rm", "worktree", "store-front/wrk1", "--dry-run", "--json"]
-	},
-	{
-		"type": "add_binding_dry_run",
-		"argv": [
-			"add",
-			"binding",
-			"store-front/web",
-			"--var=API_URL",
-			"--value={{store-api}}",
-			"--dry-run",
-			"--json"
-		]
-	},
-	{
-		"type": "add_binding_scan",
-		"argv": ["add", "binding", "store-front", "--scan", "--json"]
-	},
-	{
 		"type": "add_project",
 		"argv": [
 			"add",
@@ -155,73 +79,8 @@
 		]
 	},
 	{
-		"type": "update_project",
-		"argv": ["add", "project", "store-api", "--setup=", "--env-cmd=make env"]
-	},
-	{
-		"type": "rm_project",
-		"argv": ["rm", "repo", "signals", "--keep-clone"]
-	},
-	{
-		"type": "dev_add",
-		"argv": [
-			"dev",
-			"add",
-			"store-api",
-			"--name=api",
-			"--rename=server",
-			"--port=4000",
-			"--cmd=pnpm dev",
-			"--dir=apps/api"
-		]
-	},
-	{
-		"type": "dev_rm",
-		"argv": ["dev", "rm", "store-api", "worker"]
-	},
-	{
-		"type": "add_binding",
-		"argv": ["add", "binding", "store-front", "--var=API_URL", "--value={{store-api/api}}"]
-	},
-	{
-		"type": "add_binding_scan_apply",
-		"argv": ["add", "binding", "store-front", "--scan", "--apply", "--json"]
-	},
-	{
-		"type": "rm_binding",
-		"argv": ["rm", "binding", "store-front/web", "API_URL"]
-	},
-	{
 		"type": "check_project",
 		"argv": ["check", "project", "store-api", "--pull", "--no-smoke", "--json"]
-	},
-	{
-		"type": "add_workspace",
-		"argv": ["add", "workspace", "store-front", "store-front", "store-api", "--json"]
-	},
-	{
-		"type": "rm_workspace_project",
-		"argv": ["rm", "workspace", "store-front", "signals"]
-	},
-	{
-		"type": "rm_workspace",
-		"argv": ["rm", "admin"]
-	},
-	{
-		"type": "add_worktree",
-		"argv": ["add", "worktree", "store-front/wrk2", "--pull", "--json"]
-	},
-	{
-		"type": "rm_worktree",
-		"argv": ["rm", "worktree", "store-front/wrk1"]
-	},
-	{
-		"type": "rename_worktree",
-		"argv": ["rename", "worktree", "store-front/wrk1", "checkout", "--json"]
-	},
-	{
-		"type": "duplicate_worktree",
-		"argv": ["duplicate", "store-front/main", "wrk3", "--json"]
 	},
 	{
 		"type": "add_override",
@@ -252,38 +111,6 @@
 		"argv": ["dev", "restart", "store-front/main", "--json"]
 	},
 	{
-		"type": "import_project",
-		"argv": [
-			"import",
-			"-",
-			"project",
-			"store-api",
-			"--path=/Users/dev/code/store-api",
-			"--replace",
-			"--name=store-api-2",
-			"--setup=pnpm install",
-			"--env-cmd=make env",
-			"--json"
-		]
-	},
-	{
-		"type": "import_workspace",
-		"argv": [
-			"import",
-			"-",
-			"workspace",
-			"store-front",
-			"--pull",
-			"--no-install",
-			"--no-smoke",
-			"--json"
-		]
-	},
-	{
-		"type": "import_all",
-		"argv": ["import", "-", "--all", "--replace", "--json"]
-	},
-	{
 		"type": "clean",
 		"argv": ["clean", "--json"]
 	},
@@ -294,10 +121,6 @@
 	{
 		"type": "config_set",
 		"argv": ["config", "set", "server_ip", "192.168.1.20"]
-	},
-	{
-		"type": "config_refresh",
-		"argv": ["config", "refresh"]
 	},
 	{
 		"type": "proxy_trust",
@@ -316,10 +139,6 @@
 		"argv": ["voice", "restart", "--no-open"]
 	},
 	{
-		"type": "server_stop",
-		"argv": ["voice", "stop"]
-	},
-	{
 		"type": "uninstall",
 		"argv": ["uninstall", "--purge", "--yes"]
 	},
@@ -332,16 +151,8 @@
 		"argv": ["voice", "machines", "rm", "vm1", "--json"]
 	},
 	{
-		"type": "machines_rename",
-		"argv": ["voice", "machines", "rename", "vm1", "Build box", "--json"]
-	},
-	{
 		"type": "keys_set",
 		"argv": ["voice", "keys", "set", "soniox", "--json"]
-	},
-	{
-		"type": "ls_chats",
-		"argv": ["ls", "chats", "--json"]
 	},
 	{
 		"type": "chat_add",
@@ -381,7 +192,15 @@
 	},
 	{
 		"type": "add_workstream",
-		"argv": ["add", "workstream", "store-front/latency", "store-front", "store-api", "--pull"]
+		"argv": [
+			"add",
+			"workstream",
+			"store-front/latency",
+			"store-front",
+			"store-api",
+			"--pull",
+			"--no-install"
+		]
 	},
 	{
 		"type": "rm_workstream_dry_run",
@@ -392,20 +211,8 @@
 		"argv": ["rm", "workstream", "store-front/wrk1"]
 	},
 	{
-		"type": "rename_workstream",
-		"argv": ["rename", "workstream", "store-front/wrk1", "checkout"]
-	},
-	{
 		"type": "add_repo",
 		"argv": ["add", "repo", "store-front/main", "signals", "--direct"]
-	},
-	{
-		"type": "rm_repo_dry_run",
-		"argv": ["rm", "repo", "store-front/main", "store-api", "--dry-run", "--json"]
-	},
-	{
-		"type": "rm_repo",
-		"argv": ["rm", "repo", "store-front/main", "store-api"]
 	},
 	{
 		"type": "ls_backups",
@@ -422,10 +229,6 @@
 	{
 		"type": "restore",
 		"argv": ["restore", "20261201-093000-7.0.6", "--yes"]
-	},
-	{
-		"type": "task_ls",
-		"argv": ["task", "ls", "store-front/main", "--all", "--json"]
 	},
 	{
 		"type": "task_add",
@@ -472,10 +275,6 @@
 		"argv": ["task", "reopen", "store-front/main#3"]
 	},
 	{
-		"type": "tool_ls",
-		"argv": ["tool", "ls", "--json"]
-	},
-	{
 		"type": "tool_add",
 		"argv": ["tool", "add", "Review PR", "--prompt=-"]
 	},
@@ -500,24 +299,12 @@
 		"argv": ["uninstall", "--yes"]
 	},
 	{
-		"type": "dev_add",
-		"argv": ["dev", "add", "store-api", "--name=worker"]
-	},
-	{
-		"type": "add_worktree",
-		"argv": ["add", "worktree", "store-front/wrk2", "--json"]
-	},
-	{
 		"type": "env",
 		"argv": ["env", "store-front/main", "store-front", "--json"]
 	},
 	{
 		"type": "setup_logs",
 		"argv": ["setup", "logs", "store-front/wrk1", "store-api/api", "--lines=200", "--json"]
-	},
-	{
-		"type": "dev_add",
-		"argv": ["dev", "add", "store-api", "--name=http", "--rename=api", "--port=0"]
 	},
 	{
 		"type": "add_workstream",
@@ -568,10 +355,6 @@
 	{
 		"type": "task_set",
 		"argv": ["task", "set", "store-front/main#3", "--detached"]
-	},
-	{
-		"type": "task_ls",
-		"argv": ["task", "ls", "--json"]
 	},
 	{
 		"type": "tool_set",

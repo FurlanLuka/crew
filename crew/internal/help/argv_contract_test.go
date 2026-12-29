@@ -71,6 +71,53 @@ func TestWalkArgv(t *testing.T) {
 	}
 }
 
+// Commands crew's page no longer sends: a terminal, a script and a 7.x server
+// still do, so each spelling keeps walking the tree.
+func TestSpellingsThePageDropped(t *testing.T) {
+	for _, argv := range []string{
+		"ls workspaces --json",
+		"ls bindings store-front --check=store-front/main --json",
+		"ls bases store-front --json",
+		"ls chats --json",
+		"add project --scan --json",
+		"import - --plan --json",
+		"import - project store-api --path=/code/store-api --replace --name=store-api-2 --setup=pnpm --env-cmd=make --json",
+		"import - workspace store-front --pull --no-install --no-smoke --json",
+		"import - --all --replace --json",
+		"export --projects=store-front,store-api --workspaces=store-front -",
+		"voice status --json",
+		"voice stop",
+		"voice machines ls --json",
+		"voice machines rename vm1 box --json",
+		"voice keys status --json",
+		"debug --tail=50",
+		"doctor --json",
+		"migrate --dry-run --json",
+		"config refresh",
+		"rm repo signals --keep-clone",
+		"rm repo store-front/main store-api --dry-run --json",
+		"dev add store-api --name=api --rename=server --port=0 --cmd=serve --dir=apps/api",
+		"dev rm store-api worker",
+		"add binding store-front/web --var=API_URL --value={{store-api}} --dry-run --json",
+		"add binding store-front --scan --apply --json",
+		"rm binding store-front/web API_URL",
+		"add workspace store-front store-front store-api --json",
+		"rm workspace store-front signals --dry-run --json",
+		"rm admin",
+		"add worktree store-front/wrk2 --pull --json",
+		"rm worktree store-front/wrk1 --dry-run --json",
+		"rename worktree store-front/wrk1 checkout --json",
+		"rename workstream store-front/wrk1 checkout",
+		"duplicate store-front/main wrk3 --json",
+		"task ls store-front/main --all --json",
+		"tool ls --json",
+	} {
+		if err := walkArgv(strings.Fields(argv)); err != "" {
+			t.Errorf("%s: %s", argv, err)
+		}
+	}
+}
+
 // walkArgv returns "" when argv names a documented command with flags it
 // documents and no more positionals than its usage has room for, else what
 // is wrong.

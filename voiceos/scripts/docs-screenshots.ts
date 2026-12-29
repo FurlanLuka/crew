@@ -123,14 +123,6 @@ const BINDING_OF: Record<string, { var: string; value: string }> = {
 	'store-api': { var: 'CORS_ORIGIN', value: '{{store-front}}' },
 };
 
-const previewsFor = (value: string) =>
-	Object.keys(PORTS).map((ref) => ({
-		ref,
-		value: expand(value, ref) ?? '',
-		resolved: expand(value, ref) !== null,
-		running: ref === 'store/main',
-	}));
-
 const SETUP_LOG: Record<string, string[]> = {
 	'store-front': [
 		'▸ checkout',
@@ -305,48 +297,6 @@ const demoCrew = (crew: FakeCrew): void => {
 					},
 		];
 	});
-	crew.setAnswer('ls_bindings', (command: { project: string }) => {
-		const binding = BINDING_OF[command.project];
-
-		return binding
-			? [{ ...binding, server: '', result: expand(binding.value, 'store/main') ?? '' }]
-			: [];
-	});
-	crew.setAnswer('ls_bindings_preview', (command: { project: string }) => {
-		const binding = BINDING_OF[command.project];
-
-		return binding ? [{ ...binding, server: '', previews: previewsFor(binding.value) }] : [];
-	});
-	crew.setAnswer('add_binding_scan', (command: { project: string }) =>
-		command.project === 'store-front'
-			? [
-					{
-						var: 'VITE_API_URL',
-						value: 'http://localhost:8000',
-						port: 8000,
-						template: '{{store-api/api}}',
-						status: 'already bound',
-					},
-				]
-			: [
-					{
-						var: 'CORS_ORIGIN',
-						value: 'http://localhost:5173',
-						port: 5173,
-						template: '{{store-front}}',
-						status: 'already bound',
-					},
-				],
-	);
-	crew.setAnswer(
-		'add_binding_dry_run',
-		(command: { var: string; value: string; server?: string }) => ({
-			var: command.var,
-			server: command.server ?? '',
-			value: command.value,
-			previews: previewsFor(command.value),
-		}),
-	);
 	crew.setAnswer('setup_logs', (command: { ref: string; project: string; server?: string }) => ({
 		ref: command.ref,
 		project: command.project,
@@ -355,32 +305,6 @@ const demoCrew = (crew: FakeCrew): void => {
 			? [`${command.server} started by the runner`, `${command.server} listening`]
 			: (SETUP_LOG[command.project] ?? []),
 	}));
-	crew.setAnswer('rm_worktree_dry_run', {
-		checkouts: ['store-front', 'store-api'].map((project, index) => ({
-			ref: 'store/wrk1',
-			project,
-			path: `${LOCAL_HOME}/.crew/workspaces/store/wrk1/${project}`,
-			direct: false,
-			missing: false,
-			uncommitted: index === 0 ? 3 : 0,
-			commits: index === 0 ? 2 : 1,
-			size_bytes: index === 0 ? 524_288_000 : 209_715_200,
-		})),
-		last: false,
-	});
-	crew.setAnswer('rm_workspace_project_dry_run', {
-		checkouts: LOCAL_WORKTREES.map((name, index) => ({
-			ref: `store/${name}`,
-			project: 'store-api',
-			path: `${LOCAL_HOME}/.crew/workspaces/store/${name}/store-api`,
-			direct: false,
-			missing: false,
-			uncommitted: index === 0 ? 1 : 0,
-			commits: 0,
-			size_bytes: 209_715_200,
-		})),
-		last: false,
-	});
 	// Every machine runs the current crew: the main keeps its remotes on its own release.
 	crew.setAnswer('update_check', {
 		current: '6.10.0',

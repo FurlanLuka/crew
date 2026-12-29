@@ -25,52 +25,26 @@ const keyPaths = (value: unknown, at = ''): string[] => {
 	return [];
 };
 
-const BUNDLE = JSON.stringify({
-	version: 2,
-	projects: [
-		{ name: 'store-front', remote: 'git@github.com:example/store-front.git' },
-		{ name: 'store-api', remote: 'git@github.com:example/store-api.git' },
-		{ name: 'checkout-api', remote: 'git@github.com:example/checkout-api.git' },
-		{ name: 'infra-ops' },
-	],
-	workspaces: [
-		{ name: 'store-front', projects: [{ name: 'store-api', mode: 'worktree' }] },
-		{ name: 'admin', projects: [{ name: 'checkout-api', mode: 'worktree' }] },
-	],
-});
-
 // The fake's own reads, each beside the golden crew wrote for the same read.
 const BUILT: [string, SetupCommand, number?][] = [
-	['ls-workspaces.json', { type: 'ls_workspaces' }],
 	['ls-worktrees-setup.json', { type: 'ls_worktrees', size: true }],
 	['show-worktree.json', { type: 'show', ref: 'store-front/main' }],
-	['ls-bases.json', { type: 'ls_bases', workspace: 'store-front' }],
-	['scan-checkouts.json', { type: 'scan_checkouts' }],
 	['check-status-failed.json', { type: 'check_status', project: 'store-api' }],
 	['check-status-none.json', { type: 'check_status', project: 'signals' }],
 	['trash.json', { type: 'trash' }],
-	['import-plan.json', { type: 'import_plan', bundle: BUNDLE }],
-	['rm-worktree-dry-run.json', { type: 'rm_worktree_dry_run', ref: 'store-front/wrk1' }],
-	['rm-worktree-dry-run-last.json', { type: 'rm_worktree_dry_run', ref: 'admin/main' }],
-	['server-machines.json', { type: 'machines_ls' }],
-	['ls-chats.json', { type: 'ls_chats' }],
 	['server-phones.json', { type: 'phones_ls' }],
 	['server-phones-add.json', { type: 'phones_add' }],
 	['server-tailscale-status.json', { type: 'tailscale_status' }],
 	['migrate.json', { type: 'migrate', confirm: true }],
 	['ls-workstreams.json', { type: 'ls_workstreams' }],
 	['rm-workstream-dry-run.json', { type: 'rm_workstream_dry_run', ref: 'store-front/wrk1' }],
-	['rm-repo-dry-run.json', { type: 'rm_repo_dry_run', ref: 'store-front/main', repo: 'store-api' }],
 	['ls-backups.json', { type: 'ls_backups' }],
 	['backup.json', { type: 'backup' }],
 	['restore-dry-run.json', { type: 'restore_dry_run', backup: '20261201-093000-7.0.6' }],
 ];
 
-const readJson = async (
-	command: SetupCommand,
-	seed: 'golden' | 'empty' = 'golden',
-): Promise<unknown> => {
-	const crew = createFakeCrew({ runMs: 0, seed });
+const readJson = async (command: SetupCommand): Promise<unknown> => {
+	const crew = createFakeCrew({ runMs: 0 });
 	const reply = await crew.runCrew(LOCAL_MACHINE, command);
 
 	if (reply.kind !== 'ran') {
@@ -109,40 +83,9 @@ describe('the fake crew answers in crew’s shapes', () => {
 		]);
 		expect(Object.keys(made?.overrides ?? {}).length).toBeGreaterThan(0);
 
-		await run({ type: 'rm_repo', ref: 'store-front/latency', repo: 'signals', confirm: true });
-		expect(made?.repos.map((repo) => repo.name)).toEqual(['store-front', 'store-api']);
 		await run({ type: 'rm_workstream', ref: 'admin/main', confirm: true });
 		expect(await refs()).not.toContain('admin/main');
 		expect(crew.machines[LOCAL_MACHINE]?.workspaces.map((row) => row.name)).not.toContain('admin');
-	});
-
-	it('a pre-2.0 workspace: crew migrate --dry-run moves, as crew prints them', async () => {
-		const crew = createFakeCrew({ runMs: 0 });
-		const local = crew.machines[LOCAL_MACHINE];
-
-		if (!local) {
-			throw new Error('no local machine');
-		}
-
-		local.flatWorkspaces = ['legacy-shop'];
-		const reply = await crew.runCrew(LOCAL_MACHINE, { type: 'migrate_dry_run' });
-
-		if (reply.kind !== 'ran') {
-			throw new Error(reply.kind);
-		}
-
-		expect(keyPaths(JSON.parse(reply.result.stdout))).toEqual(
-			keyPaths(readGolden('migrate-dry-run.json')),
-		);
-	});
-
-	it('a first run: no other machines — as crew says them', async () => {
-		expect(await readJson({ type: 'machines_ls' }, 'empty')).toEqual(
-			readGolden('server-machines-empty.json'),
-		);
-		expect(await readJson({ type: 'ls_bases', workspace: 'store-front' }, 'empty')).toEqual(
-			readGolden('ls-bases-empty.json'),
-		);
 	});
 
 	it('a setup run, start to verdict: the keys of crew setup status at each stage', async () => {
@@ -160,7 +103,11 @@ describe('the fake crew answers in crew’s shapes', () => {
 		);
 
 		crew.failInstall('store-api');
-		await crew.runCrew(LOCAL_MACHINE, { type: 'add_worktree', ref: 'store-front/wrk2' });
+		await crew.runCrew(LOCAL_MACHINE, {
+			type: 'add_workstream',
+			ref: 'store-front/wrk2',
+			like: 'store-front/main',
+		});
 		// Halfway: a project's first step done, its next one running.
 		clock += 150;
 		expect(keyPaths(await status('store-front/wrk2'))).toEqual(
@@ -171,7 +118,11 @@ describe('the fake crew answers in crew’s shapes', () => {
 			keyPaths(readGolden('setup-status-failed.json')),
 		);
 
-		await crew.runCrew(LOCAL_MACHINE, { type: 'add_worktree', ref: 'store-front/wrk3' });
+		await crew.runCrew(LOCAL_MACHINE, {
+			type: 'add_workstream',
+			ref: 'store-front/wrk3',
+			like: 'store-front/main',
+		});
 		clock += 300;
 		expect(keyPaths(await status('store-front/wrk3'))).toEqual(
 			keyPaths(readGolden('setup-status-ok.json')),

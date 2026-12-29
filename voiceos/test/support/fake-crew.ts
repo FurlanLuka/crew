@@ -127,8 +127,6 @@ export interface FakeMachine {
 	tailscale: FakeTailscale;
 	// crew chat: the plain sessions this machine keeps.
 	chats: FakeChat[];
-	// Workspaces from before crew 2.0, which crew migrate moves.
-	flatWorkspaces: string[];
 	// A project's install steps as crew names them (mise install, npm ci): its setup, or install.
 	installSteps: Record<string, string[]>;
 	// Where its worktrees' checkouts are, as ls worktrees and show print them.
@@ -162,6 +160,10 @@ export interface FakeCrew {
 	runTaskArgv: (argv: string[]) => Promise<CrewRunResult>;
 	machines: Record<string, FakeMachine>;
 	calls: { machine: string; command: SetupCommand }[];
+	// What Setup or a terminal changes on this Mac, outside the page's own commands.
+	addDevServer: (repo: string, server: { name: string; command: string; port: number }) => void;
+	removeRepo: (name: string) => void;
+	renameWorkstream: (ref: string, name: string) => void;
 	// The next install of these projects fails, with crew's real pnpm error.
 	failInstall: (project: string) => void;
 	// What `dev logs` answers for a server from now on: its lines, or crew's refusal; null resets.
@@ -202,7 +204,6 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 			phones: [],
 			tailscale: seedTailscale(),
 			chats: [],
-			flatWorkspaces: [],
 			installSteps: {},
 			tasks: {},
 			worktreesDir: '/w',
@@ -253,7 +254,6 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 		phones: readGolden<FakePhone[]>('server-phones.json'),
 		tailscale: seedTailscale(),
 		chats: readGolden<FakeChat[]>('ls-chats.json'),
-		flatWorkspaces: [],
 		installSteps: {},
 		tasks: {},
 		worktreesDir: '/w',
@@ -351,55 +351,6 @@ const said = (line: string): SetupReply => ({
 	kind: 'ran',
 	result: { code: 0, stdout: '', stderr: `${line}\n` },
 });
-
-// crew export's file (transfer.Bundle, version 2): projects by their remote, path left behind, and
-// workspace membership. Never worktrees, ports or worktree values.
-interface FakeBundle {
-	version: number;
-	projects: (Omit<CrewProject, 'path' | 'remote'> & { remote?: string })[];
-	workspaces: { name: string; projects: { name: string; mode: string }[] }[];
-}
-
-interface PlanRow {
-	kind: 'project' | 'workspace';
-	name: string;
-	status: string;
-	detail?: string;
-}
-
-const clonePath = (name: string): string => `/Users/dev/.crew/projects/${name}`;
-
-const plural = (count: number, noun: string): string =>
-	count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
-
-// crew reads the bundle from stdin; one it cannot read is refused the way readBundle words it.
-const readBundle = (text: string): FakeBundle | null => {
-	try {
-		const bundle = JSON.parse(text) as FakeBundle;
-
-		return bundle.version === 2 && Array.isArray(bundle.projects) ? bundle : null;
-	} catch {
-		return null;
-	}
-};
-
-const BAD_BUNDLE = 'stdin is not a crew export (version 2)';
-
-// crew's RepoKey, enough for the fixtures: transport, user@, .git and a trailing / dropped, the
-// scp form folded, the host lower-cased.
-const repoKey = (remote: string): string => {
-	const key = remote
-		.trim()
-		.replace(/^[a-z+]+:\/\//, '')
-		.replace(/^[^@/]+@/, '')
-		.replace(/^([^/:]+):/, '$1/')
-		.replace(/\/+$/, '')
-		.replace(/\.git$/, '');
-	const slash = key.indexOf('/');
-
-	// Only the host is case-blind.
-	return slash < 0 ? key.toLowerCase() : key.slice(0, slash).toLowerCase() + key.slice(slash);
-};
 
 const STEP_NAMES = (project: CrewProject | undefined, installSteps: Record<string, string[]>) => [
 	'checkout',
@@ -612,152 +563,6 @@ export const createFakeCrew = ({
 			return worktree;
 		};
 
-		// transfer.PlanRows over this machine: a project here by name is kept (same remote) or another
-		// repo; a new one clones into crew's projects folder unless that is taken or it has no remote.
-		// crew add project --scan's known: the pool has that path, or that repo.
-		const isKnown = (checkout: FakeMachine['scan'][number]): boolean =>
-			checkout.known ||
-			machine.projects.some(
-				(project) =>
-					project.path === checkout.path ||
-					(project.remote !== '' && repoKey(project.remote) === repoKey(checkout.remote)),
-			);
-
-		const planRows = (bundle: FakeBundle): PlanRow[] => {
-			const used = new Set<string>();
-
-			return [
-				...bundle.projects.map((entry): PlanRow => {
-					const here = findProject(entry.name);
-					const row = { kind: 'project' as const, name: entry.name };
-
-					if (here) {
-						return !entry.remote || !here.remote || here.remote === entry.remote
-							? { ...row, status: 'exists', detail: here.path }
-							: { ...row, status: 'other remote', detail: `local ${here.remote || 'no remote'}` };
-					}
-
-					if (!entry.remote) {
-						return { ...row, status: 'missing', detail: 'no git remote — --path=<dir>' };
-					}
-
-					if (machine.projects.some((project) => project.path === clonePath(entry.name))) {
-						return {
-							...row,
-							status: 'blocked',
-							detail: `${clonePath(entry.name)} exists — --path=${clonePath(entry.name)} adopts it, or delete it`,
-						};
-					}
-
-					// As crew's plan: a checkout of that remote already in the code folders, not one crew
-					// has, stands in — one checkout for one project.
-					const found = machine.scan.find(
-						(checkout) =>
-							!isKnown(checkout) &&
-							!used.has(checkout.path) &&
-							repoKey(checkout.remote) === repoKey(entry.remote ?? ''),
-					);
-
-					if (found) {
-						used.add(found.path);
-
-						return { ...row, status: 'found', detail: found.path };
-					}
-
-					return { ...row, status: 'clone', detail: clonePath(entry.name) };
-				}),
-				...bundle.workspaces.map((membership): PlanRow => {
-					const row = { kind: 'workspace' as const, name: membership.name };
-					const needs = membership.projects
-						.map((member) => member.name)
-						.filter((name) => !findProject(name));
-
-					return findWorkspace(membership.name)
-						? { ...row, status: 'exists' }
-						: needs.length
-							? { ...row, status: 'needs', detail: needs.join(', ') }
-							: { ...row, status: 'ready' };
-				}),
-			];
-		};
-
-		const importProject = (
-			entry: FakeBundle['projects'][number],
-			options: {
-				path?: string;
-				replace?: boolean;
-				rename?: string;
-				setup?: string;
-				env_cmd?: string;
-			},
-		): { row: PlanRow } | { error: string } => {
-			const name = options.rename ?? entry.name;
-			const here = findProject(name);
-
-			if (here && !options.replace) {
-				return { error: LINES.import_collision?.replace('store-api', name) ?? `${name} exists` };
-			}
-
-			if (!entry.remote && !options.path && !here) {
-				return { error: `${name} has no git remote — --path=<dir>` };
-			}
-
-			const { remote = '', ...config } = entry;
-			const path = options.path ?? here?.path ?? clonePath(name);
-			const project: CrewProject = {
-				...config,
-				name,
-				path,
-				remote: here?.remote ?? remote,
-				...(options.setup ? { setup: options.setup } : {}),
-				...(options.env_cmd ? { env_cmd: options.env_cmd } : {}),
-			};
-			const isCloned = !options.path && !here;
-			machine.projects = [...machine.projects.filter((other) => other.name !== name), project];
-
-			return {
-				row: {
-					kind: 'project',
-					name,
-					status: here ? 'replaced' : isCloned ? 'imported (cloned)' : 'imported',
-					detail: path,
-				},
-			};
-		};
-
-		const importWorkspace = (
-			membership: FakeBundle['workspaces'][number],
-		): { row: PlanRow } | { error: string } => {
-			const needs = membership.projects.filter((member) => !findProject(member.name));
-
-			if (needs.length) {
-				return {
-					error: `workspace ${membership.name} needs ${needs.map((member) => member.name).join(', ')} first`,
-				};
-			}
-
-			if (findWorkspace(membership.name)) {
-				return { error: `workspace '${membership.name}' exists` };
-			}
-
-			const workspace: FakeWorkspace = {
-				name: membership.name,
-				projects: membership.projects.map((member) => ({ ...member })),
-				worktrees: [],
-			};
-			machine.workspaces.push(workspace);
-			addWorktree(`${membership.name}/main`, workspace);
-
-			return {
-				row: {
-					kind: 'workspace',
-					name: membership.name,
-					status: 'created',
-					detail: `installing — crew setup status ${membership.name}/main`,
-				},
-			};
-		};
-
 		if (answers.has(command.type)) {
 			const answer = answers.get(command.type);
 
@@ -767,33 +572,6 @@ export const createFakeCrew = ({
 		switch (command.type) {
 			case 'ls_projects':
 				return json(machine.projects);
-			case 'ls_workspaces':
-				return json(
-					machine.workspaces.map((workspace) => {
-						const members = workspace.projects.map((project) => project.name);
-
-						return {
-							name: workspace.name,
-							project_count: workspace.projects.length,
-							projects: workspace.projects,
-							worktrees: workspace.worktrees,
-							dev_running: machine.worktrees.some(
-								(worktree) => worktree.ref.startsWith(`${workspace.name}/`) && worktree.devRunning,
-							),
-							wires: machine.projects
-								.filter((project) => members.includes(project.name))
-								.flatMap((project) =>
-									(project.bindings ?? []).flatMap((binding) => {
-										const to = /\{\{\s*([^}./\s]+)/.exec(binding.value)?.[1];
-
-										return to
-											? [{ var: binding.var, from: project.name, to, ok: members.includes(to) }]
-											: [];
-									}),
-								),
-						};
-					}),
-				);
 			case 'ls_worktrees': {
 				const rows = machine.worktrees
 					.filter(
@@ -921,8 +699,6 @@ export const createFakeCrew = ({
 					? json({ ...readGolden<object>('rm-workstream-dry-run.json'), last: isLast })
 					: refuse(`no workstream ${command.ref}`);
 			}
-			case 'rm_repo_dry_run':
-				return json(readGolden('rm-repo-dry-run.json'));
 			case 'restore_dry_run': {
 				const backup = machine.backups.find((row) => row.id === command.backup);
 
@@ -936,37 +712,6 @@ export const createFakeCrew = ({
 			}
 			case 'ls_overrides':
 				return json(findWorktree(command.ref)?.overrides ?? {});
-			case 'ls_bindings':
-				return json(readGolden('ls-bindings.json'));
-			case 'ls_bindings_preview':
-				return json(readGolden('ls-bindings-preview.json'));
-			case 'ls_bases': {
-				const workspace = findWorkspace(command.workspace);
-
-				// A project with no remote cannot be fetched: crew says so instead of a count.
-				return json(
-					(workspace?.projects ?? []).map((member, index) =>
-						findProject(member.name)?.remote
-							? {
-									project: member.name,
-									base: 'main',
-									current: 'main',
-									behind: index === 0 ? 3 : 0,
-									ahead: 0,
-								}
-							: {
-									project: member.name,
-									base: 'main',
-									current: 'main',
-									behind: -1,
-									ahead: 0,
-									error: 'fetch failed: no remote',
-								},
-					),
-				);
-			}
-			case 'scan_checkouts':
-				return json(machine.scan.map((row) => ({ ...row, known: isKnown(row) })));
 			case 'setup_status': {
 				if (command.ref.startsWith('check/')) {
 					const check = machine.checks[command.ref.slice('check/'.length)];
@@ -1059,33 +804,6 @@ export const createFakeCrew = ({
 				return json(readGolden('dev-check.json'));
 			case 'env':
 				return json(readGolden('env.json'));
-			case 'add_binding_scan':
-				return json(readGolden('add-binding-scan.json'));
-			case 'add_binding_dry_run':
-				return command.value.includes('.foo')
-					? json(readGolden('add-binding-dry-run-error.json'), 1)
-					: json({
-							...readGolden<object>('add-binding-dry-run.json'),
-							var: command.var,
-							server: command.server ?? '',
-							value: command.value,
-						});
-			case 'rm_worktree_dry_run': {
-				const [workspaceName = ''] = command.ref.split('/');
-				const workspace = findWorkspace(workspaceName);
-				const isLast = (workspace?.worktrees.length ?? 0) <= 1;
-
-				return json(
-					readGolden(isLast ? 'rm-worktree-dry-run-last.json' : 'rm-worktree-dry-run.json'),
-				);
-			}
-			case 'rm_workspace_project_dry_run':
-				return json(readGolden('rm-workspace-project-dry-run.json'));
-			case 'import_plan': {
-				const bundle = readBundle(command.bundle);
-
-				return bundle ? json(planRows(bundle)) : refuse(BAD_BUNDLE);
-			}
 			case 'clean_dry_run':
 				return json(machine.cleanDryRun);
 			case 'trash':
@@ -1100,31 +818,12 @@ export const createFakeCrew = ({
 				return json(readGolden('proxy-status.json'));
 			case 'update_check':
 				return json(readGolden('update-check.json'));
-			case 'server_status':
-				return json(readGolden('server-status.json'));
-			case 'machines_ls':
-				return json(machine.voiceMachines);
-			case 'keys_status':
-				return json(readGolden('server-keys.json'));
 			case 'phones_ls':
 				return json(machine.phones);
 			case 'tailscale_status':
 				return json(machine.tailscale);
-			case 'migrate_dry_run':
-				// Under --json the moves are the document; the plan text is crew's narration.
-				return json(
-					machine.flatWorkspaces.map((name) => ({ workspace: name, ref: `${name}/main` })),
-					0,
-					machine.flatWorkspaces
-						.map((name) => `${name}: ~/.crew/workspaces/${name} → ${name}/main\n`)
-						.join(''),
-				);
-			case 'migrate': {
-				const migrated = machine.flatWorkspaces.length;
-				machine.flatWorkspaces = [];
-
-				return json({ migrated }, 0, `Migrated ${migrated} workspaces.\n`);
-			}
+			case 'migrate':
+				return json({ migrated: 0 }, 0, 'Migrated 0 workspaces.\n');
 			case 'proxy_trust':
 				return json({
 					domain: '192.168.1.20.nip.io',
@@ -1143,19 +842,6 @@ export const createFakeCrew = ({
 
 				return json({ removed: command.id });
 			}
-			case 'machines_rename': {
-				const row = machine.voiceMachines.find((candidate) => candidate.id === command.id);
-
-				if (!row) {
-					return refuse(`no machine '${command.id}'`);
-				}
-
-				row.name = command.name;
-
-				return json({ renamed: command.id, name: command.name });
-			}
-			case 'debug_tail':
-				return ok('10:41:02 git worktree add …\n10:41:09 tmux new-window …\n');
 
 			case 'add_project': {
 				const name =
@@ -1182,122 +868,6 @@ export const createFakeCrew = ({
 
 				return said(`Added project ${name}`);
 			}
-			case 'update_project': {
-				const project = findProject(command.name);
-
-				if (!project) {
-					return refuse(`no project '${command.name}'`);
-				}
-
-				if (command.setup !== undefined) {
-					project.setup = command.setup;
-				}
-
-				if (command.env_cmd !== undefined) {
-					project.env_cmd = command.env_cmd;
-				}
-
-				return said(`Setup for ${command.name}: ${project.setup ?? ''}`);
-			}
-			case 'rm_project':
-				if (
-					machine.worktrees.some((worktree) =>
-						worktree.repos.some((repo) => repo.name === command.name),
-					)
-				) {
-					return refuse(
-						`repo '${command.name}' is still in a workstream — crew rm repo <ref> ${command.name} first`,
-					);
-				}
-
-				machine.projects = machine.projects.filter((project) => project.name !== command.name);
-
-				return said(`clone at ~/.crew/projects/${command.name} moved to the trash`);
-			case 'dev_add': {
-				const project = findProject(command.project);
-
-				if (!project) {
-					return refuse(`no project '${command.project}'`);
-				}
-
-				const servers = (project.dev_servers ?? []).filter(
-					(server) => server.name !== (command.rename ?? command.name),
-				);
-				const before = (project.dev_servers ?? []).find(
-					(server) => server.name === (command.rename ?? command.name),
-				);
-				const server = {
-					name: command.name,
-					command: command.cmd ?? before?.command ?? '',
-					// As crew: an edit keeps what it was not given; --port=0 clears it.
-					...((command.port ?? (command.rename ? before?.port : undefined))
-						? { port: command.port ?? before?.port }
-						: {}),
-					...(command.dir ? { dir: command.dir } : {}),
-				};
-
-				project.dev_servers = [...servers, server];
-
-				if (command.rename) {
-					project.bindings = project.bindings?.map((binding) =>
-						binding.server === command.rename ? { ...binding, server: command.name } : binding,
-					);
-				}
-
-				return said(
-					command.rename
-						? `Renamed dev server '${command.rename}' → '${command.name}' in ${command.project}`
-						: `Added dev server '${command.name}' to ${command.project}`,
-				);
-			}
-			case 'dev_rm': {
-				const project = findProject(command.project);
-
-				if (!project) {
-					return refuse(`no project '${command.project}'`);
-				}
-
-				project.dev_servers = (project.dev_servers ?? []).filter(
-					(server) => server.name !== command.server,
-				);
-
-				return said(`Removed dev server '${command.server}' from ${command.project}`);
-			}
-			case 'add_binding': {
-				const project = findProject(command.project);
-
-				if (!project) {
-					return refuse(`no project '${command.project}'`);
-				}
-
-				project.bindings = [
-					...(project.bindings ?? []).filter(
-						(binding) =>
-							!(binding.var === command.var && (binding.server ?? '') === (command.server ?? '')),
-					),
-					{
-						var: command.var,
-						value: command.value,
-						...(command.server ? { server: command.server } : {}),
-					},
-				];
-
-				return said(`Bound ${command.var} for ${command.project} to ${command.value}`);
-			}
-			case 'add_binding_scan_apply':
-				return json(readGolden('add-binding-scan-apply.json'));
-			case 'rm_binding': {
-				const project = findProject(command.project);
-
-				if (project) {
-					project.bindings = (project.bindings ?? []).filter(
-						(binding) =>
-							!(binding.var === command.var && (binding.server ?? '') === (command.server ?? '')),
-					);
-				}
-
-				return said(`Removed binding ${command.var} from ${command.project}`);
-			}
 			case 'check_project':
 				if (!findProject(command.project)) {
 					return refuse(`no project '${command.project}'`);
@@ -1306,125 +876,6 @@ export const createFakeCrew = ({
 				machine.checks[command.project] = startRun([command.project]);
 
 				return said(`Checking ${command.project}`);
-			case 'add_workspace': {
-				const missing = command.projects.find((name) => !findProject(name));
-
-				if (missing) {
-					return refuse(`no project '${missing}'`);
-				}
-
-				const existing = findWorkspace(command.name);
-				const mode = command.direct ? 'direct' : 'worktree';
-
-				if (existing) {
-					const member = command.projects.find((name) =>
-						existing.projects.some((project) => project.name === name),
-					);
-
-					if (member) {
-						return refuse(`project '${member}' already in workspace`);
-					}
-
-					existing.projects.push(...command.projects.map((name) => ({ name, mode })));
-
-					return said(`Added ${command.projects.join(', ')} to ${command.name}`);
-				}
-
-				const workspace: FakeWorkspace = {
-					name: command.name,
-					projects: command.projects.map((name) => ({ name, mode })),
-					worktrees: [],
-				};
-				machine.workspaces.push(workspace);
-
-				if (command.projects.length) {
-					addWorktree(`${command.name}/main`, workspace);
-				}
-
-				return said(`Created workspace ${command.name}`);
-			}
-			case 'rm_workspace_project': {
-				const workspace = findWorkspace(command.workspace);
-
-				if (workspace) {
-					workspace.projects = workspace.projects.filter(
-						(project) => project.name !== command.project,
-					);
-				}
-
-				return said(`Removed ${command.project} from ${command.workspace}'s worktrees`);
-			}
-			case 'rm_workspace':
-				machine.workspaces = machine.workspaces.filter(
-					(workspace) => workspace.name !== command.workspace,
-				);
-				machine.worktrees = machine.worktrees.filter(
-					(worktree) => !worktree.ref.startsWith(`${command.workspace}/`),
-				);
-
-				return said(`Removed workspace ${command.workspace}`);
-			case 'add_worktree': {
-				const [workspaceName = ''] = command.ref.split('/');
-				const workspace = findWorkspace(workspaceName);
-
-				if (!workspace) {
-					return refuse(`no workspace '${workspaceName}'`);
-				}
-
-				addWorktree(command.ref, workspace);
-
-				return said(`Created ${command.ref}`);
-			}
-			case 'rm_worktree': {
-				const [workspaceName = '', name] = command.ref.split('/');
-				const workspace = findWorkspace(workspaceName);
-
-				machine.worktrees = machine.worktrees.filter((worktree) => worktree.ref !== command.ref);
-
-				if (workspace) {
-					workspace.worktrees = workspace.worktrees.filter((other) => other !== name);
-				}
-
-				machine.trashBytes += 524_288_000;
-
-				return said(`Removed ${command.ref}: checkouts moved to the trash`);
-			}
-			case 'rename_worktree': {
-				const worktree = findWorktree(command.ref);
-				const [workspaceName = '', name] = command.ref.split('/');
-
-				if (!worktree) {
-					return refuse(`no worktree ${command.ref}`);
-				}
-
-				if (worktree.devRunning) {
-					return refuse(`${command.ref}: its servers run — crew dev stop ${command.ref} first`);
-				}
-
-				worktree.ref = `${workspaceName}/${command.name}`;
-				const workspace = findWorkspace(workspaceName);
-
-				if (workspace) {
-					workspace.worktrees = workspace.worktrees.map((other) =>
-						other === name ? command.name : other,
-					);
-				}
-
-				return said(`Renamed ${command.ref} → ${worktree.ref}`);
-			}
-			case 'duplicate_worktree': {
-				const [workspaceName = ''] = command.ref.split('/');
-				const workspace = findWorkspace(workspaceName);
-
-				if (!workspace) {
-					return refuse(`no workspace '${workspaceName}'`);
-				}
-
-				const copy = addWorktree(`${workspaceName}/${command.name}`, workspace);
-				copy.overrides = { ...(findWorktree(command.ref)?.overrides ?? {}) };
-
-				return said(`Duplicated ${command.ref} as ${copy.ref}`);
-			}
 			case 'add_override': {
 				const worktree = findWorktree(command.ref);
 
@@ -1480,66 +931,6 @@ export const createFakeCrew = ({
 				}
 
 				return said(`Stopped ${command.ref ?? 'every worktree'}`);
-			case 'import_project': {
-				const bundle = readBundle(command.bundle);
-				const entry = bundle?.projects.find((project) => project.name === command.name);
-
-				if (!bundle || !entry) {
-					return refuse(bundle ? `no project '${command.name}' in the export` : BAD_BUNDLE);
-				}
-
-				const result = importProject(entry, command);
-
-				return 'error' in result ? refuse(result.error) : json([result.row]);
-			}
-			case 'import_workspace': {
-				const bundle = readBundle(command.bundle);
-				const membership = bundle?.workspaces.find((workspace) => workspace.name === command.name);
-
-				if (!bundle || !membership) {
-					return refuse(bundle ? `no workspace '${command.name}' in the export` : BAD_BUNDLE);
-				}
-
-				const result = importWorkspace(membership);
-
-				return 'error' in result ? refuse(result.error) : json([result.row]);
-			}
-			case 'import_all': {
-				const bundle = readBundle(command.bundle);
-
-				if (!bundle) {
-					return refuse(BAD_BUNDLE);
-				}
-
-				const refused = planRows(bundle).filter(
-					(row) => row.status === 'blocked' || row.status === 'missing',
-				);
-
-				if (refused.length) {
-					return refuse(
-						`these cannot go as they are; import them one by one: ${refused.map((row) => row.name).join(', ')}`,
-					);
-				}
-
-				const rows = [
-					...bundle.projects.flatMap((entry) => {
-						if (findProject(entry.name) && !command.replace) {
-							return [];
-						}
-
-						const result = importProject(entry, { replace: command.replace });
-
-						return 'row' in result ? [result.row] : [];
-					}),
-					...bundle.workspaces.flatMap((membership) => {
-						const result = findWorkspace(membership.name) ? null : importWorkspace(membership);
-
-						return result && 'row' in result ? [result.row] : [];
-					}),
-				];
-
-				return json(rows);
-			}
 			case 'trash_empty':
 				machine.trashBytes = 0;
 
@@ -1548,8 +939,6 @@ export const createFakeCrew = ({
 				return json(readGolden('clean-dry-run.json'));
 			case 'config_set':
 				return said(`Set ${command.key}`);
-			case 'config_refresh':
-				return said('tmux config rewritten');
 			case 'keys_set':
 				// As crew: Jev's has no check, so it is saved as given.
 				return command.value.startsWith('sk-ant-') || command.name !== 'anthropic'
@@ -1565,7 +954,6 @@ export const createFakeCrew = ({
 			case 'update':
 				return json(readGolden('update.json'), 0, 'crew updated to v4.2.0\n');
 			case 'server_restart':
-			case 'server_stop':
 			case 'uninstall':
 				return { kind: 'started' };
 			case 'machines_add': {
@@ -1578,8 +966,6 @@ export const createFakeCrew = ({
 
 				return json(added, 0, `Added ${added.name} (${added.host}).\n`);
 			}
-			case 'ls_chats':
-				return json(machine.chats);
 			case 'chat_add': {
 				// The folder must exist there: a path naming /missing is refused, as crew does.
 				if (command.dir?.includes('missing')) {
@@ -1654,40 +1040,6 @@ export const createFakeCrew = ({
 				machine.tailscale.url = '';
 
 				return ok('removed\t/Users/dev/.crew/voiceos/tailscale.json\n');
-			case 'export': {
-				const projects = command.all
-					? machine.projects
-					: machine.projects.filter((project) => command.projects?.includes(project.name));
-				const workspaces = command.all
-					? machine.workspaces
-					: machine.workspaces.filter((workspace) => command.workspaces?.includes(workspace.name));
-				const short = workspaces.find((workspace) =>
-					workspace.projects.some(
-						(member) => !projects.some((project) => project.name === member.name),
-					),
-				);
-
-				if (short) {
-					return refuse(`workspace ${short.name} needs its projects — add them to --projects`);
-				}
-
-				const bundle: FakeBundle = {
-					version: 2,
-					projects: projects.map(({ path: _path, remote, ...rest }) => ({
-						...rest,
-						...(remote ? { remote } : {}),
-					})),
-					workspaces: workspaces.map(({ name, projects: members }) => ({
-						name,
-						projects: members,
-					})),
-				};
-
-				return ok(
-					`${JSON.stringify(bundle, null, 2)}\n`,
-					`Wrote the bundle to stdout — ${plural(projects.length, 'project')}, ${plural(workspaces.length, 'workspace')}\n`,
-				);
-			}
 			case 'add_workstream': {
 				const [project = '', name = ''] = command.ref.split('/');
 
@@ -1764,30 +1116,6 @@ export const createFakeCrew = ({
 
 				return said(`Removed workstream ${command.ref}`);
 			}
-			case 'rename_workstream': {
-				const worktree = findWorktree(command.ref);
-				const [project = '', name] = command.ref.split('/');
-
-				if (!worktree) {
-					return refuse(`no workstream ${command.ref}`);
-				}
-
-				if (worktree.devRunning) {
-					return refuse(`${command.ref}: its servers run — crew dev stop ${command.ref} first`);
-				}
-
-				worktree.was = [...(worktree.was ?? []), name ?? ''];
-				worktree.ref = `${project}/${command.name}`;
-				const workspace = findWorkspace(project);
-
-				if (workspace) {
-					workspace.worktrees = workspace.worktrees.map((other) =>
-						other === name ? command.name : other,
-					);
-				}
-
-				return said(`Renamed ${command.ref} → ${worktree.ref}`);
-			}
 			case 'add_repo': {
 				const worktree = findWorktree(command.ref);
 
@@ -1815,18 +1143,6 @@ export const createFakeCrew = ({
 				worktree.run = { ...startRun(command.repos), kept: before };
 
 				return said(`Added ${command.repos.join(', ')} to ${command.ref}`);
-			}
-			case 'rm_repo': {
-				const worktree = findWorktree(command.ref);
-
-				if (!worktree?.repos.some((repo) => repo.name === command.repo)) {
-					return refuse(`${command.repo} is not in ${command.ref}`);
-				}
-
-				worktree.repos = worktree.repos.filter((repo) => repo.name !== command.repo);
-				worktree.issues = worktree.issues.filter((issue) => issue.project !== command.repo);
-
-				return said(`Removed ${command.repo} from ${command.ref}`);
 			}
 			case 'backup': {
 				const taken = readGolden<CrewBackup>('backup.json');
@@ -1958,19 +1274,11 @@ export const createFakeCrew = ({
 
 				return json(task);
 			}
-			case 'task_ls':
-				return json(
-					Object.entries(machine.tasks)
-						.filter(([ref]) => !command.ref || ref === command.ref)
-						.flatMap(([ref, tasks]) => tasks.map((task) => ({ ref: `${ref}#${task.n}`, ...task }))),
-				);
-			// No TS reader: crew's goldens for these are Go-only.
+			// No TS reader: the page shows crew's own words.
 			case 'fix':
-			case 'doctor':
 			// The rest of tasks and tools are the server's own: its tests stub crew for them.
 			case 'task_hand':
 			case 'task_reopen':
-			case 'tool_ls':
 			case 'tool_add':
 			case 'tool_set':
 			case 'tool_rm':
@@ -2013,9 +1321,42 @@ export const createFakeCrew = ({
 		return refusal ? refuse(refusal) : asCrewPrints(command, run(machine, command));
 	};
 
+	const local = () => machines[LOCAL_MACHINE] as FakeMachine;
+
+	const addDevServer: FakeCrew['addDevServer'] = (repo, server) => {
+		const project = local().projects.find((row) => row.name === repo);
+
+		if (!project) {
+			throw new Error(`fake crew: no repo ${repo}`);
+		}
+
+		project.dev_servers = [...(project.dev_servers ?? []), server];
+	};
+
+	const removeRepo: FakeCrew['removeRepo'] = (name) => {
+		const machine = local();
+
+		machine.projects = machine.projects.filter((project) => project.name !== name);
+	};
+
+	const renameWorkstream: FakeCrew['renameWorkstream'] = (ref, name) => {
+		const machine = local();
+		const [project = '', before = ''] = ref.split('/');
+		const worktree = machine.worktrees.find((row) => row.ref === ref);
+		const workspace = machine.workspaces.find((row) => row.name === project);
+
+		if (!worktree || !workspace) {
+			throw new Error(`fake crew: no workstream ${ref}`);
+		}
+
+		worktree.was = [...(worktree.was ?? []), before];
+		worktree.ref = `${project}/${name}`;
+		workspace.worktrees = workspace.worktrees.map((other) => (other === before ? name : other));
+	};
+
 	const runTaskArgv = async (argv: string[]): Promise<CrewRunResult> => {
 		const command = readTaskArgv(argv);
-		const machine = machines[LOCAL_MACHINE] as FakeMachine;
+		const machine = local();
 
 		if (!command) {
 			return { code: 2, stdout: '', stderr: `fake crew: unhandled ${argv.join(' ')}\n` };
@@ -2041,6 +1382,9 @@ export const createFakeCrew = ({
 		runTaskArgv,
 		machines,
 		calls,
+		addDevServer,
+		removeRepo,
+		renameWorkstream,
 		failInstall: (project) => failNext.add(project),
 		holdDevLogs: (server) => {
 			const gate = Promise.withResolvers<void>();

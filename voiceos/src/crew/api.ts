@@ -1,7 +1,7 @@
 // POST /api/crew: the page's one door to crew. The page sends {machine, command}; the command is
 // checked against crew/commands.ts and run here or on that machine through its link. Logs carry the
 // command's type, the machine, the exit code and the time — never an argument or an output, which
-// can hold binding values, a bundle or a key.
+// can hold a workstream's values, a prompt or a key.
 
 import { z } from 'zod';
 import { createLogger } from '../log.js';
@@ -19,7 +19,7 @@ import {
 
 const log = createLogger('crew-api');
 
-// A bundle is the largest thing the page sends.
+// Room for the longest text a command takes.
 const MAX_BODY_BYTES = 6 * 1024 * 1024;
 
 export type CrewFailureReason = 'invalid' | 'unknown_machine' | 'local_only' | CallFailureReason;

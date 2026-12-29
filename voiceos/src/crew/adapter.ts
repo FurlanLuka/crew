@@ -12,7 +12,7 @@ export interface CrewRunOptions {
 	cwd?: string;
 	// Past it crew is killed and the result says timedOut.
 	timeoutMs?: number;
-	// A bundle to import or a key to save: never in argv, where a process list would show it.
+	// A key to save or a long text: never in argv, where a process list would show it.
 	stdin?: string;
 }
 

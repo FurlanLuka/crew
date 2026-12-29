@@ -1,6 +1,7 @@
 // Every read crew's page and server make, against a real crew: the argv toCrewArgv builds, the reply /api/crew
 // gives the page, and the page's own parsers over it. The goldens pin crew's shapes from the Go
-// side; this is the same check from the page's side, end to end. Gated behind VOICEOS_LIVE=1 and
+// side; this is the same check from the page's side, end to end. Terminal commands whose --json no
+// golden pins run here too, as a 7.x server calls them. Gated behind VOICEOS_LIVE=1 and
 // CREW_BIN (cd crew && go build -o /tmp/crew .). It never touches the developer's crew: HOME and
 // TMUX_TMPDIR are temp directories, so every tmux session it makes lives on its own tmux server.
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
@@ -21,7 +22,6 @@ import type {
 	CrewRoute,
 	CrewSetupStatus,
 	CrewSmoke,
-	CrewWire,
 	CrewWorktree,
 } from '../../src/web/crew/types.js';
 import { listServerLines } from '../../src/web/crew/worktree.js';
@@ -30,13 +30,6 @@ import { LIVE_JSON_TYPES } from '../support/json-evidence.js';
 const crewBin = process.env.CREW_BIN ?? '';
 const isLive = process.env.VOICEOS_LIVE === '1' && crewBin !== '';
 const REF = 'store-front/main';
-
-// crew ls workspaces --json, as far as this reads it.
-interface ListedWorkspace {
-	name: string;
-	worktrees: string[];
-	wires?: CrewWire[];
-}
 
 // What the page receives from POST /api/crew.
 interface PageReply {
@@ -150,6 +143,20 @@ const mustSucceed = async (command: SetupCommand): Promise<PageReply> => {
 	return reply;
 };
 
+// crew as typed at a terminal, for what the page has no command for.
+const crew = async (args: string[], stdin?: string, codes = [0]): Promise<string> => {
+	const { code, stdout, stderr } = await runLocal(args, stdin === undefined ? {} : { stdin });
+
+	if (!codes.includes(code)) {
+		throw new Error(`crew ${args.join(' ')} exited ${code}: ${stderr.trim()}`);
+	}
+
+	return stdout;
+};
+
+const crewJson = async (args: string[], stdin?: string, codes?: number[]): Promise<unknown> =>
+	JSON.parse(await crew([...args, '--json'], stdin, codes));
+
 // crew exits 2 while a runner is alive, 1 when one failed: the page reads the code alongside.
 const waitForSetup = async (ref: string, timeoutMs = 120_000): Promise<PageReply> => {
 	const deadline = Date.now() + timeoutMs;
@@ -181,7 +188,7 @@ const expectArrayOf = (value: unknown, keys: Record<string, string>): void => {
 };
 
 const jsonOf = (reply: PageReply, codes: number[] = [0]): unknown => {
-	expect(codes).toContain(reply.code);
+	expect(codes, reply.stderr).toContain(reply.code);
 	expect(reply.json).toBeDefined();
 
 	return reply.json;
@@ -215,14 +222,9 @@ const makeRepo = (name: string, files: Record<string, string>): string => {
 type ReadType = Extract<
 	SetupCommandType,
 	| 'ls_projects'
-	| 'ls_workspaces'
 	| 'ls_worktrees'
-	| 'ls_bindings'
-	| 'ls_bindings_preview'
 	| 'ls_overrides'
-	| 'ls_bases'
 	| 'show'
-	| 'scan_checkouts'
 	| 'setup_status'
 	| 'setup_logs'
 	| 'check_status'
@@ -231,23 +233,12 @@ type ReadType = Extract<
 	| 'dev_logs'
 	| 'env'
 	| 'fix'
-	| 'import_plan'
-	| 'export'
 	| 'clean_dry_run'
 	| 'trash'
 	| 'config_show'
 	| 'proxy_status'
 	| 'update_check'
-	| 'server_status'
-	| 'machines_ls'
-	| 'keys_status'
-	| 'debug_tail'
-	| 'doctor'
-	| 'migrate_dry_run'
-	| 'rm_workspace_project_dry_run'
-	| 'rm_worktree_dry_run'
-	| 'add_binding_dry_run'
-	| 'add_binding_scan'
+	| 'rm_workstream_dry_run'
 >;
 
 describe.skipIf(!isLive)('every read against a real crew', () => {
@@ -271,31 +262,11 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 
 		await mustSucceed({ type: 'add_project', name: 'store-api', path: api, setup: 'true' });
 		await mustSucceed({ type: 'add_project', name: 'store-front', path: front, setup: 'true' });
-		await mustSucceed({
-			type: 'dev_add',
-			project: 'store-api',
-			name: 'api',
-			cmd: 'python3 -m http.server $PORT',
-			port: 4000,
-		});
-		await mustSucceed({
-			type: 'dev_add',
-			project: 'store-front',
-			name: 'web',
-			cmd: 'python3 -m http.server $PORT',
-			port: 3000,
-		});
-		await mustSucceed({
-			type: 'add_binding',
-			project: 'store-front',
-			var: 'STORE_API_URL',
-			value: '{{store-api}}',
-		});
-		await mustSucceed({
-			type: 'add_workspace',
-			name: 'store-front',
-			projects: ['store-api', 'store-front'],
-		});
+		const serve = '--cmd=python3 -m http.server $PORT';
+		await crew(['dev', 'add', 'store-api', '--name=api', '--port=4000', serve]);
+		await crew(['dev', 'add', 'store-front', '--name=web', '--port=3000', serve]);
+		await crew(['add', 'binding', 'store-front', '--var=STORE_API_URL', '--value={{store-api}}']);
+		await crewJson(['add', 'workspace', 'store-front', 'store-api', 'store-front']);
 		await waitForSetup(REF);
 		await mustSucceed({ type: 'add_override', ref: REF, var: 'STRIPE_KEY', value: 'sk_test_1' });
 		await mustSucceed({ type: 'check_project', project: 'store-api', no_smoke: true });
@@ -326,16 +297,6 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 			},
 		);
 
-		const workspaces = jsonOf(await read({ type: 'ls_workspaces' })) as ListedWorkspace[];
-		expectArrayOf(workspaces, { name: 'string', project_count: 'number', dev_running: 'boolean' });
-		expect(workspaces[0]?.worktrees).toEqual(['main']);
-		expectArrayOf(workspaces[0]?.wires ?? [], {
-			var: 'string',
-			from: 'string',
-			to: 'string',
-			ok: 'boolean',
-		});
-
 		const worktrees = jsonOf(await read({ type: 'ls_worktrees', size: true })) as CrewWorktree[];
 		expectArrayOf(worktrees, {
 			ref: 'string',
@@ -350,35 +311,9 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 		expectArrayOf(members, { name: 'string', path: 'string', mode: 'string' });
 	}, 60_000);
 
-	it('a project: bindings, their preview and the --scan rows', async () => {
-		expectArrayOf(jsonOf(await read({ type: 'ls_bindings', project: 'store-front' })), {
-			var: 'string',
-		});
-		expect(
-			Array.isArray(jsonOf(await read({ type: 'ls_bindings_preview', project: 'store-front' }))),
-		).toBe(true);
-
-		// The dry run and --scan stay reads of the wire (the page no longer offers them).
-		const preview = await read({
-			type: 'add_binding_dry_run',
-			project: 'store-front',
-			var: 'API_HOST',
-			value: '{{store-api.host}}',
-		});
-		expect(JSON.stringify(preview.json)).toContain(REF);
-		expectArrayOf(jsonOf(await read({ type: 'add_binding_scan', project: 'store-front' })), {
-			var: 'string',
-			status: 'string',
-		});
-	}, 60_000);
-
-	it('a worktree: overrides, bases, setup status and logs, env, the removal costs', async () => {
+	it('a worktree: overrides, setup status and logs, env, what a removal costs', async () => {
 		const overrides = jsonOf(await read({ type: 'ls_overrides', ref: REF }));
 		expect(JSON.stringify(overrides)).toContain('STRIPE_KEY');
-
-		expectArrayOf(jsonOf(await read({ type: 'ls_bases', workspace: 'store-front' })), {
-			project: 'string',
-		});
 
 		const status = jsonOf(
 			await read({ type: 'setup_status', ref: REF }),
@@ -400,19 +335,8 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 		expectArrayOf(env, { var: 'string', value: 'string', source: 'string' });
 		expect(env.map((row) => row.var)).toContain('STORE_API_URL');
 
-		const cost = describeCost(jsonOf(await read({ type: 'rm_worktree_dry_run', ref: REF })));
+		const cost = describeCost(jsonOf(await read({ type: 'rm_workstream_dry_run', ref: REF })));
 		expect(cost.length).toBe(2);
-		expect(
-			describeCost(
-				jsonOf(
-					await read({
-						type: 'rm_workspace_project_dry_run',
-						workspace: 'store-front',
-						project: 'store-api',
-					}),
-				),
-			).length,
-		).toBe(1);
 
 		const check = jsonOf(
 			await read({ type: 'check_status', project: 'store-api' }),
@@ -429,8 +353,9 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 		const deadline = Date.now() + 30_000;
 		let checks: CrewSmoke[] = [];
 
+		// crew exits 1 while one does not listen yet.
 		while (Date.now() < deadline) {
-			checks = jsonOf(await read({ type: 'dev_check', ref: REF })) as CrewSmoke[];
+			checks = jsonOf(await read({ type: 'dev_check', ref: REF }), [0, 1]) as CrewSmoke[];
 
 			if (checks.length && checks.every((check) => check.listening)) {
 				break;
@@ -472,28 +397,13 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 	}, 90_000);
 
 	it('moving machines: the export on stdout reads back as the plan', async () => {
-		const exported = await read({ type: 'export', all: true });
-		expect(exported.code).toBe(0);
-		expect(exported.json).toBeUndefined();
-		bundle = exported.stdout;
-		expect((JSON.parse(bundle) as { version: number }).version).toBe(2);
-		expect(exported.stderr).toContain('2 projects, 1 workspace');
-
-		const plan = await read({ type: 'import_plan', bundle });
-		expect(plan.code).toBe(0);
-		expect(JSON.stringify(plan.json)).toContain('store-front');
+		bundle = await crew(['export', '--all', '-']);
+		expect(JSON.stringify(await crewJson(['import', '-', '--plan'], bundle))).toContain(
+			'store-front',
+		);
 	}, 60_000);
 
-	it('this machine: scan, settings, housekeeping, the server and its keys', async () => {
-		const checkouts = jsonOf(await read({ type: 'scan_checkouts' })) as {
-			name: string;
-			known: boolean;
-		}[];
-		expect(checkouts.map((row) => `${row.name} ${row.known}`).sort()).toEqual([
-			'store-api true',
-			'store-front true',
-		]);
-
+	it('this machine: settings, housekeeping, updates, doctor', async () => {
 		expect(Array.isArray(jsonOf(await read({ type: 'clean_dry_run' })))).toBe(true);
 		expect(isObject(jsonOf(await read({ type: 'trash' })))).toBe(true);
 		expect(isObject(jsonOf(await read({ type: 'config_show' })))).toBe(true);
@@ -503,52 +413,36 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 		expect(typeof update.current).toBe('string');
 		expect(typeof update.available).toBe('boolean');
 
-		const server = jsonOf(await read({ type: 'server_status' }), [0, 1]) as Record<string, unknown>;
-		expect(server.running).toBe(false);
-
-		expectArrayOf(jsonOf(await read({ type: 'machines_ls' })), { id: 'string', host: 'string' });
-		expectArrayOf(jsonOf(await read({ type: 'keys_status' })), {
-			name: 'string',
-			set: 'boolean',
-		});
-
-		const tail = await read({ type: 'debug_tail', lines: 20 });
-		expect(tail.code).toBe(0);
-		expect(tail.json).toBeUndefined();
-
-		expect(jsonOf(await read({ type: 'doctor' }), [0, 1])).toBeDefined();
-		expect(Array.isArray(jsonOf(await read({ type: 'migrate_dry_run' })))).toBe(true);
+		expect(await crewJson(['doctor'], undefined, [0, 1])).toBeDefined();
 	}, 120_000);
 
 	it('every mutation that appends --json prints one document on stdout', async () => {
 		const doc = async (command: SetupCommand, codes = [0]): Promise<unknown> =>
 			jsonOf(await ask(command), codes);
 
-		await doc({ type: 'add_worktree', ref: 'store-front/wrk2', no_install: true, no_smoke: true });
+		await crewJson(['add', 'worktree', 'store-front/wrk2', '--no-install', '--no-smoke']);
 		await waitForSetup('store-front/wrk2');
-		await doc({ type: 'rename_worktree', ref: 'store-front/wrk2', name: 'wrk3' });
+		await crewJson(['rename', 'worktree', 'store-front/wrk2', 'wrk3']);
 		await doc({ type: 'setup_rerun', ref: 'store-front/wrk3', no_smoke: true });
 		await waitForSetup('store-front/wrk3');
 		await doc({ type: 'verify', ref: 'store-front/wrk3' });
 		await waitForSetup('store-front/wrk3');
-		await doc({ type: 'duplicate_worktree', ref: 'store-front/wrk3', name: 'wrk4' });
+		await crewJson(['duplicate', 'store-front/wrk3', 'wrk4']);
 		await waitForSetup('store-front/wrk4');
 		await doc({ type: 'dev_restart', ref: REF });
 		await mustSucceed({ type: 'dev_stop', ref: REF });
 
 		// The bundle the export test read back: everything in it is here already.
 		expect(bundle).not.toBe('');
-		await doc({ type: 'import_project', bundle, name: 'store-api', replace: true, confirm: true });
-		await doc({ type: 'import_workspace', bundle, name: 'store-front' }, [0, 1]);
-		await doc({ type: 'import_all', bundle });
+		await crewJson(['import', '-', 'project', 'store-api', '--replace'], bundle);
+		await crewJson(['import', '-', 'workspace', 'store-front'], bundle, [0, 1]);
+		await crewJson(['import', '-', '--all'], bundle);
 
 		await doc({ type: 'clean', confirm: true });
 		await doc({ type: 'proxy_trust' });
 		await doc({ type: 'machines_add', host: 'build-box', name: 'Build box' });
-		const machines = (await doc({ type: 'machines_ls' })) as { id: string }[];
-		const id = machines[0]?.id ?? 'build-box';
-		await doc({ type: 'machines_rename', id, name: 'Build server' });
-		await doc({ type: 'machines_rm', id, confirm: true });
+		await crewJson(['server', 'machines', 'rename', 'build-box', 'Build server']);
+		await doc({ type: 'machines_rm', id: 'build-box', confirm: true });
 	}, 300_000);
 
 	it('every variant proven live by commands.spec printed its document here', () => {
@@ -558,14 +452,9 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 	it('ran every read', () => {
 		const all: Record<ReadType, true> = {
 			ls_projects: true,
-			ls_workspaces: true,
 			ls_worktrees: true,
-			ls_bindings: true,
-			ls_bindings_preview: true,
 			ls_overrides: true,
-			ls_bases: true,
 			show: true,
-			scan_checkouts: true,
 			setup_status: true,
 			setup_logs: true,
 			check_status: true,
@@ -574,23 +463,12 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 			dev_logs: true,
 			env: true,
 			fix: true,
-			import_plan: true,
-			export: true,
 			clean_dry_run: true,
 			trash: true,
 			config_show: true,
 			proxy_status: true,
 			update_check: true,
-			server_status: true,
-			machines_ls: true,
-			keys_status: true,
-			debug_tail: true,
-			doctor: true,
-			migrate_dry_run: true,
-			rm_workspace_project_dry_run: true,
-			rm_worktree_dry_run: true,
-			add_binding_dry_run: true,
-			add_binding_scan: true,
+			rm_workstream_dry_run: true,
 		};
 
 		expect([...seen].sort()).toEqual(Object.keys(all).sort() as ReadType[]);
