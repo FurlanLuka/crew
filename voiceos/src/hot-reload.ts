@@ -8,15 +8,18 @@ const log = createLogger('main');
 type Step = () => unknown;
 
 interface Run {
-	// Settles once it is up, or failed: what it had started by then is ended all the same.
-	started: Promise<void>;
 	steps: Step[];
 	port: number;
 }
 
 // Outlives the reload, which makes every module anew.
 export interface Kept {
+	// The one starting or up: what says how to end something says it of this one.
 	crewRun?: Run;
+	// The last one asked for, which may still wait for the one before.
+	nextRun?: Run;
+	// Settles once every run asked for so far is up, failed or passed over.
+	settled?: Promise<void>;
 }
 
 const KEPT = globalThis as Kept;
@@ -48,22 +51,27 @@ export const keepPort = (port: number, kept = KEPT): void => {
 
 /** Ends the run before this one, once it is up (two edits may come closer than that), then starts it. */
 export const runAnew = async (start: () => Promise<unknown>, kept = KEPT): Promise<void> => {
-	const before = kept.crewRun;
 	const { promise, resolve } = Promise.withResolvers<void>();
-	const run: Run = { started: promise, steps: [], port: 0 };
+	const before = kept.settled;
+	const run: Run = { steps: [], port: 0 };
 
-	kept.crewRun = run;
+	kept.settled = promise;
+	kept.nextRun = run;
 
 	try {
 		if (before) {
-			await before.started;
-			run.port = before.port;
+			await before;
+		}
+
+		if (kept.crewRun && kept.nextRun === run) {
 			log.info('edited: the run before this one ends');
-			await endRun(before);
+			run.port = kept.crewRun.port;
+			await endRun(kept.crewRun);
 		}
 
 		// A newer edit came meanwhile: that one starts instead.
-		if (kept.crewRun === run) {
+		if (kept.nextRun === run) {
+			kept.crewRun = run;
 			await start();
 		}
 	} finally {

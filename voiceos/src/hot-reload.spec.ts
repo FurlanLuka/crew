@@ -41,6 +41,27 @@ describe('runAnew', () => {
 		expect(log).toEqual(['one starts', 'one ended', 'three starts']);
 	});
 
+	it("what a run starts after an edit came → is that run's still, its port too", async () => {
+		const { kept, log, starts } = setup();
+		const ports: number[] = [];
+		const slow = async () => {
+			await Bun.sleep(10);
+			await starts('one')();
+			keepPort(4100, kept);
+		};
+
+		await Promise.all([
+			runAnew(slow, kept),
+			runAnew(async () => {
+				ports.push(readPort(kept));
+				await starts('two')();
+			}, kept),
+		]);
+
+		expect(log).toEqual(['one starts', 'one ended', 'two starts']);
+		expect(ports).toEqual([4100]);
+	});
+
 	it('a run that fails as it starts → what it had started is ended by the next', async () => {
 		const { kept, log, starts } = setup();
 		const failing = async () => {
