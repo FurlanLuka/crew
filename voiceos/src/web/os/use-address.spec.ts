@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { Screen } from './nav.js';
 import { summary, task } from './spec-fixtures.js';
-import { readAddress } from './use-address.js';
+import { followCards, readAddress } from './use-address.js';
 
 const REF = 'store-front/main';
 
@@ -45,5 +45,29 @@ describe('readAddress', () => {
 		expect(read(at(`${REF}#2`), { tasks, isLate: true })).toMatchObject({
 			words: `Couldn't open ${REF}#2: crew doesn't list it now.`,
 		});
+	});
+});
+
+describe('followCards', () => {
+	const cards = (mainId: string | null, ...paneIds: string[]) => ({ mainId, paneIds });
+
+	it('another card opened over the first, or where there was none → left', () => {
+		expect(followCards('p1', cards('p2', 'p2', 'p1')).isLeft).toBe(true);
+		expect(followCards(null, cards('p1', 'p1')).isLeft).toBe(true);
+	});
+
+	it('the first closed by itself → not left, nor by Home or a parked card taking its place', () => {
+		const closed = followCards('p1', cards(null));
+
+		expect(closed.isLeft).toBe(false);
+		expect(followCards(closed.anchor, cards('home', 'home')).isLeft).toBe(false);
+		expect(followCards('p1', cards('p2', 'p2'))).toEqual({ anchor: 'p2', isLeft: false });
+	});
+
+	it('the workspace made anew → begins again', () => {
+		const lost = followCards('p1', null);
+
+		expect(lost).toEqual({ anchor: undefined, isLeft: false });
+		expect(followCards(lost.anchor, cards(null))).toEqual({ anchor: null, isLeft: false });
 	});
 });

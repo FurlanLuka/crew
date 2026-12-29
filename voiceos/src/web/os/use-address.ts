@@ -85,11 +85,39 @@ export interface OpeningAddress {
 	isWaiting: boolean;
 }
 
-// mainId: the card in play, null for none, undefined before the workspace is there.
-export const useAddress = (
-	address: Screen | null,
-	mainId: string | null | undefined,
-): OpeningAddress => {
+interface Cards {
+	// The card in play; null: none.
+	mainId: string | null;
+	// Every card there is, parked ones too.
+	paneIds: string[];
+}
+
+// The card the wait began with: undefined until one is known, null when there was none.
+type Anchor = string | null | undefined;
+
+// Whether the developer opened another card since. The page moves on by itself too: a card whose
+// workstream is gone closes, and the next one, or Home, takes its place.
+export const followCards = (
+	anchor: Anchor,
+	cards: Cards | null,
+): { anchor: Anchor; isLeft: boolean } => {
+	if (!cards) {
+		return { anchor: undefined, isLeft: false };
+	}
+
+	const { mainId, paneIds } = cards;
+
+	if (anchor === undefined || mainId === anchor) {
+		return { anchor: mainId, isLeft: false };
+	}
+
+	const isLeft = mainId !== null && (anchor === null || paneIds.includes(anchor));
+
+	return { anchor: isLeft ? anchor : (mainId ?? undefined), isLeft };
+};
+
+// cards: null before the workspace is there.
+export const useAddress = (address: Screen | null, cards: Cards | null): OpeningAddress => {
 	const overview = useOverview();
 	const { toast } = useOsActions();
 	// Settled once: a session that goes later is use-close-removed.ts's.
@@ -103,7 +131,7 @@ export const useAddress = (
 	const isWaiting = state.kind === 'waiting';
 	const isSaid = useIsLate(isWaiting, SAID_MS);
 	const name = address?.kind === 'session' ? toLocalRef(address.ref) : '';
-	const firstId = useRef<string | null | undefined>(undefined);
+	const anchor = useRef<Anchor>(undefined);
 
 	useEffect(() => {
 		if (isSaid) {
@@ -112,14 +140,18 @@ export const useAddress = (
 	}, [isSaid, name, toast]);
 
 	useEffect(() => {
-		if (firstId.current === undefined) {
-			firstId.current = mainId;
+		if (!isWaiting) {
+			return;
 		}
 
-		if (isWaiting && mainId !== undefined && mainId !== firstId.current) {
+		const followed = followCards(anchor.current, cards);
+
+		anchor.current = followed.anchor;
+
+		if (followed.isLeft) {
 			setSettled({ kind: 'left' });
 		}
-	}, [isWaiting, mainId]);
+	}, [isWaiting, cards]);
 
 	useEffect(() => {
 		if (settled !== null || state.kind === 'waiting') {

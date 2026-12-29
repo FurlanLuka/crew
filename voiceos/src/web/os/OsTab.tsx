@@ -251,6 +251,14 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 	const main = centre?.panes[0];
 	const side = centre?.panes[1];
 	const setup = useSetup({ firstRun, main });
+	const cards = useMemo(
+		() =>
+			view && {
+				mainId: view.groups[0]?.panes[0]?.id ?? null,
+				paneIds: view.groups.flatMap(({ panes }) => panes.map(({ id }) => id)),
+			},
+		[view],
+	);
 	// No rail while Crew is alone: the big card takes the width, the lists sit in the top bar.
 	const hasRail = !setup.info.isOn && hasRailEntries({ centre, parked, isSmall });
 	const isOnCrew = centre !== undefined && isCrewGroup(centre);
@@ -258,7 +266,7 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 
 	useOpening({
 		main,
-		address: useAddress(address, view ? (main?.id ?? null) : undefined),
+		address: useAddress(address, cards),
 		isSettingUp: setup.info.isOn,
 	});
 	useOpenStarted(main);
