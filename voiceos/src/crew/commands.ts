@@ -32,6 +32,9 @@ const flagValue = oneLine(4000);
 
 const lines = z.number().int().min(1).max(1000);
 const confirm = z.literal(true);
+// Far past any provider's key.
+const MAX_KEY_CHARS = 4000;
+
 // A key, a task's text or a tool's prompt travels on stdin, never in argv (process lists) or logs.
 const stdinText = (max: number) => z.string().min(1).max(max);
 
@@ -124,7 +127,7 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	variant('machines_rm', { id: word, confirm }),
 	variant('keys_set', {
 		name: z.enum(['anthropic', 'soniox', 'jev']),
-		value: stdinText(4000),
+		value: stdinText(MAX_KEY_CHARS),
 	}),
 	// A plain Claude session (crew chat): a folder on that machine, a name.
 	variant('chat_add', {

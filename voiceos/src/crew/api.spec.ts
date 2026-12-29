@@ -185,6 +185,29 @@ describe('POST /api/crew', () => {
 		expect(status).toBe(200);
 	});
 
+	it('a body too big that does not say so → 413, crew never run', async () => {
+		const chunk = new TextEncoder().encode(' '.repeat(100 * 1024));
+		const response = await handleCrewRequest({
+			request: new Request(`${ORIGIN}/api/crew`, {
+				method: 'POST',
+				headers: { origin: ORIGIN, 'content-type': 'application/json' },
+				body: new ReadableStream({
+					start(controller) {
+						controller.enqueue(chunk);
+						controller.enqueue(chunk);
+						controller.enqueue(chunk);
+						controller.close();
+					},
+				}),
+			}),
+			origins: ORIGINS,
+			isAuthorized: true,
+			runCrew: neverRun,
+		});
+
+		expect(response.status).toBe(413);
+	});
+
 	it('a body that says it is too big → 413 before it is read', async () => {
 		const request = new Request(`${ORIGIN}/api/crew`, {
 			method: 'POST',

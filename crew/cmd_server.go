@@ -136,15 +136,16 @@ func serverDispatch(args []string, bare string) {
 }
 
 // removedServerSub is what a word crew server no longer has says, "" for any
-// other: each left something on disk that crew does not delete, a bot's token
-// among it.
+// other: each may have left something on the main that crew does not delete, a
+// bot's token among it. This may be a remote, and there may be nothing left, so
+// neither line claims more.
 func removedServerSub(sub string) string {
 	switch sub {
 	case "discord":
-		return "Error: crew no longer posts to Discord. If you had it set up, its bot token is still on disk: " +
-			"\"If you had Discord set up\" in the Chat guide says how to remove it."
+		return "Error: crew no longer posts to Discord. A main that had it set up may still hold the bot's token (" +
+			filepath.Join(voice.KeysDir(), "discord.key") + "): docs/guides/chat.md, \"If you had Discord set up\", says what to remove."
 	case "notes":
-		return "Error: crew no longer reads project notes. Yours are still in " + filepath.Join(voice.Dir(), "notes") + "."
+		return "Error: crew no longer reads project notes. Any you took are still on the main, in ~/.crew/voiceos/notes."
 	}
 	return ""
 }

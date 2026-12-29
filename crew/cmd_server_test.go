@@ -197,7 +197,11 @@ func TestServerSub(t *testing.T) {
 }
 
 func TestRemovedServerSub(t *testing.T) {
-	for sub, want := range map[string]string{"discord": "bot token is still on disk", "notes": "still in ", "nope": ""} {
+	for sub, want := range map[string]string{
+		"discord": filepath.Join(voice.KeysDir(), "discord.key"),
+		"notes":   "on the main, in ~/.crew/voiceos/notes",
+		"nope":    "",
+	} {
 		if got := removedServerSub(sub); (want == "") != (got == "") || !strings.Contains(got, want) {
 			t.Errorf("removedServerSub(%s) = %q", sub, got)
 		}

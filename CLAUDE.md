@@ -19,7 +19,7 @@ record with its own repos; **main session** is the workstream's one session with
 checkout and dev servers; **task** is `<ref>#<n>`. The old command words (`project`,
 `workspace`, `worktree`, `chat`) stay as aliases (`oldWordNote`, one note at a tty) and their
 7.x `--json` shapes stay pinned by goldens, because a 7.x Voice OS keeps calling the new binary
-until it restarts. `voice discord` and `voice notes` are the exception: removed, so it gets a usage
+until it restarts. `voice discord` and `voice notes` are the exception: removed, so it gets an
 error for them.
 
 - **Repo** — a git repo in the global pool (`~/.crew/projects.json`): name, path, dev servers,

@@ -267,9 +267,10 @@ func TestSweepOnStart_OncePerHour(t *testing.T) {
 	if !stampAt().After(old) {
 		t.Error("an old stamp sweeps again")
 	}
-	second := stampAt()
+	recent := time.Now().Add(-30 * time.Minute)
+	os.Chtimes(stamp, recent, recent)
 	SweepOnStart([]string{"ls"})
-	if !stampAt().Equal(second) {
+	if !stampAt().Equal(recent) {
 		t.Error("a second start within the hour does not sweep")
 	}
 	os.Remove(stamp)

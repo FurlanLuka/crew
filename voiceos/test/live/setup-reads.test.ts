@@ -143,13 +143,13 @@ const mustSucceed = async (command: SetupCommand): Promise<PageReply> => {
 	return reply;
 };
 
-// crew as typed at a terminal, for what the page has no command for.
 interface CrewOptions {
 	stdin?: string;
 	// The exit codes that are an answer.
 	codes?: number[];
 }
 
+// crew as typed at a terminal, for what the page has no command for.
 const crew = async (args: string[], { stdin, codes = [0] }: CrewOptions = {}): Promise<string> => {
 	const { code, stdout, stderr } = await runLocal(args, stdin === undefined ? {} : { stdin });
 

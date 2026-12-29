@@ -256,6 +256,17 @@ describe('parseSetupCommand', () => {
 		expect(refused(input)).not.toBeNull();
 	});
 
+	it('a key: 4000 characters, no more', () => {
+		const key = (length: number) => ({
+			type: 'keys_set',
+			name: 'soniox',
+			value: 'x'.repeat(length),
+		});
+
+		expect(refused(key(4000))).toBeNull();
+		expect(refused(key(4001))).not.toBeNull();
+	});
+
 	describe("a task's text: crew's own limits (the shared fixture), no more and no less", () => {
 		const { note: _note, ...LIMITS } = JSON.parse(
 			readFileSync(

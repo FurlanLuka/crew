@@ -920,7 +920,8 @@ starts on 8.0, with a backup first (`crew ls backups`, `crew restore` to go back
 workstreams and workspaces are projects.
 
 **If you had Discord set up.** crew no longer posts to Discord. Its settings and the bot's token stay on
-the main until you remove them: `rm -f ~/.config/crew-voiceos/discord.key ~/.crew/voiceos/discord.json`,
+the main until you remove them: `rm -f ~/.config/crew-voiceos/discord.key ~/.crew/voiceos/discord.json`
+(the key is in `$VOICEOS_KEYS_DIR` if you set that),
 and `rm -rf ~/.crew/discord-out` on any machine that posted. Then delete the bot, or reset its token, in
 the [Discord Developer Portal](https://discord.com/developers/applications).
 
