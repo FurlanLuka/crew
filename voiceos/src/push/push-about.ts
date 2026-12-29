@@ -1,12 +1,13 @@
 // What a notification says it is about, pure: the session's own words, so nothing is worded by a model.
 // Never the call a permission or a blocked call is for, the secret wanted, or a plan past its title: a
 // command can carry a secret, and a lock screen is read by whoever is near it.
-import { listTasks } from '../api/read.js';
+import { findApiTask } from '../api/read.js';
 import { splitSentences } from '../announce/speech-text.js';
 import { toolWords } from '../os/ask-lines.js';
 import type { PendingAsk, State } from '../shared/protocol.js';
+import { findOpenQuestion } from '../shared/questions.js';
 import { endsInQuestion, stripTags } from '../shared/spoken.js';
-import { readSpokenTag, stripSpokenTag } from '../shared/spoken-tags.js';
+import { readSpokenTag } from '../shared/spoken-tags.js';
 import type { Alert } from './push-track.js';
 
 export interface About {
@@ -17,16 +18,21 @@ export interface About {
 }
 
 // Never anything marked as code: it may be the command, or a key. Marks that do not pair up leave no way
-// to tell which side is code, so then there are no words at all.
+// to tell which side is code, so then there are no words at all. A web address goes too: it may sign
+// someone in, and it cannot be tapped here.
 const toPlainLine = (text: string): string => {
-	const [prose = ''] = stripTags(text).split(/`{3}|~{3}|^(?: {4}|\t)/m);
-	const plain = prose.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, '…');
+	const [prose = ''] = text.split(/`{3}|~{3}|^(?: {4}|\t)/m);
+	const plain = prose
+		.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, '…')
+		.replace(/<(code|pre)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi, '…');
 
 	return (prose.match(/`+/g)?.length ?? 0) % 2 === 1 || plain.includes('`')
 		? ''
-		: plain
-				.replace(/!?\[([^[\]]*)\]\([^()\s]*\)/g, '$1')
-				.replace(/^\s*(?:[#>]+|[-*])\s+/gm, '')
+		: stripTags(plain)
+				.replace(/!?\[([^[\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, '$1')
+				.replace(/<?\b\w+:\/\/[^\s<>]*[^\s<>.,;:!?)\]"'”’]>?/g, '…')
+				.replace(/<\/?[a-z][^<>]*>/gi, '')
+				.replace(/^[ \t]*(?:[#>]+|[-*])(?:[ \t]+|$)/gm, '')
 				.replace(/\*\*/g, '')
 				.replace(/\s+/g, ' ')
 				.trim();
@@ -42,25 +48,25 @@ const lastLine = (state: State, ref: string): string | null => {
 	return line?.kind === 'text' && line.spoken ? toPlainLine(line.spoken) || null : null;
 };
 
-const taskOf = (state: State, ref: string) => listTasks(state).find((task) => task.ref === ref);
+const titleOf = (state: State, ref: string): string | null =>
+	toPlainLine(findApiTask(state, ref)?.title ?? '') || null;
 
-const contextOf = (state: State, ref: string): string | null =>
-	[taskOf(state, ref)?.title, lastLine(state, ref)].filter(Boolean).join(': ') || null;
+// Which task it is, a number saying little on a phone, and what it was at.
+const contextOf = (state: State, ref: string, said = lastLine(state, ref)): string | null =>
+	[titleOf(state, ref), said].filter(Boolean).join(': ') || null;
 
-// The question first: a phone shows two or three lines, and a session asks at the end of its own.
+// From its question on: a phone shows two or three lines, and a session asks at the end of its own.
 const splitQuestion = (text: string): About => {
 	const sentences = splitSentences(toPlainLine(text));
 	const last = sentences.findLastIndex(endsInQuestion);
-
-	if (last === -1) {
-		return { lead: sentences.join(' '), context: null };
-	}
-
 	// "Push it? Or wait for the review?" is one question.
-	const first = sentences.slice(0, last).findLastIndex((each) => !endsInQuestion(each)) + 1;
-	const rest = [...sentences.slice(0, first), ...sentences.slice(last + 1)];
+	const first = sentences.slice(0, last + 1).findLastIndex((each) => !endsInQuestion(each)) + 1;
+	const from = last === -1 ? 0 : first;
 
-	return { lead: sentences.slice(first, last + 1).join(' '), context: rest.join(' ') || null };
+	return {
+		lead: sentences.slice(from).join(' '),
+		context: sentences.slice(0, from).join(' ') || null,
+	};
 };
 
 const askOf = <K extends PendingAsk['kind']>(
@@ -74,7 +80,7 @@ const askOf = <K extends PendingAsk['kind']>(
 
 const titleOfPlan = (plan: string): string | null => {
 	// Its first line alone: further down a "#" may be a step, or a comment in a script.
-	const heading = /^\s*#{1,3}[ \t]+(\S.*)/.exec(plan)?.[1];
+	const heading = /^(?:[ \t]*\n)* {0,3}#{1,3}[ \t]+(\S.*)/.exec(plan)?.[1];
 
 	return (heading && toPlainLine(heading)) || null;
 };
@@ -91,7 +97,7 @@ export const aboutOf = (state: State, alert: Alert): About => {
 		}
 		case 'question': {
 			const ask = askOf(state, alert, kind);
-			const open = ask?.questions.find((each) => !(each.question in (ask.answers ?? {})));
+			const open = ask && findOpenQuestion(ask)?.question;
 
 			return { lead: toPlainLine(open?.question ?? '') || 'It has a question for you.', context };
 		}
@@ -101,7 +107,7 @@ export const aboutOf = (state: State, alert: Alert): About => {
 
 			return {
 				lead: 'Its plan is ready for you to approve.',
-				context: title ?? taskOf(state, ref)?.title ?? null,
+				context: title ?? titleOf(state, ref),
 			};
 		}
 		case 'secret':
@@ -114,25 +120,24 @@ export const aboutOf = (state: State, alert: Alert): About => {
 		case 'reply': {
 			const about = splitQuestion(state.sessions[ref]?.needsUser?.text ?? '');
 
-			return about.lead ? about : { lead: 'It stopped to ask you something.', context };
+			return about.lead
+				? { ...about, context: contextOf(state, ref, about.context) }
+				: { lead: 'It stopped to ask you something.', context };
 		}
 		case 'stopped':
 			return { lead: 'Claude stopped with an error. Restart it.', context };
-		case 'task': {
-			const task = taskOf(state, ref);
-			const summary = toPlainLine(task?.summary ?? '');
-
-			return {
-				lead: summary || "The task can't go on without you.",
-				context: summary ? (task?.title ?? null) : context,
-			};
-		}
-		case 'finished':
+		case 'task':
 			return {
 				lead:
-					toPlainLine(readSpokenTag(reply)?.text ?? stripSpokenTag(reply)) ||
-					'Open it to read the reply.',
-				context: taskOf(state, ref)?.title ?? null,
+					toPlainLine(findApiTask(state, ref)?.summary ?? '') ||
+					"The task can't go on without you.",
+				// Under crew's own summary of a turn that ended too, which says nothing of the work.
+				context,
+			};
+		case 'finished':
+			return {
+				lead: toPlainLine(readSpokenTag(reply)?.text ?? reply) || 'Open it to read the reply.',
+				context: titleOf(state, ref),
 			};
 	}
 };

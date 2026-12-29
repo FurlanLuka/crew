@@ -51,6 +51,7 @@ import { promoteQueued } from './delivery.js';
 import { reduceSessionCommand } from './session-commands.js';
 import { giveBack, reduceAttachment } from './attachments.js';
 import { reduceSend } from './send.js';
+import { splitSentences } from '../announce/speech-text.js';
 import { readSpokenTag, stripSpokenTag } from '../shared/spoken-tags.js';
 import { endsInQuestion, stripTags } from '../shared/spoken.js';
 import { guardUnreachable, isMachineInput, reduceMachine } from './machines.js';
@@ -159,11 +160,7 @@ const readClosingQuestion = (text: string): string | null => {
 		return null;
 	}
 
-	const last = stripTags(body)
-		.split(/\n+|(?<=[.!?])\s+/)
-		.filter(Boolean)
-		.at(-1)
-		?.trim();
+	const last = stripTags(body).split(/\n+/).flatMap(splitSentences).at(-1);
 
 	return last ? truncateText(last, MAX_QUESTION_CHARS) : null;
 };

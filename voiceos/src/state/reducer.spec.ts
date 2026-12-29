@@ -838,6 +838,10 @@ describe('turn_ended', () => {
 			ended('<spoken>Tests pass.</spoken> All 40.').sessions['store/main']?.needsUser,
 		).toBeNull();
 		expect(ended('All 40 pass.').sessions['store/main']?.needsUser).toBeNull();
+		expect(
+			ended('Both work.\nShould I use a cache, e.g. Redis?').sessions['store/main']?.needsUser
+				?.text,
+		).toBe('Should I use a cache, e.g. Redis?');
 	});
 
 	it('no tag, a reply to a send that closes on a question → it waits on the developer for that question', () => {

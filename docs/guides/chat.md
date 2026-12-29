@@ -830,9 +830,10 @@ several wait at once, one notification counts them and opens Home. If the sessio
 tap, crew opens anyway and says what became of it.
 
 A notification says what the session wants, its question first, and under it what it was working on, in
-the words the session wrote. For several sessions there's a line for each. The command a
-session wants to run, anything it wrote as code, the name of a wanted secret and a plan beyond its title
-are left out. The rest can be read on a locked phone: to hide it, set **Show Previews** to **When Unlocked** on an iPhone, or hide sensitive
+the words the session wrote. For several sessions there's a line for each, or for the first three when
+there are more than four. The command a session wants to run, anything it wrote as code, web addresses,
+the name of a wanted secret and a plan beyond its title are left out. The rest can be read on a locked
+phone: to hide it, set **Show Previews** to **When Unlocked** on an iPhone, or hide sensitive
 notifications in Android's lock screen settings.
 
 A notification goes out about five seconds after a session starts waiting, so one you answer at once
@@ -1077,9 +1078,10 @@ and notifications go out only if you turn them on (below).
   screen.
 
 **Notifications**, if you turn them on, reach your phone through its browser's push service (Apple's or
-Google's on most phones). They carry the session's name and what kind of answer it needs, or that it
-finished, encrypted so that only your phone can read them. The command, the question and the conversation
-are never in them.
+Google's on most phones). They carry the session's name, what it wants (its question included) and what it was
+working on, in its own words, encrypted so that only your phone can read them. The command it wants to
+run, anything it wrote as code, web addresses, the name of a wanted secret and a plan beyond its title
+are left out.
 
 **What stays on your machine:** everything under `~/.crew/voiceos/` (see
 [Where state lives](#where-state-lives)). The log records what you sent and where it went, so treat

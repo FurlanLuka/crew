@@ -45,6 +45,14 @@ const isSentenceEnd = (word: string): boolean =>
 // A bare "?" or "!" does, and a whole word's period: "is done. npm test passes".
 const ENDS_ANYWAY_PATTERN = /^[^"'“‘([]*[?!]$|^[\p{L}\p{N}-]{4,}\.$/u;
 
+// Dotted initials end none, whatever follows: "at 9 a.m. Monday", "the U.S. East region".
+const INITIALS_PATTERN = /^["'“‘([]*(?:\p{L}\.){2,}$/u;
+
+const goesOn = (word: string, next: string): boolean =>
+	INITIALS_PATTERN.test(word) ||
+	(/^no\.$/i.test(word) && /^\d/.test(next)) ||
+	(/^\p{Ll}/u.test(next) && !ENDS_ANYWAY_PATTERN.test(word));
+
 export const splitSentences = (text: string): string[] => {
 	const words = text.split(/\s+/).filter(Boolean);
 	const sentences: string[][] = [[]];
@@ -54,7 +62,7 @@ export const splitSentences = (text: string): string[] => {
 
 		const next = words[index + 1];
 
-		if (next && isSentenceEnd(word) && (!/^\p{Ll}/u.test(next) || ENDS_ANYWAY_PATTERN.test(word))) {
+		if (next && isSentenceEnd(word) && !goesOn(word, next)) {
 			sentences.push([]);
 		}
 	}

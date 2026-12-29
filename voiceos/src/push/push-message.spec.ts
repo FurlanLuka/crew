@@ -118,14 +118,23 @@ describe('toPushText', () => {
 	});
 
 	it('what it asks, then what it was at, each cut by itself', () => {
-		const said = `${'Done. '.repeat(100)}Should I push it?`;
-		const body = toPushText(createFixtureState({ needs: REF, asked: said }), [
+		const asked = `${'Done. '.repeat(100)}Should I push ${'it and '.repeat(40)}wait?`;
+		const lines = toPushText(createFixtureState({ needs: REF, asked }), [
 			alert(REF, 'reply'),
 		])?.body.split('\n');
 
-		expect(body?.[0]).toBe('Should I push it?');
-		expect(body?.[1]?.endsWith('…')).toBe(true);
-		expect(body?.join('\n').length).toBeLessThan(400);
+		expect(lines?.map((line) => [line.slice(0, 5), line.length, line.at(-1)])).toEqual([
+			['Shoul', 180, '…'],
+			['Done.', 180, '…'],
+		]);
+	});
+
+	it('several → what each wants alone, not what it was at', () => {
+		const asking = createFixtureState({ needs: REF, asked: 'It is fixed. Should I push it?' });
+
+		expect(
+			toPushText(asking, [alert(REF, 'reply'), alert('checkout-api/main')])?.body.split('\n')[0],
+		).toBe('store-front/main: Should I push it?');
 	});
 
 	it('nothing → nothing', () => expect(toPushText(state, [])).toBeNull());

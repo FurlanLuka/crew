@@ -29,7 +29,11 @@ const streaming = (state: State, items: StreamItemContent[]): State => {
 		: state;
 };
 
-const spoken = (line: string): StreamItemContent => ({ kind: 'text', text: line, spoken: line });
+const spoken = (line: string): StreamItemContent => ({
+	kind: 'text',
+	text: `${line}\n\nI'll run curl -H secret now.`,
+	spoken: line,
+});
 
 const saying = (line: string, context: FixtureContext = {}): State =>
 	streaming(createFixtureState(context), [{ kind: 'user', text: 'Tidy up' }, spoken(line)]);
@@ -97,8 +101,57 @@ describe('aboutOf', () => {
 		});
 	});
 
-	it('a secret → never which one, nor what was said', () =>
-		expect(about(saying('The key is in the env file.'), 'secret').context).toBeNull());
+	it('two questions, one answered → the other', () => {
+		const state = createFixtureState({ ask: 'question' });
+		const asks = state.asks.map(
+			(ask): PendingAsk =>
+				ask.kind === 'question'
+					? {
+							...ask,
+							questions: ['First?', 'Second?'].map((question) => ({
+								question,
+								options: [],
+								multiSelect: false,
+							})),
+							answers: { 'First?': 'Yes' },
+						}
+					: ask,
+		);
+
+		expect(about({ ...state, asks }, 'question', 'ask:ask-1').lead).toBe('Second?');
+	});
+
+	it('a secret → never which one, nor what was said', () => {
+		const secret: PendingAsk = {
+			id: 's1',
+			ref: 'checkout-api/main',
+			at: 1,
+			kind: 'secret',
+			to: REF,
+			fromLabel: 'checkout-api/main',
+			toLabel: REF,
+			what: 'STRIPE_KEY',
+			requestId: 'r1',
+		};
+		const state = { ...saying('The key is in the env file.'), asks: [secret] };
+
+		expect(about(state, 'secret', 'ask:s1')).toEqual({
+			lead: 'Another session wants a secret from it. Allow or refuse.',
+			context: null,
+		});
+	});
+
+	it.each([
+		['Open https://mac.example.com/phone/secret.', 'Open ….'],
+		['Should I open <https://x.example.com/?token=secret>?', 'Should I open …?'],
+		['See [the docs](https://x.example.com/a_(b)?k=secret "Docs") now.', 'See the docs now.'],
+		['Use <code>curl -H secret</code> now.', 'Use … now.'],
+		['    curl -H secret\n\nThat was it.', 'Open it to read the reply.'],
+	])('"%s" → "%s"', (reply, lead) =>
+		expect(aboutOf(createFixtureState(), { id: 'f', ref: REF, kind: 'finished', reply }).lead).toBe(
+			lead,
+		),
+	);
 
 	it('finished → the reply, its line to be heard first, whatever the stream last held', () => {
 		const state = saying('Checking the logs, back shortly.');
@@ -123,7 +176,12 @@ describe('aboutOf', () => {
 		expect(lead('Done. Should I use a cache, e.g. Redis?')).toBe(
 			'Should I use a cache, e.g. Redis?',
 		);
-		expect(lead('Should I push it? npm test still runs.')).toBe('Should I push it?');
+		expect(lead('It is ready. Should I push it? npm test still runs.')).toBe(
+			'Should I push it? npm test still runs.',
+		);
+		expect(lead('Why did it fail? The cookie expired. Tell me which branch to use.')).toBe(
+			'Why did it fail? The cookie expired. Tell me which branch to use.',
+		);
 		expect(lead('The work is done. npm test passes, should I push it?')).toBe(
 			'npm test passes, should I push it?',
 		);
@@ -162,7 +220,7 @@ describe('aboutOf', () => {
 			'- ~~~sh\n  x\n  ~~~',
 			'    x',
 		]) {
-			expect(finished(`Use this:\n${block}\nThen push.`)).toMatch(/^Use this:( -)?$/);
+			expect(finished(`Use this:\n${block}\nThen push.`)).toBe('Use this:');
 		}
 
 		expect(finished('The ` key was lost. I ran `curl -H secret`.')).toBe(
@@ -188,40 +246,69 @@ describe('aboutOf', () => {
 	});
 
 	describe('a task', () => {
-		const withTask = (summary?: string): State => ({
-			...createFixtureState(),
-			tasks: {
-				[REF]: [
-					{
-						n: 1,
-						id: 'abc123',
-						title: 'Tidy up',
-						status: 'needs_you',
-						budget: { spent: 0 },
-						rounds: { count: 1 },
-						created: '2026-12-01T10:00:00Z',
-						updated: '2026-12-01T10:00:00Z',
-						...(summary && { summary }),
-					},
-				],
-			},
-		});
-		const aboutTask = (state: State) =>
-			aboutOf(state, { id: `task:${REF}#1`, ref: `${REF}#1`, kind: 'task' });
+		const TASK = `${REF}#1`;
+		const withTask = (patch: { title?: string; summary?: string; said?: string } = {}): State => {
+			const { said, ...own } = patch;
+			const state = said ? saying(said) : createFixtureState();
+			const session = state.sessions[REF];
 
-		it('with a summary → that, then its name', () =>
-			expect(aboutTask(withTask('Pick a cache size.'))).toEqual({
+			return {
+				...state,
+				sessions: { ...state.sessions, ...(session && { [TASK]: { ...session, ref: TASK } }) },
+				tasks: {
+					[REF]: [
+						{
+							n: 1,
+							id: 'abc123',
+							title: 'Tidy up',
+							status: 'needs_you',
+							budget: { spent: 0 },
+							rounds: { count: 1 },
+							created: '2026-12-01T10:00:00Z',
+							updated: '2026-12-01T10:00:00Z',
+							...own,
+						},
+					],
+				},
+			};
+		};
+		const aboutTask = (state: State, kind: AlertKind = 'task') =>
+			aboutOf(state, { id: `${kind}:1`, ref: TASK, kind });
+
+		it('its summary, then its name and what it said', () =>
+			expect(aboutTask(withTask({ summary: 'Pick a cache size.', said: 'It works.' }))).toEqual({
 				lead: 'Pick a cache size.',
-				context: 'Tidy up',
+				context: 'Tidy up: It works.',
 			}));
 
-		it('without → that it waits, and its name', () =>
+		it('no summary → that it waits, and its name', () =>
 			expect(aboutTask(withTask())).toEqual({
 				lead: "The task can't go on without you.",
 				context: 'Tidy up',
 			}));
+
+		it('a reply that only asks → which task it is', () => {
+			const state = withTask();
+			const session = state.sessions[TASK];
+
+			if (session) {
+				session.needsUser = { text: 'Should I push it?', at: 1 };
+			}
+
+			expect(aboutTask(state, 'reply')).toEqual({ lead: 'Should I push it?', context: 'Tidy up' });
+		});
+
+		it.each(['permission', 'plan', 'task', 'finished', 'stopped', 'blocked'] as const)(
+			'code in its name, %s → left out; marks that do not pair → no name',
+			(kind) => {
+				expect(aboutTask(withTask({ title: 'Run `curl -H secret` there' }), kind).context).toBe(
+					'Run … there',
+				);
+				expect(aboutTask(withTask({ title: 'Run `curl -H secret' }), kind).context).toBeNull();
+			},
+		);
 	});
 
-	it('nothing said yet → what kind of answer it waits for', () =>
+	it('finished with no words → says to open it', () =>
 		expect(about(createFixtureState(), 'finished').lead).toBe('Open it to read the reply.'));
 });
