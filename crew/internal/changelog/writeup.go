@@ -90,17 +90,36 @@ func (f *File) ApplyWriteUp(n int, w WriteUp, items map[int]Item) (*Entry, error
 		}
 		return f.Entry(n)
 	}
-	// One the developer named is theirs to join.
-	if into := shown(w.SameAs); into != nil && into != e && !into.ByYou.Links && !e.ByYou.Title {
-		f.joinInto(e, into, items)
-		// The way back out of an earlier correction no longer leads anywhere.
-		f.Undo = nil
-		return into, nil
+	continues := w.Continues
+	if into := shown(w.SameAs); into != nil && into != e {
+		if f.mayJoin(e, into) {
+			f.joinInto(e, into, items)
+			// The way back out of an earlier correction no longer leads anywhere.
+			f.Undo = nil
+			return into, nil
+		}
+		if into.isClosedByYou() {
+			continues = into.N
+		}
 	}
-	if from := shown(w.Continues); from != nil && from != e && e.Continues == 0 && from.Started.Before(e.Started) {
+	if from := shown(continues); from != nil && from != e && e.Continues == 0 && from.Started.Before(e.Started) {
 		e.Continues = from.N
 	}
 	return e, nil
+}
+
+// mayJoin: a model's word is enough to make e and into one. Not when the
+// developer named e, set into's links or closed it; nor when e is known to go
+// on from it, which is what is done being picked up again.
+func (f *File) mayJoin(e, into *Entry) bool {
+	return !e.ByYou.Title && !into.ByYou.Links && !into.isClosedByYou() && !f.leadsTo(e.Continues, into.N)
+}
+
+func (e *Entry) isClosedByYou() bool { return e.State == Done && e.ByYou.State }
+
+// endAs has e stand where from stands, and says whose word that is.
+func (e *Entry) endAs(from *Entry) {
+	e.State, e.Done, e.Outcome, e.ByYou.State = from.State, from.Done, from.Outcome, from.ByYou.State
 }
 
 func (f *File) end(e *Entry, w WriteUp, items map[int]Item) {
@@ -135,6 +154,7 @@ func outcomeOf(said string, e *Entry, items map[int]Item) string {
 
 // joinInto moves everything of e into into and removes e.
 func (f *File) joinInto(e, into *Entry, items map[int]Item) {
+	wasOn := f.isOn(into.N)
 	into.Items = inOrder(items, into.Items, e.Items)
 	into.Fresh = inOrder(items, into.Fresh, e.Fresh)
 	into.Steps = append(into.Steps, e.Steps...)
@@ -147,7 +167,9 @@ func (f *File) joinInto(e, into *Entry, items map[int]Item) {
 		into.Owner = e.Owner
 		// The later of the two says where the work stands.
 		if !into.ByYou.State {
-			into.State, into.Done, into.Outcome = e.State, e.Done, e.Outcome
+			into.endAs(e)
+			// Closed by hand, and still being worked on under the other.
+			into.ByYou.State = e.ByYou.State && !wasOn
 		}
 	}
 	if into.Continues == e.N {

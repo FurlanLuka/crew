@@ -21,7 +21,12 @@ type BriefEntry struct {
 	N       int    `json:"n"`
 	Title   string `json:"title"`
 	State   State  `json:"state"`
+	Outcome string `json:"outcome,omitempty"`
 	Summary string `json:"summary,omitempty"`
+}
+
+func (e *Entry) named() BriefEntry {
+	return BriefEntry{N: e.N, Title: e.Title, State: e.State, Outcome: e.Outcome}
 }
 
 const (
@@ -40,12 +45,15 @@ func (f *File) BriefFor(key string) Brief {
 		}
 		for _, n := range s.Related {
 			if e := f.Entry(n); e != nil {
-				b.Related = append(b.Related, BriefEntry{N: n, Title: e.Title, State: e.State, Summary: cleanLine(e.Summary, 300)})
+				named := e.named()
+				named.Summary = cleanLine(e.Summary, 300)
+				b.Related = append(b.Related, named)
 			}
 		}
 	}
 	if e := f.Entry(current); e != nil {
-		b.Current = &BriefEntry{N: e.N, Title: e.Title, State: e.State}
+		named := e.named()
+		b.Current = &named
 	}
 	// What the main session is on comes first for a task that has not begun:
 	// it is most often a part of that.
@@ -53,13 +61,13 @@ func (f *File) BriefFor(key string) Brief {
 		main = s.Current
 	}
 	if e := f.Entry(main); e != nil && main != current {
-		b.Earlier = append(b.Earlier, BriefEntry{N: e.N, Title: e.Title, State: e.State})
+		b.Earlier = append(b.Earlier, e.named())
 	}
 	for _, e := range recent(f.Entries) {
 		if e.N == current || e.N == main || len(b.Earlier) >= maxEarlier {
 			continue
 		}
-		b.Earlier = append(b.Earlier, BriefEntry{N: e.N, Title: e.Title, State: e.State})
+		b.Earlier = append(b.Earlier, e.named())
 	}
 	return b
 }

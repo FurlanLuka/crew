@@ -15,6 +15,14 @@ describe('reminder', () => {
 		);
 	});
 
+	it('work the developer closed unfinished → never passes for done', () => {
+		const closed = { n: 1, title: 'Sounds', state: 'done', outcome: 'Unfinished' } as const;
+
+		expect(buildReminder({ current: closed, earlier: [closed], related: [closed] })).toBe(
+			'(crew\'s changelog: you are on E1 "Sounds" (closed unfinished). Earlier: E1 "Sounds" (closed unfinished). Like this one: E1 "Sounds" (closed unfinished) Mark your reply.)\n\n',
+		);
+	});
+
 	it('with nothing yet → still asks for the mark', () => {
 		expect(buildReminder({ current: null, earlier: [], related: [] })).toBe(
 			"(crew's changelog: you are on no entry yet. Mark your reply.)\n\n",

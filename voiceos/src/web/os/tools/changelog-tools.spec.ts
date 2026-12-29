@@ -18,6 +18,27 @@ const idsOf = (actions: MaybeAction[]): string[] =>
 const inEntry = (n: number) => ({ workstream: WORKSTREAM, entry: `${WORKSTREAM}#${n}` });
 
 describe('what the changelog offers', () => {
+	it('left unfinished → done, closed or continued; in progress → closed too; closed → neither', () => {
+		const stand = (state: 'open' | 'left' | 'done') => {
+			const entries = DATA.entries?.map((each) => ({ ...each, state })) ?? [];
+
+			return idsOf(changelogActions({ ...DATA, entries }, inEntry(2))).filter((id) =>
+				['done', 'close', 'continue'].includes(id),
+			);
+		};
+
+		expect(stand('left')).toEqual(['done', 'close', 'continue']);
+		expect(stand('open')).toEqual(['done', 'close']);
+		expect(stand('done')).toEqual(['continue']);
+	});
+
+	it('the only entry → no other to join it with', () => {
+		const alone = { ...DATA, entries: DATA.entries?.slice(0, 1) ?? [] };
+		const [only] = alone.entries;
+
+		expect(idsOf(changelogActions(alone, inEntry(only?.n ?? 0)))).not.toContain('pick_join');
+	});
+
 	it('one in progress → done; one done → continue; both can be corrected', () => {
 		const open = idsOf(changelogActions(DATA, inEntry(3)));
 		const done = idsOf(changelogActions(DATA, inEntry(1)));
@@ -29,11 +50,16 @@ describe('what the changelog offers', () => {
 		expect(done).toEqual(expect.arrayContaining(['rename', 'pick_join', 'delete']));
 	});
 
-	it('a removed workstream’s → read and delete only', () => {
+	it('a removed workstream’s → read and delete only, its unfinished work too', () => {
 		const removed = { ...DATA, isRemoved: true };
 
 		expect(idsOf(changelogActions(removed, inEntry(1)))).toEqual(['list', 'delete', 'open_entry']);
-		expect(idsOf(changelogActions(removed, { workstream: WORKSTREAM }))).not.toContain('add');
+
+		const list = idsOf(changelogActions(removed, { workstream: WORKSTREAM }));
+
+		for (const id of ['add', 'close_entry', 'continue_entry', 'earlier']) {
+			expect(list).not.toContain(id);
+		}
 	});
 
 	it('crew has not answered → nothing to correct', () => {
@@ -74,6 +100,21 @@ describe('what voice is told', () => {
 		expect(told).toContain('Phone alerts for asks');
 		expect(told).not.toContain('Send me an alert');
 		expect(told).not.toContain('A phone gets an alert');
+	});
+
+	it('work closed unfinished → says so, in the list and on its own', () => {
+		const entries =
+			DATA.entries?.map((each) =>
+				each.n === 1 ? { ...each, state: 'done' as const, outcome: 'Unfinished' } : each,
+			) ?? [];
+		const closed = { ...DATA, entries };
+
+		expect(describeChangelog(closed, inEntry(1)).context).toMatchObject({
+			state: 'closed unfinished',
+		});
+		expect(JSON.stringify(describeChangelog(closed, { workstream: WORKSTREAM }).context)).toContain(
+			'closed unfinished',
+		);
 	});
 });
 

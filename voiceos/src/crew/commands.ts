@@ -660,7 +660,7 @@ const baseArgv = (command: SetupCommand): string[] => {
 				'done',
 				command.ref,
 				`${command.n}`,
-				...(command.unfinished ? ['--unfinished'] : []),
+				...when(command.unfinished, '--unfinished'),
 			];
 		case 'changelog_unlink':
 		case 'changelog_continue':

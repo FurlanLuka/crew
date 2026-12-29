@@ -68,7 +68,7 @@ export const createSessionReader = (): ((message: RawMessage) => SessionEvent[])
 		return [
 			...readCommits(command, output).map((text): Found => ({ kind: 'commit', text })),
 			...readPr(command, result.gitOperation as GitOperation | undefined),
-			...readReleases(command).map((text): Found => ({ kind: 'released', text })),
+			...readReleases(command, output).map((text): Found => ({ kind: 'released', text })),
 		];
 	};
 

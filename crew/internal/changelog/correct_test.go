@@ -229,28 +229,147 @@ func TestGoOn_FromTheNextWords(t *testing.T) {
 	}
 }
 
-// Closed for good, on the day it was worked on; a write-up made meanwhile does
-// not open it again.
+// Closed for good, on the day it was worked on, whatever write-ups come after.
 func TestCloseUnfinished(t *testing.T) {
 	p := two(t)
-	e := p.f.Entry(2)
-	worked := e.Updated
-	e.State = Left
-	if _, err := p.f.CloseUnfinished(2); err != nil {
+	e := p.f.Entry(1)
+	e.State, e.Closing = Left, false
+	worked, asked := e.Updated, p.f.JobFor(e, p.items)
+	if _, err := p.f.CloseUnfinished(1); err != nil {
 		t.Fatal(err)
 	}
-	if e = p.f.Entry(2); e.State != Done || e.Outcome != Unfinished || !e.Done.Equal(worked) {
+	isClosed := func(when string) {
+		t.Helper()
+		if e := p.f.Entry(1); e.State != Done || e.Outcome != Unfinished || !e.Done.Equal(worked) {
+			t.Fatalf("%s: %+v", when, e)
+		}
+	}
+	isClosed("closed")
+	late := WriteUp{Rev: asked.Rev, Started: asked.Started, Read: []int{1, 2, 3}, Summary: "Under way."}
+	if _, err := p.f.ApplyWriteUp(1, late, p.items); !errors.Is(err, ErrStale) {
+		t.Fatalf("a write-up asked for before it was closed: %v", err)
+	}
+	if job := p.f.JobFor(p.f.Entry(1), p.items); job.State != Done || job.Outcome != Unfinished {
+		t.Fatalf("the next is not told: %+v", job)
+	}
+	if _, err := p.write(1, WriteUp{Read: []int{1, 2, 3}, Summary: "Half of it.", Finished: true, Outcome: "Built"}); err != nil {
+		t.Fatal(err)
+	}
+	isClosed("summed up")
+	if next, _ := p.f.GoOn(1, p.at); next.Continues != 1 {
+		t.Fatalf("%+v", next)
+	}
+}
+
+// Over after all: the next words are not for it.
+func TestFinish_TakesThePickBack(t *testing.T) {
+	p := two(t)
+	p.f.GoOn(1, p.at)
+	p.f.CloseUnfinished(1)
+	p.send(Main, you("more"), mark("same"), ended("more"))
+	p.want("1 done Alerts: A, a1, a2", "2 open* Retries: B, b1, more")
+}
+
+// A model's word joins nothing into work the developer closed, nor into what
+// this is known to go on from: it is linked, and stays its own.
+func TestApplyWriteUp_NeverIntoWhatYouClosed(t *testing.T) {
+	for name, closeIt := range map[string]func(p *play){
+		"closed as unfinished": func(p *play) { p.f.CloseUnfinished(1) },
+		"marked as done":       func(p *play) { p.f.MarkDone(1, p.at) },
+		"continued from it": func(p *play) {
+			e := p.f.Entry(1)
+			e.State, e.Done, e.Closing = Done, &e.Updated, false
+			p.f.Entry(2).Continues = 1
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := two(t)
+			closeIt(p)
+			p.send(Main, Event{Type: "cleared"})
+			e, err := p.write(2, WriteUp{Read: []int{4, 5}, Finished: true, Outcome: "Built", SameAs: 1})
+			if err != nil || e.N != 2 || e.Continues != 1 || len(p.f.Entries) != 2 {
+				t.Fatalf("%+v, %v", e, err)
+			}
+		})
+	}
+}
+
+// The halves of what the developer closed are closed too, each on its own day.
+func TestSplit_WhatYouClosed(t *testing.T) {
+	p := two(t)
+	p.f.CloseUnfinished(1)
+	part, err := p.f.Split(1, 3, p.items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first := p.f.Entry(1); !first.Done.Equal(p.items[2].At) || !part.Done.Equal(p.items[3].At) {
+		t.Fatalf("%v, %v", first.Done, part.Done)
+	}
+	p.send(Main, you("again"), backTo(part.N), ended("again"))
+	if e := p.f.Entry(part.N); e.State != Done || e.Outcome != Unfinished || p.f.Entry(4).Continues != part.N {
+		t.Fatal(p.shape())
+	}
+}
+
+func TestJoin_WhatYouClosed(t *testing.T) {
+	p := newPlay(t)
+	p.send(Main, you("A"), begins("Alerts"), ended("A"))
+	p.send(Main, you("B"), begins("Retries"), ended("B"))
+	p.send(Main, Event{Type: "cleared"})
+	p.f.CloseUnfinished(2)
+	if e, _ := p.f.Join(2, 1, p.items); e.Outcome != Unfinished || !e.ByYou.State {
 		t.Fatalf("%+v", e)
 	}
-	e.Closing = true
-	if _, err := p.write(2, WriteUp{Rev: e.Rev, Summary: "Half of it.", Closing: true, Read: e.Fresh}); err != nil {
+	// One a session is still on is not over.
+	q := two(t)
+	q.send("3", you("T"), begins("Sounds"), ended("T"), Event{Type: "cleared"})
+	q.f.CloseUnfinished(3)
+	if e, _ := q.f.Join(3, 2, q.items); e.State != Open || e.ByYou.State {
+		t.Fatalf("%+v", e)
+	}
+}
+
+// The session says "new" again under the title it began with: it is at the
+// end of what was split.
+func TestSplit_MidTurn(t *testing.T) {
+	p := newPlay(t)
+	p.send(Main, you("A"), begins("Alerts"), said("a1"), said("a2"))
+	part, err := p.f.Split(1, 3, p.items)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if e = p.f.Entry(2); e.State != Done || e.Outcome != Unfinished {
-		t.Fatalf("a write-up reopened it: %+v", e)
+	p.send(Main, begins("Alerts"), said("a3"), ended("A"))
+	if p.f.Sessions[Main].Current != part.N || len(p.f.Entry(part.N).Items) != 2 {
+		t.Fatal(p.shape())
 	}
-	if next, _ := p.f.GoOn(2, p.at); next.Continues != 2 {
-		t.Fatalf("%+v", next)
+}
+
+// Undoing the second of two picks brings the first back as it was asked.
+func TestTakeBack_AnEarlierPick(t *testing.T) {
+	p := two(t)
+	p.send(Main, you("C"), begins("Sounds"))
+	p.f.GoOn(1, p.at)
+	p.send(Main, you("alerts now"))
+	p.f.GoOn(2, p.at.Add(time.Second))
+	if _, err := p.f.TakeBack(0); err != nil {
+		t.Fatal(err)
+	}
+	p.send(Main, ended("C", "alerts now"))
+	p.want("1 open* Alerts: A, a1, a2, alerts now", "2 open~ Retries: B, b1", "3 open~ Sounds: C")
+}
+
+// The hand-over moved the session, not the pick: what it was on is set aside,
+// and undoing the pick does not end it.
+func TestTakeBack_APickAfterAHandOver(t *testing.T) {
+	p := two(t)
+	p.send("3", you("T"), begins("Sounds"), ended("T"))
+	p.f.GoOn(1, p.at)
+	p.send(Main, Event{Type: "handed", Task: 3})
+	if _, err := p.f.TakeBack(0); err != nil {
+		t.Fatal(err)
+	}
+	if e := p.f.Entry(2); e.Closing {
+		t.Fatal(p.shape())
 	}
 }
 
@@ -319,6 +438,14 @@ func TestApplyWriteUp(t *testing.T) {
 		it.Kind = Merged
 		q.items[2] = it
 		if e, _ := q.write(1, w); e.Outcome != "Merged" {
+			t.Fatal(e.Outcome)
+		}
+	})
+	t.Run("only the developer closes work as unfinished", func(t *testing.T) {
+		p := two(t)
+		w := base()
+		w.Outcome = Unfinished
+		if e, _ := p.write(1, w); e.Outcome != "Done" {
 			t.Fatal(e.Outcome)
 		}
 	})
@@ -517,5 +644,40 @@ func TestBriefFor_RelatedCannotPassForMarkup(t *testing.T) {
 	p.f.session(Main).Related = []int{1}
 	if got := p.f.BriefFor(Main).Related[0].Summary; got != "Says do it work is=new/ now" {
 		t.Fatalf("%q", got)
+	}
+}
+
+// Neither was answered by the turn that ended: each goes where it was meant.
+func TestGoOn_WordsOfBothSidesUnanswered(t *testing.T) {
+	for name, tt := range map[string]struct {
+		reply Event
+		want  []string
+	}{
+		"the same work": {mark("same"), []string{"1 open* Alerts: A, a1, a2, alerts now", "2 open~ Retries: B, b1, more, fix the header"}},
+		"new work":      {begins("Header"), []string{"1 open~ Alerts: A, a1, a2", "2 open~ Retries: B, b1, more", "3 open* Header: fix the header, alerts now"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := two(t)
+			p.send(Main, you("more"), mark("same"))
+			p.send(Main, you("fix the header"))
+			p.f.GoOn(1, p.at.Add(time.Second))
+			p.send(Main, you("alerts now"), ended("more"))
+			p.send(Main, tt.reply, ended("fix the header", "alerts now"))
+			p.want(tt.want...)
+			if p.f.Sessions[Main].Picked != 0 {
+				t.Fatal("still picked")
+			}
+		})
+	}
+}
+
+// Marked as done today, it is today's, however long ago it was worked on.
+func TestViews_DoneByTheDayItWas(t *testing.T) {
+	p := two(t)
+	p.send(Main, Event{Type: "cleared"})
+	p.f.MarkDone(2, p.at)
+	p.f.MarkDone(1, p.at.Add(time.Hour))
+	if v := p.f.Views(p.items); v[0].N != 1 || v[1].N != 2 {
+		t.Fatalf("%d, %d", v[0].N, v[1].N)
 	}
 }

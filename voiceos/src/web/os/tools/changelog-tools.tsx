@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { readMachine, toLocalRef } from '../../../shared/machine-ref.js';
 import type { MutationResult } from '../../../shared/os-protocol.js';
 import { RECENT_DAYS, RECENT_SINCE } from '../../../shared/earlier.js';
+import { describeEntryState } from '../../../shared/entry-state.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import type { SetupCommand } from '../../../crew/commands.js';
 import { countOf } from '../../count.js';
@@ -47,6 +48,7 @@ export interface NamedEntry {
 	n: number;
 	title: string;
 	state: EntryState;
+	outcome: string;
 	isLinked: boolean;
 }
 
@@ -67,6 +69,7 @@ const toNamed = (entry: ChangelogEntry): NamedEntry => ({
 	n: entry.n,
 	title: entry.title,
 	state: entry.state,
+	outcome: entry.outcome,
 	isLinked: entry.continues !== null,
 });
 
@@ -148,15 +151,19 @@ export const toCorrection = (fields: CorrectionFields): SetupCommand | null => {
 
 const changedSchema = z.object({ n: z.number(), title: z.string(), change: z.number() });
 
-const SAID: Record<Exclude<CorrectionFields['verb'], 'rm'>, (title: string) => string> = {
-	add: (title) => `Added ${title}. Your next message in the main session goes to it.`,
+// where: the workstream's main session, named when it is not the one on screen.
+const SAID: Record<
+	Exclude<CorrectionFields['verb'], 'rm'>,
+	(title: string, where: string) => string
+> = {
+	add: (title, where) => `Added ${title}. Your next message in ${where} goes to it.`,
 	rename: (title) => `Renamed it to ${title}.`,
 	join: (title) => `Joined into ${title}.`,
 	split: () => 'Split off as its own entry.',
 	unlink: () => 'Removed the link.',
 	done: (title) => `Marked ${title} as done.`,
 	close: (title) => `Closed ${title} as unfinished.`,
-	continue: (title) => `Continuing ${title}. Your next message in the main session goes to it.`,
+	continue: (title, where) => `Continuing ${title}. Your next message in ${where} goes to it.`,
 };
 
 export const correctChangelog = defineMutation({
@@ -196,7 +203,7 @@ export const correctChangelog = defineMutation({
 		}
 
 		const { n, title, change } = changed.data;
-		const speech = SAID[verb](title);
+		const speech = SAID[verb](title, at === workstream ? 'the main session' : toLocalRef(at));
 
 		return {
 			status: 'done',
@@ -414,7 +421,7 @@ const entryActions = (data: ChangelogPaneData, fields: ChangelogFields): MaybeAc
 				suggest: false,
 				hint: 'the open entry: “mark it as done”, “that is finished”',
 			}),
-		named.state === 'left' &&
+		named.state !== 'done' &&
 			action('close', 'Close this entry as unfinished', correct('close'), {
 				suggest: false,
 				hint: 'the open entry, which nobody goes on with: “close it as unfinished”',
@@ -492,7 +499,7 @@ export const describeChangelog = (data: ChangelogPaneData, fields: ChangelogFiel
 			context: {
 				pane: fields.isJoining ? 'picking an entry to join with' : 'one changelog entry',
 				title: open?.named.title,
-				state: open?.named.state,
+				state: open && describeEntryState(open.named.state, open.named.outcome),
 			},
 		};
 	}
@@ -525,7 +532,10 @@ export const describeChangelog = (data: ChangelogPaneData, fields: ChangelogFiel
 			pane: "a workstream's changelog: what was done, newest first",
 			workstream: data.name,
 			total: data.entries ? entries.length : 'not read yet',
-			entries: entries.slice(0, MAX_TOLD).map(({ title, state }) => ({ title, state })),
+			entries: entries.slice(0, MAX_TOLD).map(({ title, state, outcome }) => ({
+				title,
+				state: describeEntryState(state, outcome),
+			})),
 		},
 		entities: entries.slice(0, MAX_TOLD).map((entry) => ({
 			id: toEntryId({ at: fields.workstream, n: entry.n }),

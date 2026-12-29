@@ -224,11 +224,12 @@ const serve = async (): Promise<void> => {
 		clearInterval(pollTimer);
 		clearInterval(silenceTimer);
 		host.stopAll();
-		await changelog.stop();
+		// Out of the way of the next one first: handing over the changelog can take a few seconds
 		server.stop(true);
 		querySocket.stop();
 		rmSync(remote.socket, { force: true });
 		rmSync(remote.daemonFile, { force: true });
+		await changelog.stop();
 		process.exit(0);
 	};
 

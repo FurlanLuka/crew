@@ -32,6 +32,8 @@ const PAUSE_MS = [5 * 60_000, 15 * 60_000, 30 * 60_000, 60 * 60_000];
 const ENTRY_WAIT_MS = [10 * 60_000, 30 * 60_000, 2 * 60 * 60_000, 6 * 60 * 60_000];
 // An earlier conversation that does not come out twice is left out, so that the others get their turn
 const PAST_TRIES = 2;
+// Refused each time, with no word from Claude about anything else: it may be Claude and not this one
+const PAST_REFUSED_TRIES = 5;
 const PAST_WAIT_MS = 5 * 60_000;
 
 // An earlier conversation on its way through the model, part by part: a limit halfway costs none of it
@@ -39,18 +41,26 @@ interface Reading {
 	// null: its file was not read yet
 	parts: Exchange[][] | null;
 	pieces: Piece[];
+	// Of the part it is at: answers that could not be read, and questions Claude refused
 	failures: number;
+	refused: number;
+	// How much Claude had answered at the first of those refusals
+	answersThen: number;
+	isGivenUp: boolean;
 	// How often crew did not take what it came to
 	refusals: number;
 	until: number;
 }
 
-type PartOutcome = 'sorted' | 'failed' | 'unreadable' | 'waiting';
+type PartOutcome = 'sorted' | 'failed' | 'refused' | 'unreadable' | 'waiting';
 
 const createReading = (): Reading => ({
 	parts: null,
 	pieces: [],
 	failures: 0,
+	refused: 0,
+	answersThen: 0,
+	isGivenUp: false,
 	refusals: 0,
 	until: 0,
 });
@@ -78,8 +88,10 @@ export class ChangelogWriter {
 	private pauses = 0;
 	// The job Claude last failed on, no other answered since
 	private failedLast: string | null = null;
-	// Unknown at first: a pause an earlier run left is cleared by the first write-up
-	private pausedFor: PauseReason | 'unknown' | null = 'unknown';
+	// What Claude has answered since the start
+	private answers = 0;
+	// Unknown at first: a pause an earlier run left is cleared by the first look
+	private pausedFor: PauseReason | 'missing' | 'unknown' | null = 'unknown';
 	private entryWaits = new Map<string, { until: number; failures: number }>();
 	private isDueRefused = false;
 	private readings = new Map<string, Reading>();
@@ -114,6 +126,16 @@ export class ChangelogWriter {
 	}
 
 	private async writeDue(): Promise<void> {
+		if (this.options.findClaude() === null) {
+			await this.tellPaused('missing');
+
+			return;
+		}
+
+		if (this.pausedFor === 'missing' || this.pausedFor === 'unknown') {
+			await this.tellPaused(null);
+		}
+
 		// A part of an earlier conversation, then what is due again: today's work goes first
 		while (this.canWrite() && (await this.writeOnce())) {
 			// Nothing between them
@@ -147,18 +169,18 @@ export class ChangelogWriter {
 
 		this.isDueRefused = false;
 
-		const { writeUps, past } = parseDue(stdout);
+		const { writeUps, past, unreadable } = parseDue(stdout);
 		const jobs = writeUps.filter(
 			(job) => (this.entryWaits.get(keyOf(job))?.until ?? 0) <= this.now(),
 		);
 
 		await Promise.all(Array.from({ length: AT_ONCE }, () => this.work(jobs)));
 
-		// One no longer handed out was stopped: what was read of it goes
+		// One no longer handed out was stopped, unless crew could not look: what was read of it goes
 		const wanted = new Set(past.map(pastKeyOf));
 
 		for (const key of this.readings.keys()) {
-			if (!wanted.has(key)) {
+			if (!wanted.has(key) && !unreadable.some((ref) => key.startsWith(`${ref} `))) {
 				this.readings.delete(key);
 			}
 		}
@@ -251,7 +273,7 @@ export class ChangelogWriter {
 	/** A part of an earlier conversation, and after the last one its pieces for crew. */
 	private async readPast(job: PastJob, reading: Reading): Promise<void> {
 		// Given up on already, and only crew has not heard
-		if (reading.failures >= PAST_TRIES) {
+		if (reading.isGivenUp) {
 			await this.importPast(job, reading, true);
 
 			return;
@@ -268,11 +290,28 @@ export class ChangelogWriter {
 			reading.until = this.now() + PAST_WAIT_MS;
 		}
 
-		const isFailed = outcome === 'unreadable' || reading.failures >= PAST_TRIES;
-
-		if (isFailed || (outcome === 'sorted' && reading.parts?.length === 0)) {
-			await this.importPast(job, reading, isFailed);
+		if (outcome === 'refused') {
+			this.noteRefused(reading);
 		}
+
+		reading.isGivenUp ||= outcome === 'unreadable' || reading.failures >= PAST_TRIES;
+
+		if (reading.isGivenUp || (outcome === 'sorted' && reading.parts?.length === 0)) {
+			await this.importPast(job, reading, reading.isGivenUp);
+		}
+	}
+
+	// It is this one's fault once Claude answered something else in between
+	private noteRefused(reading: Reading): void {
+		if (reading.refused === 0) {
+			reading.answersThen = this.answers;
+		}
+
+		reading.until = this.now() + growingWait(reading.refused);
+		reading.refused++;
+		reading.isGivenUp =
+			reading.refused >= PAST_REFUSED_TRIES ||
+			(reading.refused >= PAST_TRIES && this.answers > reading.answersThen);
 	}
 
 	private async sortNextPart(job: PastJob, reading: Reading): Promise<PartOutcome> {
@@ -304,10 +343,10 @@ export class ChangelogWriter {
 		}
 
 		if (asked.kind === 'refused') {
-			await this.noteRefusal(pastKeyOf(job), asked.reason);
+			const isPaused = await this.noteRefusal(pastKeyOf(job), asked.reason);
 
-			// A limit or a login says nothing of this conversation
-			return asked.reason === 'error' ? 'failed' : 'waiting';
+			// What stops all writing says nothing of this conversation
+			return isPaused ? 'waiting' : 'refused';
 		}
 
 		await this.resume();
@@ -322,6 +361,8 @@ export class ChangelogWriter {
 
 		reading.pieces = sorted;
 		reading.parts.shift();
+		reading.failures = 0;
+		reading.refused = 0;
 
 		return 'sorted';
 	}
@@ -367,17 +408,21 @@ export class ChangelogWriter {
 	}
 
 	// A limit or a login stops all writing. Anything else may be that one job's: it waits alone, until
-	// a second job in a row says it is not
-	private async noteRefusal(key: string, reason: PauseReason): Promise<void> {
+	// a second job in a row says it is not. Whether it stopped
+	private async noteRefusal(key: string, reason: PauseReason): Promise<boolean> {
 		const isAlone = this.failedLast === null || this.failedLast === key;
 
 		if (reason === 'error') {
 			this.failedLast = key;
 		}
 
-		if (reason !== 'error' || !isAlone) {
+		const isPaused = reason !== 'error' || !isAlone;
+
+		if (isPaused) {
 			await this.pause(reason);
 		}
+
+		return isPaused;
 	}
 
 	private holdBack(job: WriteUpJob): void {
@@ -400,21 +445,26 @@ export class ChangelogWriter {
 		this.pauses++;
 		this.pausedUntil = this.now() + waitMs;
 		log.warn('write-ups paused', { reason, waitMs });
-
-		if (this.pausedFor !== reason) {
-			this.pausedFor = reason;
-			await this.options.run(['changelog', '_paused', reason], { timeoutMs: CREW_TIMEOUT_MS });
-		}
+		await this.tellPaused(reason);
 	}
 
 	private async resume(): Promise<void> {
 		this.pauses = 0;
 		this.failedLast = null;
+		this.answers++;
+		await this.tellPaused(null);
+	}
 
-		if (this.pausedFor !== null) {
-			this.pausedFor = null;
-			await this.options.run(['changelog', '_paused'], { timeoutMs: CREW_TIMEOUT_MS });
+	/** crew keeps the reason for the page: why no summary is being written, or that they are again. */
+	private async tellPaused(reason: PauseReason | 'missing' | null): Promise<void> {
+		if (this.pausedFor === reason) {
+			return;
 		}
+
+		this.pausedFor = reason;
+		await this.options.run(['changelog', '_paused', ...(reason ? [reason] : [])], {
+			timeoutMs: CREW_TIMEOUT_MS,
+		});
 	}
 }
 

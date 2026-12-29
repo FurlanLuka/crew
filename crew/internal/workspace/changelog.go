@@ -67,6 +67,52 @@ func Changelog(ref Ref) (*changelog.File, map[int]changelog.Item, error) {
 	return readChangelog(changelogKey(now, wt), now.String())
 }
 
+// leftBehind is the changelog at key when its workstream is gone without crew
+// having removed it: a restore dropped it, or a removal stopped halfway. A
+// record that cannot be read is no proof of that.
+func leftBehind(key string) (*changelog.File, Ref, bool) {
+	if changelog.IsArchived(key) || !changelog.Exists(key) {
+		return nil, Ref{}, false
+	}
+	f, err := changelog.Load(key, "")
+	if err != nil {
+		return nil, Ref{}, false
+	}
+	ref, err := ParseRef(f.Ref)
+	if err != nil || ref.Worktree == "" {
+		return nil, Ref{}, false
+	}
+	if _, _, err := currentRef(ref); !errors.Is(err, ErrNoChangelogHere) || hasOwner(key) {
+		return nil, Ref{}, false
+	}
+	return f, ref, true
+}
+
+// ReadChangelog is Changelog for a reader: one whose workstream is gone is
+// read as a removed one's.
+func ReadChangelog(ref Ref) (*changelog.File, map[int]changelog.Item, error) {
+	f, items, err := Changelog(ref)
+	if !errors.Is(err, ErrNoChangelogHere) {
+		return f, items, err
+	}
+	key := string(ref.Slug())
+	if _, _, isLeft := leftBehind(key); !isLeft {
+		return nil, nil, err
+	}
+	return readLeftBehind(key)
+}
+
+func readLeftBehind(key string) (*changelog.File, map[int]changelog.Item, error) {
+	f, items, err := readChangelog(key, "")
+	if err != nil {
+		return nil, nil, err
+	}
+	// Said of what was read, never written: its workstream may come back.
+	now := time.Now().UTC()
+	f.Removed = &now
+	return f, items, nil
+}
+
 func readChangelog(key, ref string) (*changelog.File, map[int]changelog.Item, error) {
 	f, items, err := readChangelogOnce(key, ref)
 	if errors.Is(err, os.ErrNotExist) {
@@ -153,23 +199,28 @@ func RecordChangelog(tr TaskRef, b changelog.Batch) (changelog.Brief, error) {
 }
 
 // RemoveChangelogEntry deletes an entry and its words for good.
-func RemoveChangelogEntry(ref Ref, n int) (*changelog.Entry, error) {
+func RemoveChangelogEntry(ref Ref, n int) error {
 	now, key, release, err := lockChangelog(ref)
+	if errors.Is(err, ErrNoChangelogHere) {
+		if _, _, isLeft := leftBehind(string(ref.Slug())); isLeft {
+			return RemoveArchivedEntry(string(ref.Slug()), n)
+		}
+	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer release()
 	return changelog.DropEntryLocked(key, now.String(), n)
 }
 
-// RemoveArchivedEntry deletes one entry of a removed workstream's changelog,
-// and the changelog with its last one.
+// RemoveArchivedEntry deletes one entry of a changelog whose workstream is
+// gone, and the changelog with its last one.
 func RemoveArchivedEntry(key string, n int) error {
 	release, err := changelog.Lock(key)
 	if err != nil {
 		return err
 	}
-	_, err = changelog.DropEntryLocked(key, "", n)
+	err = changelog.DropEntryLocked(key, "", n)
 	release()
 	if err != nil {
 		return err
@@ -184,6 +235,11 @@ func RemoveArchivedEntry(key string, n int) error {
 // RemoveChangelog deletes a workstream's whole changelog.
 func RemoveChangelog(ref Ref) error {
 	_, key, release, err := lockChangelog(ref)
+	if errors.Is(err, ErrNoChangelogHere) {
+		if _, _, isLeft := leftBehind(string(ref.Slug())); isLeft {
+			return changelog.RemoveAll(string(ref.Slug()))
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -196,16 +252,19 @@ func RemoveChangelog(ref Ref) error {
 type ChangelogWork struct {
 	WriteUps []changelog.Job     `json:"write_ups"`
 	Past     []changelog.PastJob `json:"past"`
+	// Unread are the workstreams that could not be read just now: that they
+	// have nothing here says nothing.
+	Unread []string `json:"unreadable"`
 }
 
-// ChangelogDue is the work due now across this machine's workstreams. A
-// changelog that cannot be read is left out, and logged.
+// ChangelogDue is the work due now across this machine's workstreams.
 func ChangelogDue(now time.Time) ChangelogWork {
-	work := ChangelogWork{WriteUps: []changelog.Job{}, Past: []changelog.PastJob{}}
+	work := ChangelogWork{WriteUps: []changelog.Job{}, Past: []changelog.PastJob{}, Unread: []string{}}
 	for _, ref := range workstreamRefs() {
 		found, past, err := changelogDue(ref, now)
 		if err != nil {
 			debug.Log("changelog", "%s: what is due not listed: %v", ref, err)
+			work.Unread = append(work.Unread, ref.String())
 			continue
 		}
 		work.WriteUps = append(work.WriteUps, found...)
@@ -217,20 +276,13 @@ func ChangelogDue(now time.Time) ChangelogWork {
 }
 
 func changelogDue(ref Ref, now time.Time) ([]changelog.Job, *changelog.PastJob, error) {
-	tasks, err := task.Load(ref.Slug())
-	if err != nil {
-		return nil, nil, err
-	}
-	isLive := func(n int) bool {
-		t, err := tasks.Find(n)
-		return err == nil && !t.IsClosed()
-	}
 	// The record alone: this runs all day, and what was recorded only grows.
 	due := func() (*changelog.File, []*changelog.Entry, error) {
 		current, wt, err := currentRef(ref)
 		if err != nil {
 			return nil, nil, err
 		}
+		ref = current
 		f, err := changelog.Load(changelogKey(current, wt), current.String())
 		if err != nil {
 			return nil, nil, err
@@ -241,9 +293,23 @@ func changelogDue(ref Ref, now time.Time) ([]changelog.Job, *changelog.PastJob, 
 	if err != nil {
 		return nil, nil, err
 	}
+	isLive, err := liveTasks(ref)
+	if err != nil {
+		return nil, nil, err
+	}
 	// Written only when something ended, so a quiet machine writes nothing.
 	if f.SettleGone(now, isLive) {
 		err := UpdateChangelog(ref, func(locked *changelog.File, _ map[int]changelog.Item) error {
+			// Asked again under the lock, and under the name it has there: a
+			// rename in between left no tasks at the old one.
+			current, err := ParseRef(locked.Ref)
+			if err != nil {
+				return err
+			}
+			isLive, err := liveTasks(current)
+			if err != nil {
+				return err
+			}
 			locked.SettleGone(now, isLive)
 			return nil
 		})
@@ -265,7 +331,19 @@ func changelogDue(ref Ref, now time.Time) ([]changelog.Job, *changelog.PastJob, 
 	for _, e := range f.Due(now) {
 		jobs = append(jobs, f.JobFor(e, items))
 	}
-	return jobs, f.NextPast(), nil
+	return jobs, f.NextPast(now), nil
+}
+
+// liveTasks says which of a workstream's tasks are still open.
+func liveTasks(ref Ref) (func(n int) bool, error) {
+	tasks, err := task.Load(ref.Slug())
+	if err != nil {
+		return nil, err
+	}
+	return func(n int) bool {
+		t, err := tasks.Find(n)
+		return err == nil && !t.IsClosed()
+	}, nil
 }
 
 // workstreamRefs is every workstream on this machine.
@@ -323,6 +401,11 @@ func SearchChangelogs(words []string, wants func(Ref) bool) ([]SearchedChangelog
 	}
 	for _, key := range changelog.Keys() {
 		if !changelog.IsArchived(key) {
+			// Found by its ref, as long as that still leads to it.
+			if _, ref, isLeft := leftBehind(key); isLeft && string(ref.Slug()) == key && wants(ref) {
+				f, items, err := readLeftBehind(key)
+				look(ref.String(), "", true, f, items, err)
+			}
 			continue
 		}
 		f, items, err := readChangelog(key, "")
@@ -349,25 +432,13 @@ func archiveChangelogs(refs ...Ref) {
 }
 
 // archiveLeftChangelogs puts aside changelogs no workstream has any more, of
-// those wanted: what a removal that stopped halfway left, or one of a project
-// crew could not read. Only where it matters, when the name is taken again or
-// the project goes: a workstream missing after a restore can come back with the
-// next one, and its changelog is still its own. A record that cannot be read
-// is no proof that its workstream is gone.
+// those wanted. Only where it matters, when the name is taken again or the
+// project goes: a workstream missing after a restore can come back with the
+// next one, and its changelog is still its own.
 func archiveLeftChangelogs(wants func(key string, ref Ref) bool) {
 	for _, key := range changelog.Keys() {
-		if changelog.IsArchived(key) {
-			continue
-		}
-		f, err := changelog.Load(key, "")
-		if err != nil {
-			continue
-		}
-		ref, err := ParseRef(f.Ref)
-		if err != nil || ref.Worktree == "" || !wants(key, ref) {
-			continue
-		}
-		if _, _, err := currentRef(ref); !errors.Is(err, ErrNoChangelogHere) || hasOwner(key) {
+		_, ref, isLeft := leftBehind(key)
+		if !isLeft || !wants(key, ref) {
 			continue
 		}
 		if err := changelog.Archive(dev.Slug(key), time.Now()); err != nil {

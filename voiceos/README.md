@@ -7,7 +7,7 @@ The page is **Chat** (`/chat`). It runs a Claude Code session for each workstrea
 each task, and one more, **Setup**, that sets crew up on every machine, through the
 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk), and lets you click, type and talk to
 them. It is a workspace of cards: one session, task or list in a big card (the group's main pane), the
-card beside it (its side pane: dev servers, a server's log, tasks, tools, the session's agents, what needs you,
+card beside it (its side pane: dev servers, a server's log, tasks, tools, the changelog, the session's agents, what needs you,
 a workstream or a repo),
 and the sidebar at the left: every active session in a fixed order, its tasks under it. Back brings the
 card before back; ⌘Z and a toast's

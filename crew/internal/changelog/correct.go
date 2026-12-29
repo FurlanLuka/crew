@@ -24,8 +24,9 @@ type Undo struct {
 
 // Was is where a session stood before the correction, and where it put it.
 type Was struct {
-	Current, Picked           int
-	AfterCurrent, AfterPicked int
+	Current, Picked, Began                int
+	AfterCurrent, AfterPicked, AfterBegan int
+	PickedAt                              time.Time
 }
 
 // correct runs one correction and keeps its way back, found by comparing:
@@ -37,7 +38,7 @@ func (f *File) correct(what string, change func() error) error {
 	}
 	stood := map[string]Was{}
 	for key, s := range f.Sessions {
-		stood[key] = Was{Current: s.Current, Picked: s.Picked}
+		stood[key] = Was{Current: s.Current, Picked: s.Picked, PickedAt: s.PickedAt, Began: s.BeganEntry}
 	}
 	if err := change(); err != nil {
 		return err
@@ -64,8 +65,8 @@ func (f *File) correct(what string, change func() error) error {
 	}
 	for key, s := range f.Sessions {
 		was := stood[key]
-		if s.Current != was.Current || s.Picked != was.Picked {
-			was.AfterCurrent, was.AfterPicked = s.Current, s.Picked
+		if s.Current != was.Current || s.Picked != was.Picked || !s.PickedAt.Equal(was.PickedAt) || s.BeganEntry != was.Began {
+			was.AfterCurrent, was.AfterPicked, was.AfterBegan = s.Current, s.Picked, s.BeganEntry
 			u.Sessions[key] = was
 		}
 	}
@@ -188,12 +189,16 @@ func (f *File) TakeBack(id int) (string, error) {
 		s := f.session(key)
 		if s.Current == was.AfterCurrent {
 			s.Current = was.Current
-		} else {
-			// It has moved on since, from what is an entry of its own again.
+		} else if was.Current != was.AfterCurrent {
+			// It has moved on since, from what is an entry of its own again. One
+			// the correction did not move was left on its own terms.
 			movedOn[key] = was.Current
 		}
 		if s.Picked == was.AfterPicked {
-			s.Picked = was.Picked
+			s.Picked, s.PickedAt = was.Picked, was.PickedAt
+		}
+		if s.BeganEntry == was.AfterBegan {
+			s.BeganEntry = was.Began
 		}
 	}
 	for _, s := range f.Sessions {
@@ -331,7 +336,8 @@ func (f *File) Split(n, item int, items map[int]Item) (*Entry, error) {
 			title = e.Title
 		}
 		part = f.newEntry(title, first.At, first.Session)
-		part.State, part.Done, part.Outcome, part.Updated, part.Owner, part.Closing = e.State, e.Done, e.Outcome, e.Updated, e.Owner, e.Closing
+		part.endAs(e)
+		part.Updated, part.Owner, part.Closing = e.Updated, e.Owner, e.Closing
 		part.Items = append(part.Items, e.Items[at:]...)
 		e.Items = append([]int{}, e.Items[:at]...)
 		e.Fresh, part.Fresh = parted(e.Fresh, part.Items)
@@ -346,11 +352,20 @@ func (f *File) Split(n, item int, items map[int]Item) (*Entry, error) {
 		e.Steps = kept
 		// Whoever is on it is at its end, which is the new entry's.
 		for _, s := range f.Sessions {
-			if s.Current == n {
-				s.Current = part.N
+			if s.Current != n {
+				continue
+			}
+			s.Current = part.N
+			if s.BeganEntry == n {
+				s.BeganEntry = part.N
 			}
 		}
 		last := items[e.Items[len(e.Items)-1]]
+		if e.Done != nil && e.Done.Equal(e.Updated) {
+			// Done the day it was last worked on, which is each part's own now.
+			at := last.At
+			e.Done = &at
+		}
 		e.Updated, e.Owner = last.At, last.Session
 		if e.State == Open {
 			e.Closing = true
@@ -407,6 +422,12 @@ func (f *File) finish(n int, what, outcome string, at *time.Time) (*Entry, error
 		e.State, e.Done, e.Outcome, e.Closing = Done, &done, outcome, false
 		e.ByYou.State = true
 		e.Rev++
+		for _, s := range f.Sessions {
+			if s.Picked == n {
+				// Over after all: the next words are not for it.
+				s.Picked, s.PickedAt = 0, time.Time{}
+			}
+		}
 		return nil
 	})
 }

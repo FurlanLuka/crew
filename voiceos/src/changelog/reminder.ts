@@ -2,10 +2,13 @@
 // it could go back to. Without it a long session forgets to mark, and cannot name an earlier entry.
 // The developer never sees it: a restored conversation has it taken out again.
 
+import { describeEntryState, ENTRY_STATE_WORDS, type EntryState } from '../shared/entry-state.js';
+
 export interface BriefEntry {
 	n: number;
 	title: string;
-	state: 'open' | 'left' | 'done';
+	state: EntryState;
+	outcome?: string;
 	summary?: string;
 }
 
@@ -18,14 +21,13 @@ export interface Brief {
 
 const HEAD = "(crew's changelog: ";
 const TAIL = ')\n\n';
-const STATE_WORDS = { open: 'in progress', left: 'left unfinished', done: 'done' } as const;
 
 const isBriefEntry = (value: unknown): value is BriefEntry =>
 	typeof value === 'object' &&
 	value !== null &&
 	typeof (value as BriefEntry).n === 'number' &&
 	typeof (value as BriefEntry).title === 'string' &&
-	(value as BriefEntry).state in STATE_WORDS;
+	(value as BriefEntry).state in ENTRY_STATE_WORDS;
 
 const readEntries = (value: unknown): BriefEntry[] =>
 	Array.isArray(value) ? value.filter(isBriefEntry) : [];
@@ -46,19 +48,18 @@ export const parseBrief = (json: string): Brief | null => {
 
 const nameOf = ({ n, title }: BriefEntry): string => `E${n} "${title}"`;
 
+const describe = (entry: BriefEntry): string =>
+	`${nameOf(entry)} (${describeEntryState(entry.state, entry.outcome)})`;
+
 export const buildReminder = ({ current, earlier, related }: Brief): string => {
 	const parts = [
 		current
-			? `you are on ${nameOf(current)}${current.state === 'done' ? ' (done)' : ''}.`
+			? `you are on ${current.state === 'done' ? describe(current) : nameOf(current)}.`
 			: 'you are on no entry yet.',
-		...(earlier.length > 0
-			? [
-					`Earlier: ${earlier.map((entry) => `${nameOf(entry)} (${STATE_WORDS[entry.state]})`).join(', ')}.`,
-				]
-			: []),
+		...(earlier.length > 0 ? [`Earlier: ${earlier.map(describe).join(', ')}.`] : []),
 		...(related.length > 0
 			? [
-					`Like this one: ${related.map((entry) => `${nameOf(entry)} (${STATE_WORDS[entry.state]})${entry.summary ? `: "${entry.summary}"` : ''}`).join(' ')}`,
+					`Like this one: ${related.map((entry) => `${describe(entry)}${entry.summary ? `: "${entry.summary}"` : ''}`).join(' ')}`,
 				]
 			: []),
 		'Mark your reply.',

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CrewRunner } from '../crew/adapter.js';
 import { WRITE_UP_PROMPT, buildWriteUpRequest, parseDue, readWriteUp } from './write-up.js';
+import { askSonnet } from './sonnet.js';
 import { ChangelogWriter } from './writer.js';
 
 const DUE = readFileSync(new URL('../../testdata/changelog-due.json', import.meta.url), 'utf8');
@@ -81,7 +82,7 @@ describe('the write-up', () => {
 		expect(request).toContain('[1] 2026-12-01 09:30 Developer: Send me an alert on the phone');
 		expect(request).toContain('[4] 2026-12-01 09:42 Merged: #121 Alerts for asks');
 		expect(request).toContain('The entry is over');
-		expect(request).toContain('2: Retry button (open, begun 2026-12-01 10:00).');
+		expect(request).toContain('2: Retry button (in progress, begun 2026-12-01 10:00).');
 	});
 
 	it('an entry still open → no other entries to pair it with', () => {
@@ -89,6 +90,17 @@ describe('the write-up', () => {
 
 		expect(request).toContain('still being worked on');
 		expect(request).not.toContain('<other_entries>');
+	});
+
+	it('written up again after it ended → says how, not that it is under way', () => {
+		const over = { ...open, state: 'done' as const };
+
+		expect(buildWriteUpRequest({ ...over, outcome: 'Merged' })).toContain(
+			'The entry is over already. How it ended: Merged.',
+		);
+		expect(buildWriteUpRequest({ ...over, outcome: 'Unfinished' })).toContain(
+			'the developer closed it, though it was not finished',
+		);
 	});
 
 	it('an answer in prose or a fence → its object, with what was read', () => {
@@ -124,6 +136,8 @@ interface HarnessParams {
 	past?: Record<string, unknown>[];
 	importCode?: number;
 	hasWriteUps?: boolean;
+	// Whether crew says it could not read the workstream's changelog
+	isUnreadable?: () => boolean;
 }
 
 const createWriter = ({
@@ -133,11 +147,12 @@ const createWriter = ({
 	past = [],
 	importCode = 0,
 	hasWriteUps = true,
+	isUnreadable = () => false,
 }: HarnessParams = {}) => {
 	const calls: string[] = [];
 	const imported: Record<string, unknown>[] = [];
 	const asked: Record<string, unknown>[] = [];
-	const clock = { now: 1_000 };
+	const clock = { now: 1_000, claude };
 
 	const run: CrewRunner = async (args, options) => {
 		calls.push(args.slice(1).join(' '));
@@ -157,7 +172,11 @@ const createWriter = ({
 
 		return {
 			code: args[1] === '_write' ? writeCode : 0,
-			stdout: JSON.stringify({ write_ups: writeUps, past: past.slice(0, 1) }),
+			stdout: JSON.stringify({
+				write_ups: writeUps,
+				past: isUnreadable() ? [] : past.slice(0, 1),
+				unreadable: isUnreadable() ? ['store-front/main'] : [],
+			}),
 			stderr: '',
 		};
 	};
@@ -176,7 +195,7 @@ const createWriter = ({
 	const writer = new ChangelogWriter({
 		run,
 		env: { HOME: '/h' },
-		findClaude: () => claude,
+		findClaude: () => clock.claude,
 		dir: mkdtempSync(join(tmpdir(), 'crew-writer-')),
 		runQuery,
 		now: () => clock.now,
@@ -217,7 +236,7 @@ describe('ChangelogWriter', () => {
 		const { writer, calls, asked, clock } = createWriter({ answers: [REFUSED, REFUSED] });
 
 		await writer.look();
-		expect(calls).toEqual(['_due', '_paused limit']);
+		expect(calls).toEqual(['_paused', '_due', '_paused limit']);
 
 		clock.now += 60_000;
 		await writer.look();
@@ -226,6 +245,7 @@ describe('ChangelogWriter', () => {
 		clock.now += 5 * 60_000;
 		await writer.look();
 		expect(calls.filter((call) => call.startsWith('_paused'))).toEqual([
+			'_paused',
 			'_paused limit',
 			'_paused',
 		]);
@@ -297,14 +317,45 @@ describe('ChangelogWriter', () => {
 			expect(asked).toHaveLength(2 * (index + 2));
 		}
 
-		expect(calls.filter((call) => call.startsWith('_paused'))).toEqual(['_paused login']);
+		expect(calls.filter((call) => call.startsWith('_paused'))).toEqual([
+			'_paused',
+			'_paused login',
+		]);
 	});
 
-	it('no Claude Code here → nothing is asked', async () => {
-		const { writer, calls } = createWriter({ claude: null });
+	it('no Claude Code here → says so once and asks nothing, until there is', async () => {
+		const { writer, calls, asked, clock } = createWriter({ claude: null });
 
 		await writer.look();
-		expect(calls).toEqual([]);
+		await writer.look();
+		expect(calls).toEqual(['_paused missing']);
+
+		clock.claude = '/c';
+		await writer.look();
+		expect(calls.slice(0, 3)).toEqual(['_paused missing', '_paused', '_due']);
+		expect(asked).toHaveLength(3);
+	});
+
+	it.each([
+		['a limit', 'rate_limit', 'limit'],
+		['no login', 'authentication_failed', 'login'],
+	])('%s told before the run ends in a throw → the reason is kept', async (_, error, reason) => {
+		const dir = mkdtempSync(join(tmpdir(), 'crew-sonnet-'));
+		const asked = await askSonnet(
+			{
+				env: {},
+				findClaude: () => '/c',
+				dir,
+				runQuery: (() =>
+					(async function* () {
+						yield { type: 'assistant', error };
+						throw new Error('Claude Code exited');
+					})()) as never,
+			},
+			{ systemPrompt: '', prompt: '', about: {}, signal: new AbortController().signal },
+		);
+
+		expect(asked).toEqual({ kind: 'refused', reason: reason as 'limit' });
 	});
 });
 
@@ -317,6 +368,7 @@ const SORTED = [
 	},
 ];
 const WRITTEN = [{ type: 'result', subtype: 'success', is_error: false, result: ANSWER }];
+const ROUND = [WRITTEN, WRITTEN, WRITTEN];
 const FAILED = [{ type: 'result', subtype: 'error_during_execution', is_error: true }];
 const PAST_WAIT_MS = 5 * 60_000;
 const NO_ANSWER = [{ type: 'result', subtype: 'success', is_error: false, result: 'No.' }];
@@ -403,12 +455,9 @@ describe('conversations held before the changelog', () => {
 		expect(imported).toMatchObject([{ conversation: 'c1', failed: false }]);
 	});
 
-	it.each([
-		['no answer that can be read', NO_ANSWER],
-		['an error', FAILED],
-	])('%s, twice → left out, the next one read, and nothing paused', async (_, answer) => {
+	it('no answer that can be read, twice → left out, the next one read, and nothing paused', async () => {
 		const { writer, clock, calls, imported, asked } = createWriter({
-			answers: [answer, answer, SORTED],
+			answers: [NO_ANSWER, NO_ANSWER, SORTED],
 			past: [conversation('c1'), conversation('c2')],
 			hasWriteUps: false,
 		});
@@ -425,6 +474,74 @@ describe('conversations held before the changelog', () => {
 			{ conversation: 'c2', failed: false },
 		]);
 		expect(calls).not.toContain('_paused error');
+	});
+
+	it('refused twice, Claude answering others in between → it is this one: left out', async () => {
+		const { writer, clock, imported } = createWriter({
+			// The entries stay due here, so each round begins with them, and one ends the first look
+			answers: [...ROUND, FAILED, ...ROUND, ...ROUND, FAILED],
+			past: [conversation('c1')],
+		});
+
+		await writer.look();
+		clock.now += 10 * 60_000;
+		await writer.look();
+		expect(imported).toMatchObject([{ conversation: 'c1', failed: true }]);
+	});
+
+	it('refused with nothing else to ask → five tries, further and further apart', async () => {
+		const { writer, clock, imported, asked } = createWriter({
+			answers: [FAILED, FAILED, FAILED, FAILED, FAILED],
+			past: [conversation('c1')],
+			hasWriteUps: false,
+		});
+
+		await writer.look();
+
+		for (const [index, waitMs] of [10, 30, 120, 360].map((m) => m * 60_000).entries()) {
+			clock.now += waitMs - 1;
+			await writer.look();
+			expect(asked).toHaveLength(index + 1);
+			expect(imported).toEqual([]);
+			clock.now += 1;
+			await writer.look();
+		}
+
+		expect(imported).toMatchObject([{ conversation: 'c1', failed: true }]);
+	});
+
+	it('a part that came out → the tries of the next begin anew', async () => {
+		const { writer, clock, imported } = createWriter({
+			answers: [NO_ANSWER, SORTED, NO_ANSWER, SORTED],
+			past: [conversation('c1', 121)],
+			hasWriteUps: false,
+		});
+
+		for (let look = 0; look < 3; look++) {
+			await writer.look();
+			clock.now += PAST_WAIT_MS;
+		}
+
+		expect(imported).toMatchObject([{ conversation: 'c1', failed: false }]);
+	});
+
+	it('crew could not look for a moment → what was read is kept', async () => {
+		let isUnreadable = false;
+		const { writer, clock, asked, imported } = createWriter({
+			answers: [SORTED, REFUSED, SORTED],
+			past: [conversation('c1', 121)],
+			hasWriteUps: false,
+			isUnreadable: () => isUnreadable,
+		});
+
+		await writer.look();
+		clock.now += PAST_WAIT_MS;
+		isUnreadable = true;
+		await writer.look();
+		isUnreadable = false;
+		await writer.look();
+		expect(asked).toHaveLength(3);
+		expect(imported).toMatchObject([{ pieces: [{}, {}] }]);
 	});
 
 	it('its file gone → left out at once, and the next one read', async () => {

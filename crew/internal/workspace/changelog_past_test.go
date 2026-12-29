@@ -55,7 +55,7 @@ func earlier(t *testing.T, ref Ref) (out []string) {
 func TestEarlierConversations_WhereItsSessionsRan(t *testing.T) {
 	main, other := taskStream(t)
 	claudeKeeps(t)
-	at := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
+	at := time.Now().Add(time.Hour)
 	res, err := Resolve(main)
 	if err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func TestEarlierConversations_NamesUsedBefore(t *testing.T) {
 	if err := RemoveWorktree(dev.Workspace, dev.Worktree); err != nil {
 		t.Fatal(err)
 	}
-	keepConversation(t, WorktreeDir(main), "its-own", ago)
+	keepConversation(t, WorktreeDir(main), "its-own", time.Now().Add(time.Minute))
 	to, _, err := RenameWorktree(main, "dev")
 	if err != nil {
 		t.Fatal(err)
@@ -177,5 +177,51 @@ func TestEarlierConversations_InTheDevelopersOwnFolders(t *testing.T) {
 	res(one, two)
 	if got := earlier(t, direct); len(got) != 0 {
 		t.Fatalf("among several: %v", got)
+	}
+}
+
+// A name another workstream had, and gave up by a rename: what was said there
+// before is not this one's, though nothing was removed.
+func TestEarlierConversations_ANameAnotherGaveUp(t *testing.T) {
+	main, other := taskStream(t)
+	claudeKeeps(t)
+	keepConversation(t, WorktreeDir(main), "before", time.Now().Add(-time.Hour))
+	if _, _, err := RenameWorktree(main, "dev"); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddWorkstream(main, WorkstreamSpec{Repos: []ProjectSpec{{Name: "api"}}}, CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := earlier(t, main); len(got) != 0 {
+		t.Fatalf("made anew: %v", got)
+	}
+	if err := RemoveWorktree(main.Workspace, main.Worktree); err != nil {
+		t.Fatal(err)
+	}
+	// Older than the name, which it takes by a rename.
+	if err := Update(other.Workspace, func(ws *Workspace) error {
+		ws.Worktrees[worktreeIndex(ws, other.Worktree)].Created = ""
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	to, _, err := RenameWorktree(other, main.Worktree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := earlier(t, to); len(got) != 0 {
+		t.Fatalf("renamed to it: %v", got)
+	}
+	// Away and back: the name was its own all along.
+	keepConversation(t, WorktreeDir(to), "own", time.Now().Add(time.Minute))
+	away, _, err := RenameWorktree(to, "away")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if to, _, err = RenameWorktree(away, main.Worktree); err != nil {
+		t.Fatal(err)
+	}
+	if got := earlier(t, to); !slices.Contains(got, "main:own") {
+		t.Fatalf("its own name again: %v", got)
 	}
 }

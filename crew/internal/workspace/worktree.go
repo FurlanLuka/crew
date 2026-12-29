@@ -396,7 +396,7 @@ func addWorktreeRecord(wsName, name string, members []WorkspaceProject, override
 		if err := os.MkdirAll(WorktreeDir(ref), 0o755); err != nil {
 			return err
 		}
-		ws.Worktrees = append(ws.Worktrees, Worktree{Name: name, Projects: members, Overrides: overrides})
+		ws.Worktrees = append(ws.Worktrees, Worktree{Name: name, Projects: members, Overrides: overrides, Created: time.Now().UTC().Format(time.RFC3339)})
 		return nil
 	})
 	return ref, err

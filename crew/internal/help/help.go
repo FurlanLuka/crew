@@ -545,7 +545,7 @@ var Root = CommandInfo{
 			Subcommands: []CommandInfo{
 				{
 					Name:         "workstream",
-					Description:  "Remove one workstream — its checkouts (to the trash), their crew branches, dev session, logs and prompt. Commits not on the base stay in the repo's reflog. Removing a project's last workstream removes the project too. check/<project> removes a kept check. A folder workstream's folder is never touched.",
+					Description:  "Remove one workstream — its checkouts (to the trash), their crew branches, dev session, logs and prompt. Commits not on the base stay in the repo's reflog. Removing a project's last workstream removes the project too. check/<project> removes a kept check. A folder workstream's folder is never touched. Its changelog is kept: crew changelog search still finds it, crew changelog rm deletes it.",
 					Usage:        "crew rm workstream <project>/<name> [--dry-run]",
 					OutputFormat: "--dry-run: <ref>\\t<project>\\t<path>\\t<n> uncommitted\\t<n> commits not on the base\\t<size>",
 					Flags: []FlagInfo{
@@ -821,7 +821,7 @@ var Root = CommandInfo{
 					Description:  "A workstream's entries: in progress first, then left unfinished, then done, the latest first in each. Inside a session of crew's the workstream can be left out.",
 					Usage:        "crew changelog ls [<ref>]",
 					OutputFormat: "<n>\\t<in progress|left unfinished|outcome>\\t<date>\\t<title>",
-					Notes:        []string{"--json: {ref, removed, paused, backfill, entries: [{n, title, summary, state, outcome, started, updated, done, continues, continued_by, places, unread, closing, active, latest}]}; paused is why no summaries are written just now (limit, login, error), \"\" when they are; backfill is how far reading earlier conversations is ({at, total, read, failed, left}), null when never asked for"},
+					Notes:        []string{"--json: {ref, removed, paused, backfill, entries: [{n, title, summary, state, outcome, started, updated, done, continues, continued_by, places, unread, closing, active, latest}]}; paused is why no summaries are written just now (limit, login, missing, error), \"\" when they are; backfill is how far reading earlier conversations is ({at, total, read, failed, left, unreadable}), null when never asked for; unreadable counts those that could not be read and are still there to try", "Under the entries, a line when earlier conversations are being read, and one when summaries wait"},
 					Examples:     []string{"crew changelog ls store-front/main", "crew changelog ls --json"},
 				},
 				{

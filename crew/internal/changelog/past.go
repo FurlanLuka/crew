@@ -34,8 +34,7 @@ type Backfill struct {
 type PastJob struct {
 	Ref string `json:"ref"`
 	Past
-	// Until is where to stop: recording began there, or the developer asked
-	// then. What a session says from there on is recorded as it goes.
+	// Until is where to stop: from there on it is recorded as it goes.
 	Until time.Time `json:"until"`
 }
 
@@ -113,12 +112,14 @@ func (f *File) StopReading() (int, error) {
 	return n, nil
 }
 
-// NextPast is the conversation to read now, or nil. Pure.
-func (f *File) NextPast() *PastJob {
+// NextPast is the conversation to read now, or nil. One crew does not record
+// is read to where it is by now: the developer may have gone on with it
+// elsewhere since they asked. Pure.
+func (f *File) NextPast(now time.Time) *PastJob {
 	if f.Removed != nil || !f.IsReading() {
 		return nil
 	}
-	job := PastJob{Ref: f.Ref, Past: f.Backfill.Left[0], Until: f.Backfill.At}
+	job := PastJob{Ref: f.Ref, Past: f.Backfill.Left[0], Until: now.UTC()}
 	if from, known := f.Recorded[job.Conversation]; known && from.Before(job.Until) {
 		job.Until = from
 	}
@@ -142,14 +143,20 @@ func (f *File) Import(in Imported) error {
 	if in.Failed {
 		// Not among those read, so asking again tries it again.
 		f.Backfill.Failed++
+		f.PastFailed = append(withoutPast(f.PastFailed, in.Conversation), past)
 		return nil
 	}
 	f.Backfill.Read++
+	f.PastFailed = withoutPast(f.PastFailed, in.Conversation)
 	f.PastRead = append(f.PastRead, in.Conversation)
 	for _, piece := range in.Pieces {
 		f.importPiece(past, piece)
 	}
 	return nil
+}
+
+func withoutPast(list []Past, conversation string) []Past {
+	return slices.DeleteFunc(slices.Clone(list), func(p Past) bool { return p.Conversation == conversation })
 }
 
 func (f *File) importPiece(past Past, piece Piece) {

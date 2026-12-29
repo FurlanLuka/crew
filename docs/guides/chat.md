@@ -508,15 +508,15 @@ is written. A side question does not close it, and is left out of the changelog.
 
 Open an entry for:
 
-- **What changed**: the steps, in order, with the commits and pull requests that came out of it. A long entry shows
-  the last five; **Show all** brings the rest.
+- **What changed**: the steps, in order, with the commits and pull requests that came out of it. An entry of
+  more than eight shows the last five; **Show all** brings the rest.
 - **Everything recorded**: your words, what the session told you, commits, pull requests and sub-agents, as they
   came. Very long ones are cut at 8,000 characters.
 - **Conversations**: each session and task it happened in. **Open in the conversation** goes to that moment. When
   the conversation no longer has it, the changelog still has the words.
 
-Pick up something unfinished and it is the same entry again. **Close** one you won't go back to: it moves to the
-finished ones, shown as **Unfinished**. Go on with something finished and it is a new
+Pick up something unfinished and it is the same entry again. **Close** one you won't go back to (in an open
+entry it is **Close as unfinished**): it moves to the finished ones, shown as **Unfinished**. Go on with something finished and it is a new
 entry that says which one it continues.
 
 **Search** looks through this workstream. Widen it to **All of** the project, or to **Everywhere**: every project
@@ -536,11 +536,11 @@ finds. Many of them take a while and count toward your plan's limit; the list sh
 Nothing is added twice, so you can ask again later: entries you deleted stay deleted, and only deleting the whole
 changelog lets everything be added again. When some could not be read, the list says how many and **Try again**
 offers them. Claude Code deletes its conversations after 30 days unless you set it otherwise, so "all of them" may
-not reach far back. In a workstream that uses a repo's own checkout, conversations you held there outside crew are
+not reach far back. In a workstream that uses a repo's own checkout or a folder of yours, conversations you held there outside crew are
 offered too. From a terminal it is `crew changelog backfill`.
 
 Titles and summaries are written by Claude Sonnet on your Claude login, when the work changes or goes quiet
-for 15 minutes. While that can't run, say at your usage limit, the card says so and crew keeps recording. There
+for 15 minutes. While that can't run, say at your usage limit or without Claude Code on that machine, the card says so and crew keeps recording. There
 is no switch to turn the changelog off. Plain sessions and Setup have none. When a workstream is removed, its
 changelog is kept and search still finds it. [Privacy and cost](#privacy-and-cost) says what is sent to Claude.
 

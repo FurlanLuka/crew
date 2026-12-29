@@ -172,6 +172,8 @@ type File struct {
 	// PastRead are the earlier conversations read already: what the developer
 	// deleted of one does not come back.
 	PastRead []string `json:"past_read,omitempty"`
+	// PastFailed are those that could not be read, whichever request it was.
+	PastFailed []Past `json:"past_failed,omitempty"`
 
 	// added are the items placed since the file was read, not yet appended.
 	added []Item

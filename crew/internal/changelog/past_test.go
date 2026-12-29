@@ -51,7 +51,7 @@ func TestUnread(t *testing.T) {
 		t.Fatal(got)
 	}
 	p.f.Ask([]Past{found[3]}, p.at)
-	if job := p.f.NextPast(); job == nil || !job.Until.Equal(p.items[1].At) {
+	if job := p.f.NextPast(p.at); job == nil || !job.Until.Equal(p.items[1].At) {
 		t.Fatalf("%+v", job)
 	}
 }
@@ -94,7 +94,7 @@ func TestImport(t *testing.T) {
 	if again := p.f.Unread([]Past{past("one", long, long), past("two", long, long)}, time.Time{}); len(again) != 1 || again[0].Conversation != "two" {
 		t.Fatalf("%+v", again)
 	}
-	if n, err := p.f.StopReading(); n != 1 || err != nil || p.f.NextPast() != nil {
+	if n, err := p.f.StopReading(); n != 1 || err != nil || p.f.NextPast(p.at) != nil {
 		t.Fatalf("%d, %v", n, err)
 	}
 	if _, err := p.f.StopReading(); !errors.Is(err, ErrNotReading) {
@@ -129,7 +129,7 @@ func TestUnread_NotWhatWasDeleted(t *testing.T) {
 	// It began before crew did: read, up to where recording began and no further.
 	found[0].From = first.Add(-time.Hour)
 	p.f.Ask(p.f.Unread(found, time.Time{}), p.at)
-	if job := p.f.NextPast(); job == nil || !job.Until.Equal(first) {
+	if job := p.f.NextPast(p.at); job == nil || !job.Until.Equal(first) {
 		t.Fatalf("%+v, want until %v", job, first)
 	}
 }
@@ -140,7 +140,7 @@ func TestImport_NotWhatWasRecordedMeanwhile(t *testing.T) {
 	p := newPlay(t)
 	long := start.Add(-time.Hour)
 	p.f.Ask([]Past{past("one", long, long)}, start)
-	if job := p.f.NextPast(); !job.Until.Equal(start) {
+	if job := p.f.NextPast(p.at); !job.Until.Equal(start) {
 		t.Fatalf("read past the asking: %v", job.Until)
 	}
 	words := you("now")
@@ -192,4 +192,35 @@ func TestImport_JoinedWithWhatWasRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.want("1 open~ Alerts: older, old, A, a1", "2 open* Retries: B, C")
+}
+
+// Nobody records a conversation held outside crew: it is read to where it is
+// by now, not to where it was when the developer asked.
+func TestNextPast_GoesOnOutsideCrew(t *testing.T) {
+	p := newPlay(t)
+	if err := p.f.Ask([]Past{past("terminal", start, start)}, start); err != nil {
+		t.Fatal(err)
+	}
+	now := start.Add(2 * time.Hour)
+	if job := p.f.NextPast(now); !job.Until.Equal(now) {
+		t.Fatalf("%+v", job)
+	}
+}
+
+// A later request, for others, does not make one that failed look read.
+func TestImport_FailedUntilItIsRead(t *testing.T) {
+	p := newPlay(t)
+	one, two := past("one", start, start), past("two", start, start)
+	p.f.Ask([]Past{one}, start)
+	p.f.Import(Imported{Conversation: "one", Failed: true})
+	p.f.Ask([]Past{two}, start)
+	p.f.Import(Imported{Conversation: "two"})
+	if len(p.f.PastFailed) != 1 || p.f.PastFailed[0].Conversation != "one" {
+		t.Fatalf("%+v", p.f.PastFailed)
+	}
+	p.f.Ask([]Past{one}, start)
+	p.f.Import(Imported{Conversation: "one"})
+	if len(p.f.PastFailed) != 0 {
+		t.Fatalf("%+v", p.f.PastFailed)
+	}
 }

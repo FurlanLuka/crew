@@ -268,7 +268,7 @@ export const createFakeChangelog = (files: FakeChangelogs) => {
 				if (!command.dry_run) {
 					backfills.set(ref, {
 						at: new Date().toISOString(),
-						...{ total, read: 0, failed: 0, left: total },
+						...{ total, read: 0, failed: 0, left: total, unreadable: 0 },
 					});
 				}
 

@@ -7,6 +7,7 @@ import {
 	type ChangelogList,
 	type EarlierConversations,
 	type EarlierSpan,
+	countUnreadable,
 	listEarlierSpans,
 } from '../../crew/changelog.js';
 import { ResultLine } from '../../crew/common.js';
@@ -31,7 +32,7 @@ export const EarlierView = ({ workstream, list }: EarlierViewProps) => {
 	});
 	const spans = data ? listEarlierSpans(data.conversations, now) : [];
 	const span = spans.find(({ id }) => id === picked) ?? spans[0];
-	const failed = list.data?.backfill?.failed ?? 0;
+	const failed = countUnreadable(list.data?.backfill ?? null);
 
 	return (
 		<SideFrame

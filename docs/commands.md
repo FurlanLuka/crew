@@ -823,7 +823,7 @@ crew rm feature-auth
 
 ### `crew rm workstream`
 
-Remove one workstream — its checkouts (to the trash), their crew branches, dev session, logs and prompt. Commits not on the base stay in the repo's reflog. Removing a project's last workstream removes the project too. check/<project> removes a kept check. A folder workstream's folder is never touched.
+Remove one workstream — its checkouts (to the trash), their crew branches, dev session, logs and prompt. Commits not on the base stay in the repo's reflog. Removing a project's last workstream removes the project too. check/<project> removes a kept check. A folder workstream's folder is never touched. Its changelog is kept: crew changelog search still finds it, crew changelog rm deletes it.
 
 ```
 crew rm workstream <project>/<name> [--dry-run]
@@ -1320,7 +1320,9 @@ crew changelog ls [<ref>]
 
 Output: `<n>\t<in progress|left unfinished|outcome>\t<date>\t<title>`
 
---json: {ref, removed, paused, backfill, entries: [{n, title, summary, state, outcome, started, updated, done, continues, continued_by, places, unread, closing, active, latest}]}; paused is why no summaries are written just now (limit, login, error), "" when they are; backfill is how far reading earlier conversations is ({at, total, read, failed, left}), null when never asked for
+--json: {ref, removed, paused, backfill, entries: [{n, title, summary, state, outcome, started, updated, done, continues, continued_by, places, unread, closing, active, latest}]}; paused is why no summaries are written just now (limit, login, missing, error), "" when they are; backfill is how far reading earlier conversations is ({at, total, read, failed, left, unreadable}), null when never asked for; unreadable counts those that could not be read and are still there to try
+
+Under the entries, a line when earlier conversations are being read, and one when summaries wait
 
 ```bash
 crew changelog ls store-front/main

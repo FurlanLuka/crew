@@ -85,7 +85,7 @@ func TestStore_DroppedWordsAreOffTheDisk(t *testing.T) {
 	if err := UpdateLocked(key, "store-front/main", func(f *File) error { _, err := f.Rename(1, "Mine"); return err }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := DropEntryLocked(key, "store-front/main", 1); err != nil {
+	if err := DropEntryLocked(key, "store-front/main", 1); err != nil {
 		t.Fatal(err)
 	}
 	if got := read(t, key); got != "2 open* Retries: B" {
@@ -121,7 +121,7 @@ func TestStore_AnEntryWithNothingRecordedIsDeleted(t *testing.T) {
 	if err := UpdateLocked(key, "store-front/main", func(f *File) error { _, err := f.Add("By hand", start); return err }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := DropEntryLocked(key, "store-front/main", 1); err != nil {
+	if err := DropEntryLocked(key, "store-front/main", 1); err != nil {
 		t.Fatal(err)
 	}
 	if got := read(t, key); got != "" {

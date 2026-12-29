@@ -285,9 +285,10 @@ const LinkRow = ({ link, label, at }: LinkRowProps) => {
 interface CorrectionsProps {
 	entry: ChangelogDetail;
 	isRemoved: boolean;
+	hasOthers: boolean;
 }
 
-const Corrections = ({ entry, isRemoved }: CorrectionsProps) => {
+const Corrections = ({ entry, isRemoved, hasOthers }: CorrectionsProps) => {
 	const { run } = usePane();
 	const [isRenaming, setIsRenaming] = useState(false);
 	const lastPart = findLastPart(entry);
@@ -314,14 +315,14 @@ const Corrections = ({ entry, isRemoved }: CorrectionsProps) => {
 				{!isRemoved && (
 					<>
 						{entry.state !== 'done' && (
-							<button type="button" className="btn sm" onClick={() => run('done')}>
-								Mark as done
-							</button>
-						)}
-						{entry.state === 'left' && (
-							<button type="button" className="btn sm" onClick={() => run('close')}>
-								Close as unfinished
-							</button>
+							<>
+								<button type="button" className="btn sm" onClick={() => run('done')}>
+									Mark as done
+								</button>
+								<button type="button" className="btn sm" onClick={() => run('close')}>
+									Close as unfinished
+								</button>
+							</>
 						)}
 						{entry.state !== 'open' && (
 							<button type="button" className="btn sm" onClick={() => run('continue')}>
@@ -336,9 +337,11 @@ const Corrections = ({ entry, isRemoved }: CorrectionsProps) => {
 								Remove the link
 							</button>
 						)}
-						<button type="button" className="btn sm" onClick={() => run('pick_join')}>
-							Join with another
-						</button>
+						{hasOthers && (
+							<button type="button" className="btn sm" onClick={() => run('pick_join')}>
+								Join with another
+							</button>
+						)}
 						{lastPart !== null && (
 							<button
 								type="button"
@@ -364,9 +367,11 @@ interface EntryViewProps {
 	workstream: string;
 	// Why no summary is being written, as its list says it.
 	paused: string;
+	// Whether its changelog has another entry to join it with.
+	hasOthers: boolean;
 }
 
-export const EntryView = ({ address, workstream, paused }: EntryViewProps) => {
+export const EntryView = ({ address, workstream, paused, hasOthers }: EntryViewProps) => {
 	const { at, n } = address;
 	const { run } = usePane();
 	const now = useNow();
@@ -393,13 +398,14 @@ export const EntryView = ({ address, workstream, paused }: EntryViewProps) => {
 	const { entry, removed: isRemoved } = data;
 	const unread = describeUnread(entry);
 	const isWaiting = !isRemoved && (entry.unread > 0 || entry.closing);
+	const elsewhere = at === workstream ? '' : data.ref;
 	const why = isWaiting ? describePaused(paused) : null;
 
 	return (
 		<SideFrame
 			label="Changelog entry"
 			title={entry.title}
-			sub={[describeState(entry, now), isRemoved ? `${data.ref}, removed` : '']
+			sub={[describeState(entry, now), isRemoved ? `${data.ref}, removed` : elsewhere]
 				.filter(Boolean)
 				.join(' · ')}
 			back={back}
@@ -443,7 +449,7 @@ export const EntryView = ({ address, workstream, paused }: EntryViewProps) => {
 						))}
 					</section>
 				)}
-				<Corrections entry={entry} isRemoved={isRemoved} />
+				<Corrections entry={entry} isRemoved={isRemoved} hasOthers={hasOthers} />
 			</div>
 		</SideFrame>
 	);

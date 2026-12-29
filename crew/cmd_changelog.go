@@ -28,7 +28,7 @@ const changelogUsage = `Usage: crew changelog ls [<ref>]
        crew changelog join <ref> <n> <into>
        crew changelog split <ref> <n> --from=<item>
        crew changelog unlink <ref> <n>
-       crew changelog done <ref> <n>
+       crew changelog done <ref> <n> [--unfinished]
        crew changelog continue <ref> <n>
        crew changelog undo <ref> [--change=<id>]
        crew changelog rm <ref> [<n>] [--yes]
@@ -157,7 +157,7 @@ func readChangelogArg(s string) (*changelog.File, map[int]changelog.Item) {
 	if changelog.IsArchived(s) {
 		f, items, err = workspace.ArchivedChangelog(s)
 	} else {
-		f, items, err = workspace.Changelog(changelogRef(s))
+		f, items, err = workspace.ReadChangelog(changelogRef(s))
 	}
 	if err != nil {
 		taskFail(err)
@@ -192,7 +192,7 @@ func cmdChangelogLs(args []string) {
 		taskFail(errors.New("crew changelog ls <ref>"))
 	}
 	f, items := readChangelogArg(pos[0])
-	out := changelogOut{Ref: f.Ref, Removed: f.Removed != nil, Paused: changelog.ReadPaused(), Backfill: toBackfillOut(f.Backfill), Entries: f.Views(items)}
+	out := changelogOut{Ref: f.Ref, Removed: f.Removed != nil, Paused: changelog.ReadPaused(), Backfill: toBackfillOut(f), Entries: f.Views(items)}
 	if jsonOutput {
 		printJSON(out)
 		return
@@ -200,6 +200,38 @@ func cmdChangelogLs(args []string) {
 	for _, v := range out.Entries {
 		fmt.Println(entryRow(v))
 	}
+	for _, line := range listNotes(out) {
+		fmt.Fprintln(human, line)
+	}
+}
+
+// listNotes is what a list says under its rows: why it is empty, how far
+// earlier conversations are, and why summaries wait. Pure.
+func listNotes(out changelogOut) []string {
+	var notes []string
+	b := out.Backfill
+	isReading := b != nil && b.Left > 0
+	if len(out.Entries) == 0 && !isReading {
+		notes = append(notes, "Nothing here yet")
+	}
+	if isReading {
+		line := fmt.Sprintf("Reading earlier conversations: %d of %d read", b.Read, b.Total)
+		if b.Failed > 0 {
+			line += fmt.Sprintf(", %d could not be", b.Failed)
+		}
+		notes = append(notes, line)
+	}
+	if out.Paused != "" {
+		notes = append(notes, "Summaries wait: "+pausedWords[out.Paused])
+	}
+	return notes
+}
+
+var pausedWords = map[string]string{
+	"limit":   "the Claude plan's limit is reached",
+	"login":   "Claude Code is not signed in",
+	"missing": "there is no Claude Code on this machine",
+	"error":   "Claude did not answer, and is asked again",
 }
 
 // backfillOut is a changelog.Backfill as a number of conversations: which
@@ -210,13 +242,23 @@ type backfillOut struct {
 	Read   int       `json:"read"`
 	Failed int       `json:"failed"`
 	Left   int       `json:"left"`
+	// Unreadable are those no request could read that are still there to try:
+	// Claude Code deletes old ones.
+	Unreadable int `json:"unreadable"`
 }
 
-func toBackfillOut(b *changelog.Backfill) *backfillOut {
+func toBackfillOut(f *changelog.File) *backfillOut {
+	b := f.Backfill
 	if b == nil {
 		return nil
 	}
-	return &backfillOut{At: b.At, Total: b.Total, Read: b.Read, Failed: b.Failed, Left: len(b.Left)}
+	out := backfillOut{At: b.At, Total: b.Total, Read: b.Read, Failed: b.Failed, Left: len(b.Left)}
+	for _, p := range f.PastFailed {
+		if _, err := os.Stat(p.Path); err == nil {
+			out.Unreadable++
+		}
+	}
+	return &out
 }
 
 // entryRow is one line of crew changelog ls: number, state (or how it ended),
@@ -351,6 +393,14 @@ func cmdChangelogSearch(args []string) {
 	var ref workspace.Ref
 	if in != "" {
 		ref = changelogRef(in)
+		f, _, err := workspace.ReadChangelog(ref)
+		if err != nil && !project && !all {
+			taskFail(err)
+		}
+		// A shell opened before a rename still has the old name.
+		if err == nil {
+			ref = changelogRef(f.Ref)
+		}
 	}
 	out := searchOut{Scope: "workstream", Results: []foundOut{}}
 	wants := func(r workspace.Ref) bool { return r == ref }
@@ -361,10 +411,6 @@ func cmdChangelogSearch(args []string) {
 	case project:
 		out.Scope = "project"
 		wants = func(r workspace.Ref) bool { return r.Workspace == ref.Workspace }
-	default:
-		if _, _, err := workspace.Changelog(ref); err != nil {
-			taskFail(err)
-		}
 	}
 	found, unread := workspace.SearchChangelogs(pos, wants)
 	out.Unread = unread
@@ -461,8 +507,12 @@ func cmdChangelogDone(args []string) {
 	if err := checkFlags(flags, "unfinished"); err != nil {
 		taskFail(err)
 	}
-	_, isUnfinished := lastFlag(flags, "unfinished")
-	correctOne(pos, "crew changelog done <ref> <n> [--unfinished]", func(f *changelog.File, n int) (*changelog.Entry, error) {
+	if len(pos) != 2 {
+		taskFail(errors.New("crew changelog done <ref> <n> [--unfinished]"))
+	}
+	_, isUnfinished := flags["unfinished"]
+	n := entryNumber(pos[1])
+	correctChangelog(changelogRef(pos[0]), func(f *changelog.File, _ map[int]changelog.Item) (*changelog.Entry, error) {
 		if isUnfinished {
 			return f.CloseUnfinished(n)
 		}
@@ -544,7 +594,7 @@ func cmdChangelogRm(args []string) {
 	case archived:
 		err = changelog.RemoveAll(pos[0])
 	case n != 0:
-		_, err = workspace.RemoveChangelogEntry(changelogRef(pos[0]), n)
+		err = workspace.RemoveChangelogEntry(changelogRef(pos[0]), n)
 	default:
 		err = workspace.RemoveChangelog(changelogRef(pos[0]))
 	}

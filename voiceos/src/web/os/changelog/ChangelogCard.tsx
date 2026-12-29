@@ -61,6 +61,7 @@ export const ChangelogCard = ({
 			address={address}
 			workstream={workstream}
 			paused={list.data?.paused ?? ''}
+			hasOthers={(list.data?.entries.length ?? 0) > 1}
 		/>
 	);
 };

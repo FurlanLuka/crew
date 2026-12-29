@@ -400,3 +400,21 @@ func TestCleanTitle(t *testing.T) {
 		t.Error("clipped what fits")
 	}
 }
+
+// "back" is said again in each message of a turn, as "new" is.
+func TestRecord_BackToFinishedWorkSaidTwice(t *testing.T) {
+	p := two(t)
+	e, long := p.f.Entry(1), start.AddDate(0, 0, -2)
+	e.State, e.Done, e.Closing = Done, &long, false
+	p.send(Main, you("again"), backTo(1), said("one"), backTo(1), said("two"), ended("again"))
+	p.want("1 done Alerts: A, a1, a2", "2 open~ Retries: B, b1", "3 open*<1 Alerts: again, one, two")
+}
+
+// A hand-over begins a turn: words sent before its reply are another's.
+func TestRecord_WordsRightAfterAHandOver(t *testing.T) {
+	p := two(t)
+	p.send("3", you("T"), begins("Sounds"), ended("T"))
+	p.send(Main, Event{Type: "handed", Task: 3}, you("the settings page"), mark("same"), said("taken over"), ended("hand-over"))
+	p.send(Main, begins("Settings"), ended("the settings page"))
+	p.want("1 open~ Alerts: A, a1, a2", "2 open Retries: B, b1", "3 open* Sounds: T, taken over", "4 open* Settings: the settings page")
+}

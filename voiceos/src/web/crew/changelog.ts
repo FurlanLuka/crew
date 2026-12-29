@@ -2,12 +2,13 @@
 // voiceos/testdata/), how its entries are grouped and said, and where a search looks next.
 import { LOCAL_MACHINE, readMachine, refOn, toLocalRef } from '../../shared/machine-ref.js';
 import { RECENT_DAYS } from '../../shared/earlier.js';
+import type { EntryState } from '../../shared/entry-state.js';
 import { countOf, joinNames } from '../count.js';
 import { describeRefusal, isOk } from './api.js';
 import type { CrewMachine } from './everywhere.js';
 import type { MachineRead } from './use-crew-everywhere.js';
 
-export type EntryState = 'open' | 'left' | 'done';
+export type { EntryState };
 export type SearchScope = 'workstream' | 'project' | 'all';
 
 export interface EntryLink {
@@ -72,7 +73,7 @@ export interface ChangelogDetail extends ChangelogEntry {
 export interface ChangelogList {
 	ref: string;
 	removed: boolean;
-	// Why no summary is being written: limit, login or error; empty while they are.
+	// Why no summary is being written: limit, login, missing or error; empty while they are.
 	paused: string;
 	// How far reading earlier conversations is; null: never asked for.
 	backfill: Backfill | null;
@@ -85,6 +86,8 @@ export interface Backfill {
 	read: number;
 	failed: number;
 	left: number;
+	// Those no request could read that are still there to try; an older crew does not say.
+	unreadable?: number;
 }
 
 export interface EarlierConversations {
@@ -190,11 +193,19 @@ export const describeState = (entry: ChangelogEntry, now: number): string => {
 		: `${entry.outcome || 'Done'} · ${formatLocalDay(entry.done ?? entry.updated, now)}`;
 };
 
-export const describeSummary = (entry: ChangelogEntry): string =>
-	entry.summary ||
-	(entry.places.length > 0
+export const describeSummary = (entry: ChangelogEntry): string => {
+	if (entry.summary) {
+		return entry.summary;
+	}
+
+	if (entry.places.length === 0) {
+		return 'Nothing recorded yet.';
+	}
+
+	return entry.state === 'open'
 		? 'Not summed up yet: that is done when the work pauses or changes.'
-		: 'Nothing recorded yet.');
+		: 'Not summed up yet.';
+};
 
 // Only beside a summary: an entry without one says that instead.
 export const describeUnread = (entry: ChangelogEntry): string | null =>
@@ -203,6 +214,8 @@ export const describeUnread = (entry: ChangelogEntry): string | null =>
 const PAUSED: Record<string, string> = {
 	limit: "Summaries wait: your Claude plan's limit is reached. What you do is still recorded.",
 	login: 'Summaries wait: Claude Code is not signed in. What you do is still recorded.',
+	missing:
+		'Summaries wait: there is no Claude Code on this machine. What you do is still recorded.',
 	error:
 		'Summaries wait: Claude did not answer. crew tries again by itself, and what you do is still recorded.',
 };
@@ -231,10 +244,16 @@ export const describeBackfill = ({ total, read, failed }: Backfill, isPaused: bo
 	].join('');
 
 // Once it is over: the history would pass for complete.
-export const describeUnreadable = (backfill: Backfill | null): string | null =>
-	backfill && backfill.left === 0 && backfill.failed > 0
-		? `${countOf(backfill.failed, 'earlier conversation')} could not be read.`
+export const countUnreadable = (backfill: Backfill | null): number =>
+	backfill?.unreadable ?? backfill?.failed ?? 0;
+
+export const describeUnreadable = (backfill: Backfill | null): string | null => {
+	const count = countUnreadable(backfill);
+
+	return backfill?.left === 0 && count > 0
+		? `${countOf(count, 'earlier conversation')} could not be read.`
 		: null;
+};
 
 export type EarlierSpan = 'recent' | 'all';
 
@@ -442,6 +461,8 @@ interface StreamMoment {
 }
 
 const SAME_WORDS_CHARS = 60;
+// The page's clock and the recorder's tell the same moment a little differently.
+const SAME_MOMENT_MS = 2 * 60_000;
 
 const toPlain = (text: string): string => text.replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -469,13 +490,14 @@ export const findMoment = (items: StreamMoment[], moment: Moment): string | null
 			(best, item) => (!best || Math.abs(item.at - at) < Math.abs(best.at - at) ? item : best),
 			undefined,
 		);
+	const [first] = items;
+	const isCovered = first !== undefined && first.at <= at;
 	const same = nearestOf(items.filter((item) => isSameMoment(item, moment)));
 
-	if (same) {
+	// Short words ("yes") come again and again: before the stream reaches back, a match is another's.
+	if (same && (isCovered || Math.abs(same.at - at) <= SAME_MOMENT_MS)) {
 		return same.id;
 	}
 
-	const [first] = items;
-
-	return first && first.at <= at ? (nearestOf(items)?.id ?? null) : null;
+	return isCovered ? (nearestOf(items)?.id ?? null) : null;
 };

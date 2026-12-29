@@ -2,6 +2,7 @@ package changelog
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -165,27 +166,47 @@ func (r *recorder) marked(ev Event) {
 		r.start(title, ev.At)
 	case "back":
 		r.s.Aside = false
+		if e := r.f.Entry(r.s.Current); e != nil && e.State != Done && e.Continues == ev.Entry && ev.Entry != 0 {
+			// Said again in each message of a turn: it is on what carries that on.
+			break
+		}
 		if n := r.goOn(ev.Entry, ev.At); n != 0 {
 			r.move(n, ev.At)
 		}
 	default:
 		return
 	}
+	isElsewhere := ev.Is == "new" || ev.Is == "back"
 	if len(r.s.Waiting) > 0 {
+		if isElsewhere {
+			r.dropPick(r.s.Waiting)
+		}
 		r.placeWaiting()
 		return
 	}
 	// The turn turned to something else: what was said meanwhile is why.
-	if (ev.Is == "new" || ev.Is == "back") && len(r.s.Queued) > 0 {
-		// The words the pick was for went elsewhere: it is not for later ones.
-		if picked := r.s.Picked; picked != 0 && r.isForPick(r.s.Queued[len(r.s.Queued)-1]) {
-			r.s.Picked = 0
-			if e := r.f.Entry(picked); e != nil {
-				r.f.leave(picked, e.Owner)
-			}
-		}
+	if isElsewhere && len(r.s.Queued) > 0 {
+		r.dropPick(r.s.Queued)
 		r.placeQueued()
 	}
+}
+
+// dropPick: the words the pick was for went elsewhere, so it is not for later
+// ones.
+func (r *recorder) dropPick(words []Item) {
+	picked := r.s.Picked
+	if r.firstForPick(words) < 0 {
+		return
+	}
+	r.s.Picked = 0
+	if e := r.f.Entry(picked); e != nil {
+		r.f.leave(picked, e.Owner)
+	}
+}
+
+// firstForPick is where in items the words for the pick begin; -1: nowhere.
+func (r *recorder) firstForPick(items []Item) int {
+	return slices.IndexFunc(items, func(it Item) bool { return it.Kind == You && r.isForPick(it) })
 }
 
 func (r *recorder) turnEnded(ev Event) {
@@ -226,13 +247,16 @@ func (r *recorder) turnEnded(ev Event) {
 	}
 	r.s.Queued = nil
 	r.place(read)
-	if !pickedAt.IsZero() {
+	early = append(early, unread...)
+	isOlder := func(it Item) bool { return it.Kind == You && !r.isForPick(it) }
+	if !pickedAt.IsZero() && (len(picked) > 0 || !slices.ContainsFunc(early, isOlder)) {
 		// Sent after the pick, so they are for it, whichever turn reads them.
+		// Words from before it that no turn has read go first (placeWaiting).
 		r.takePicked(pickedAt)
 	}
 	r.place(picked)
 	r.s.Aside = false
-	r.s.Waiting = append(early, unread...)
+	r.s.Waiting = early
 	r.s.Running = len(r.s.Waiting) > 0
 }
 
@@ -242,6 +266,8 @@ func (r *recorder) handed(ev Event) {
 	if ev.Task == 0 {
 		return
 	}
+	// It begins a turn of its own: words sent now are not what that one answers.
+	r.s.Running = true
 	key := strconv.Itoa(ev.Task)
 	from := r.f.Sessions[key]
 	at := r.f.lastOf(key)
@@ -281,6 +307,12 @@ func (r *recorder) settle() {
 func (r *recorder) placeWaiting() {
 	items := r.s.Waiting
 	r.s.Waiting = nil
+	if at := r.firstForPick(items); at >= 0 {
+		// Those from before the pick stay with the work they were about.
+		r.place(items[:at])
+		r.takePicked(items[at].At)
+		items = items[at:]
+	}
 	r.place(items)
 }
 
@@ -293,9 +325,13 @@ func (r *recorder) placeQueued() {
 // start begins a piece of work, or goes on with the unfinished one of that
 // very title: a session says "new" again in each message of its turn.
 func (r *recorder) start(title string, at time.Time) {
+	// The one it began by that title first: a split leaves the title behind.
+	if e := r.f.Entry(r.s.BeganEntry); e != nil && e.State != Done && strings.EqualFold(r.s.Began, title) {
+		r.move(r.goOn(e.N, at), at)
+		return
+	}
 	for _, e := range r.f.Entries {
-		isSame := strings.EqualFold(e.Title, title) || (e.N == r.s.BeganEntry && strings.EqualFold(r.s.Began, title))
-		if e.State != Done && isSame {
+		if e.State != Done && strings.EqualFold(e.Title, title) {
 			r.move(r.goOn(e.N, at), at)
 			return
 		}

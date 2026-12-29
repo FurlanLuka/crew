@@ -1,7 +1,7 @@
 // The changelog through the session manager: what crew is told of a running session, what the session
 // is told of the changelog, and what the page never sees.
 import { describe, expect, it } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeQuery } from '../../test/support/fake-query.js';
@@ -20,11 +20,13 @@ const BRIEF = JSON.stringify({
 });
 const REPLY = '<spoken>Alerts ring.</spoken>\n<work is="same"/>\n\nTried on a phone.';
 
-const startSession = async () => {
+// resumes: a conversation of before, which Claude no longer has.
+const startSession = async ({ resumes = false }: { resumes?: boolean } = {}) => {
 	const told: ChangelogEvent[] = [];
 	const seen: Observation[] = [];
 	const fake = createFakeQuery({
 		isInitLate: true,
+		failResume: resumes,
 		work: () => [
 			{ type: 'stream_event', event: { type: 'content_block_start' } },
 			...REPLY.split(/(?=[ >])/).map((text) => ({
@@ -44,10 +46,16 @@ const startSession = async () => {
 	};
 
 	const changelog = new ChangelogRecorder({ run, itemsWaitMs: 1 });
+	const registryFile = join(mkdtempSync(join(tmpdir(), 'crew-changelog-')), 'sessions.json');
+
+	if (resumes) {
+		writeFileSync(registryFile, JSON.stringify({ [REF]: { sessionId: 's-old', updatedAt: '' } }));
+	}
+
 	const manager = new SessionManager({
 		readSession: () => ({ cwd: '/w', dirs: [], isPinned: false, status: 'idle' }),
 		emit: (observation) => seen.push(observation),
-		registryFile: join(mkdtempSync(join(tmpdir(), 'crew-changelog-')), 'sessions.json'),
+		registryFile,
 		home: '/h',
 		hasFolder: () => true,
 		fetchOrientation: async () => '',
@@ -97,6 +105,20 @@ describe('a session under the changelog', () => {
 			{ type: 'turn_ended', answered: [id] },
 			{ type: 'stopped' },
 		]);
+	});
+
+	it('its conversation gone, the words said again to a new one → still tied to their turn', async () => {
+		const session = await startSession({ resumes: true });
+
+		await session.send('Alert me on the phone');
+		await session.stop();
+
+		const words = session.told.filter((event) => event.type === 'you');
+		const ended = session.told.find((event) => event.type === 'turn_ended');
+
+		expect(words).toHaveLength(1);
+		expect(words[0]).toMatchObject({ conversation: 's-1' });
+		expect(ended).toMatchObject({ answered: [words[0]?.message] });
 	});
 
 	it('the page never sees a mark, streamed or whole', async () => {

@@ -188,18 +188,18 @@ func encodeItems(items []Item) ([]byte, error) {
 // DropEntryLocked deletes entry n and its words from disk, under a Lock the
 // caller holds. It cannot be undone, and neither can what came before it:
 // the undo could hold the same words.
-func DropEntryLocked(key, ref string, n int) (*Entry, error) {
+func DropEntryLocked(key, ref string, n int) error {
 	f, err := Load(key, ref)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	gone := f.Entry(n)
 	if gone == nil {
-		return nil, noEntry(n)
+		return noEntry(n)
 	}
 	items, err := Items(key, f)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	f.drop(n)
 	var kept []Item
@@ -211,17 +211,14 @@ func DropEntryLocked(key, ref string, n int) (*Entry, error) {
 	sort.Slice(kept, func(i, j int) bool { return kept[i].Seq < kept[j].Seq })
 	data, err := encodeItems(kept)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	f.ItemsGen++
 	f.ItemsLen = int64(len(data))
 	if err := atomicfile.Write(itemsPath(key, f.ItemsGen), data, 0o600); err != nil {
-		return nil, err
+		return err
 	}
-	if err := save(key, f); err != nil {
-		return nil, err
-	}
-	return gone, nil
+	return save(key, f)
 }
 
 // Move carries a changelog to its workstream's new key, under both keys'
@@ -320,7 +317,7 @@ func (f *File) archive(now time.Time) {
 	at := now.UTC()
 	f.Removed = &at
 	f.Sessions = map[string]*Session{}
-	f.Undo, f.Backfill, f.PastRead, f.Recorded = nil, nil, nil, nil
+	f.Undo, f.Backfill, f.PastRead, f.PastFailed, f.Recorded = nil, nil, nil, nil, nil
 	for _, e := range f.Entries {
 		if e.State == Open {
 			e.State = Left
@@ -339,7 +336,7 @@ type Paused struct {
 }
 
 // PausedReasons are what crew's server can say of its own writing.
-var PausedReasons = []string{"limit", "login", "error"}
+var PausedReasons = []string{"limit", "login", "missing", "error"}
 
 func pausedPath() string { return filepath.Join(Dir(), "paused.json") }
 

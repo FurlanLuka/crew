@@ -92,7 +92,12 @@ export const askSonnet = async (
 		}
 	} catch (thrown) {
 		// The SDK ends a refused run by throwing; what Claude Code said before it is the reason
-		log.warn('Sonnet did not answer', { ...about, error: String(thrown).slice(0, 200) });
+		// Its words stay out of the log: they can quote what was asked
+		log.warn('Sonnet did not answer', {
+			...about,
+			error: thrown instanceof Error ? thrown.name : typeof thrown,
+			reason: reasonOf(error),
+		});
 	} finally {
 		clearTimeout(timer);
 		signal.removeEventListener('abort', stop);

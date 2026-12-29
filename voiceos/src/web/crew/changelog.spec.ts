@@ -7,6 +7,7 @@ import {
 	type EarlierConversations,
 	describeBackfill,
 	countFoldedSteps,
+	describePaused,
 	describeUnreadable,
 	isReadingEarlier,
 	listEarlierSpans,
@@ -95,6 +96,10 @@ describe('the list', () => {
 		expect(describeUnread(entry({ summary: 'Done so far.', unread: 1 }))).toBe(
 			'Newer work is not summed up yet',
 		);
+
+		const closed = entry({ summary: '', state: 'done', outcome: 'Unfinished' });
+
+		expect(describeSummary(closed)).toBe('Not summed up yet.');
 	});
 
 	it.each([
@@ -215,6 +220,12 @@ describe('finding a moment in the stream', () => {
 		['its words are not there, the stream covers it → the nearest', [user, tool], 's3'],
 		['the stream begins later → none', [{ ...user, at: 5_000 }], null],
 		['an empty stream → none', [], null],
+		[
+			'the same words later, before the stream reaches back → none',
+			[{ ...said, at: 3_600_000 }],
+			null,
+		],
+		['its words a moment later than recorded → those', [said], 's2'],
 	])('%s', (_name, items, want) => {
 		expect(findMoment(items, moment)).toBe(want);
 	});
@@ -277,6 +288,23 @@ describe('earlier conversations', () => {
 		expect(describeUnreadable({ ...over, read: 12, failed: 0 })).toBeNull();
 		expect(describeUnreadable({ ...over, left: 1 })).toBeNull();
 		expect(describeUnreadable(null)).toBeNull();
+		// Claude Code deleted one since; or an earlier request left one, and this one none.
+		expect(describeUnreadable({ ...over, unreadable: 1 })).toBe(
+			'1 earlier conversation could not be read.',
+		);
+		expect(describeUnreadable({ ...over, failed: 0, unreadable: 1 })).not.toBeNull();
+		expect(describeUnreadable({ ...over, unreadable: 0 })).toBeNull();
+	});
+});
+
+describe('why summaries wait', () => {
+	it('crew’s reasons → a line each; one the page does not know → that of an error', () => {
+		const reasons = ['limit', 'login', 'missing', 'error'];
+
+		expect(new Set(reasons.map(describePaused)).size).toBe(4);
+		expect(describePaused('missing')).toContain('no Claude Code on this machine');
+		expect(describePaused('other')).toBe(describePaused('error'));
+		expect(describePaused('')).toBeNull();
 	});
 });
 

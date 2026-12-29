@@ -30,7 +30,10 @@ func sessionDirs(ref Ref, wt *Worktree) ([]sessionDir, error) {
 	names := append(append([]string{}, wt.Was...), ref.Worktree)
 	for _, name := range names {
 		as := Ref{Workspace: ref.Workspace, Worktree: name}
-		since := changelog.LastRemoved(as.Slug())
+		since := later(changelog.LastRemoved(as.Slug()), wt.Created)
+		if name == ref.Worktree {
+			since = later(since, wt.Named)
+		}
 		dirs = append(dirs, sessionDir{changelog.Main, WorktreeDir(as), since})
 		for _, p := range res.Projects {
 			if !p.Direct {
@@ -64,6 +67,14 @@ func sessionDirs(ref Ref, wt *Worktree) ([]sessionDir, error) {
 		}
 	}
 	return dirs, nil
+}
+
+// later is the later of at and a moment on record; one not on record is none.
+func later(at time.Time, recorded string) time.Time {
+	if t, err := time.Parse(time.RFC3339, recorded); err == nil && t.After(at) {
+		return t
+	}
+	return at
 }
 
 // pastOf is every conversation Claude Code still has of a workstream's

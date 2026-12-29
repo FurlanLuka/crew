@@ -3,7 +3,9 @@ package workspace
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/changelog"
 	"github.com/FurlanLuka/crew/crew/internal/debug"
@@ -69,7 +71,6 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	from.Worktree = src.Name
 	to := Ref{Workspace: from.Workspace, Worktree: newName}
 	members := src.Projects
-	clearChangelogName(to)
 	if err := renameAllowed(ws, members, from, to); err != nil {
 		return Ref{}, nil, err
 	}
@@ -80,6 +81,11 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 		if err := finishRename(from, f); err != nil {
 			return Ref{}, nil, fmt.Errorf("an earlier rename of %s to %s has not finished: %w — fix that, then rename again", dev.DisplayRef(f.MovedFrom), from, err)
 		}
+	}
+	// Only now that nothing else refuses it: what is put aside stays aside.
+	clearChangelogName(to)
+	if changelog.Exists(string(to.Slug())) {
+		return Ref{}, nil, fmt.Errorf("another workstream's changelog is still at %s — move that folder aside first", changelog.Folder(string(to.Slug())))
 	}
 	// Held until the record says the new name: what a running session records
 	// meanwhile waits, then follows it.
@@ -95,6 +101,11 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	moveSlugArtifacts(from, to)
 
 	ws.Worktrees[i].Name = newName
+	ws.Worktrees[i].Named = time.Now().UTC().Format(time.RFC3339)
+	if slices.Contains(ws.Worktrees[i].Was, newName) {
+		// Its own name again: nobody else had it meanwhile (dropReusedNames).
+		ws.Worktrees[i].Named = ""
+	}
 	ws.Worktrees[i].Was = append(ws.Worktrees[i].Was, from.Worktree)
 	if err := Save(ws); err != nil {
 		return Ref{}, nil, err
@@ -171,9 +182,6 @@ func renameAllowed(ws *Workspace, members []WorkspaceProject, from, to Ref) erro
 	}
 	if err := refuseLeftoverTasks(from, to); err != nil {
 		return err
-	}
-	if changelog.Exists(string(to.Slug())) {
-		return fmt.Errorf("another workstream's changelog is still at %s — move that folder aside first", changelog.Folder(string(to.Slug())))
 	}
 	return nil
 }

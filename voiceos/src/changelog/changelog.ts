@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { spawnRunner } from '../crew/adapter.js';
+import { type CrewRunner, spawnRunner } from '../crew/adapter.js';
 import { createLogger } from '../log.js';
 import { SETUP_REF } from '../shared/machine-ref.js';
 import { buildWorkerEnv } from '../sessions/worker.js';
@@ -26,13 +26,19 @@ interface CreateChangelogParams {
 	voiceDir: string;
 	home: string;
 	findClaude: () => string | null | undefined;
+	run?: CrewRunner;
 }
 
 /** The changelog of this machine's sessions, on the main and on a remote alike. */
-export const createChangelog = ({ voiceDir, home, findClaude }: CreateChangelogParams) => {
-	const recorder = new ChangelogRecorder({ run: spawnRunner });
+export const createChangelog = ({
+	voiceDir,
+	home,
+	findClaude,
+	run = spawnRunner,
+}: CreateChangelogParams) => {
+	const recorder = new ChangelogRecorder({ run });
 	const writer = new ChangelogWriter({
-		run: spawnRunner,
+		run,
 		env: buildWorkerEnv({ base: process.env, ref: SETUP_REF, home, shouldKeepApiKey: false }),
 		findClaude,
 		dir: join(voiceDir, 'changelog-writer'),

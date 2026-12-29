@@ -7,6 +7,8 @@
       "started": "2026-12-01T09:30:00Z",
       "title": "Phone alerts for asks",
       "summary": "",
+      "state": "open",
+      "outcome": "",
       "steps": [],
       "items": [
         {
@@ -53,6 +55,7 @@
           "title": "Retry button",
           "summary": "",
           "state": "open",
+          "outcome": "",
           "started": "2026-12-01T10:00:00Z"
         },
         {
@@ -60,6 +63,7 @@
           "title": "Settings page",
           "summary": "",
           "state": "open",
+          "outcome": "",
           "started": "2026-12-01T10:05:00Z"
         }
       ]
@@ -71,6 +75,8 @@
       "started": "2026-12-01T10:00:00Z",
       "title": "Retry button",
       "summary": "",
+      "state": "open",
+      "outcome": "",
       "steps": [],
       "items": [
         {
@@ -99,6 +105,7 @@
           "title": "Settings page",
           "summary": "",
           "state": "open",
+          "outcome": "",
           "started": "2026-12-01T10:05:00Z"
         },
         {
@@ -106,6 +113,7 @@
           "title": "Phone alerts for asks",
           "summary": "",
           "state": "open",
+          "outcome": "",
           "started": "2026-12-01T09:30:00Z"
         }
       ]
@@ -117,6 +125,8 @@
       "started": "2026-12-01T10:05:00Z",
       "title": "Settings page",
       "summary": "",
+      "state": "open",
+      "outcome": "",
       "steps": [],
       "items": [
         {
@@ -136,6 +146,7 @@
           "title": "Retry button",
           "summary": "",
           "state": "open",
+          "outcome": "",
           "started": "2026-12-01T10:00:00Z"
         },
         {
@@ -143,10 +154,12 @@
           "title": "Phone alerts for asks",
           "summary": "",
           "state": "open",
+          "outcome": "",
           "started": "2026-12-01T09:30:00Z"
         }
       ]
     }
   ],
-  "past": []
+  "past": [],
+  "unreadable": []
 }

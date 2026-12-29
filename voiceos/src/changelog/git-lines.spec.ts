@@ -64,8 +64,24 @@ describe('readReleases', () => {
 		['a tag taken away', 'git push --delete origin v8.4.0', []],
 		['a push that only says what it would do', 'git push -n origin v8.4.0', []],
 		['a tag only made', 'git tag v8.4.0', []],
+		['an option after the name', 'git push origin v8.4.0 --dry-run', []],
+		[
+			'a release after a tag, in one go',
+			'git push origin v8.4.0 && gh release create v8.4.0',
+			['v8.4.0'],
+		],
 	])('%s', (_, command, versions) => {
-		expect(readReleases(command)).toEqual(versions);
+		expect(readReleases(command, '')).toEqual(versions);
+	});
+
+	it.each([
+		['a new tag', ' * [new tag]         v8.4.0 -> v8.4.0', ['v8.4.0']],
+		['a branch with a version for a name', ' * [new branch]      v8.4.0 -> v8.4.0', []],
+		['one refused', ' ! [rejected]        v8.4.0 -> v8.4.0 (already exists)', []],
+	])('what git says it pushed: %s', (_, output, versions) => {
+		expect(readReleases('git push origin v8.4.0', `To store-front.git\n${output}`)).toEqual(
+			versions,
+		);
 	});
 });
 

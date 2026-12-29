@@ -1,6 +1,6 @@
 // What the changelog's cards share in this tab: the search each workstream's list was left on and whether
-// its unfinished work was unfolded (an entry opened from it goes back to it), a count that moves with every correction, so the cards read again,
-// and the moment the big card should scroll to.
+// its unfinished work was unfolded (an entry opened from it goes back to it), a count that moves with
+// every correction, so the cards read again, and the moment the big card should scroll to.
 import { useSyncExternalStore } from 'react';
 import type { Moment, SearchScope } from '../../crew/changelog.js';
 

@@ -1,3 +1,4 @@
+import { ChangelogRecorder } from '../changelog/recorder.js';
 import { describe, expect, it } from 'bun:test';
 import {
 	existsSync,
@@ -1429,6 +1430,7 @@ describe('a task session', () => {
 		forkMain?: boolean;
 		// The main session's conversation, as this machine's registry has it.
 		mainSession?: string;
+		changelog?: ChangelogRecorder;
 	}
 
 	const createTaskHarness = ({
@@ -1440,6 +1442,7 @@ describe('a task session', () => {
 		forkMain = false,
 		mainSession,
 		costUsd = 0.4,
+		changelog,
 		...query
 	}: TaskHarnessParams = {}) => {
 		const listed = { ...claimed, ...(forkMain ? { fork_main: true } : {}) };
@@ -1539,6 +1542,7 @@ describe('a task session', () => {
 			runCrew,
 			ownerPid: 4242,
 			releaseRetryMs: [0, 0],
+			...(changelog ? { changelog } : {}),
 			spawnHook: async (args, { stdin, env }) => {
 				hookCalls.push({ args, stdin, env });
 
@@ -2107,11 +2111,20 @@ describe('a task session', () => {
 
 	it('the next words refused their claim (a limit) → never sent; the session stops saying why', async () => {
 		let starts = 0;
+		const recorded: string[] = [];
 		const harness = createTaskHarness({
 			answer: (args) =>
 				args[1] === 'start' && ++starts === 2
 					? { code: 1, stdout: '', stderr: 'Error: task 3 not started: 3 runs, its limit\n' }
 					: undefined,
+			changelog: new ChangelogRecorder({
+				run: async (_args, options) => {
+					recorded.push(options?.stdin ?? '');
+
+					return { code: 0, stdout: '{}', stderr: '' };
+				},
+				itemsWaitMs: 1,
+			}),
 		});
 
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
@@ -2119,8 +2132,11 @@ describe('a task session', () => {
 		harness.store.dispatch({ type: 'send', ref: TASK, text: 'and the tests' });
 		await waitTick();
 
-		expect(harness.fake.sent).not.toContain('and the tests');
+		expect(harness.fake.sent.join()).not.toContain('and the tests');
 		expect(harness.manager.listRunning()).toEqual([]);
+		// Nor in the changelog, which has the words that were
+		expect(recorded.join()).toContain('Fix the cart total');
+		expect(recorded.join()).not.toContain('and the tests');
 		expect(harness.store.state.sessions[TASK]?.status).toBe('stopped');
 	});
 

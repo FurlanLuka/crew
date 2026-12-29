@@ -157,6 +157,7 @@ describe('the changelog', () => {
 		}
 
 		item.text = first.text;
+		item.at = new Date(first.at).toISOString();
 		const { context, page, list } = await openChangelog();
 
 		await list.getByRole('button', { name: 'Phone alerts for asks' }).click();
@@ -165,6 +166,98 @@ describe('the changelog', () => {
 		await card.getByText('You asked for an alert').click();
 		await card.getByRole('button', { name: 'Open in the conversation' }).click();
 		await page.locator('.stream-item.is-marked', { hasText: 'add stripe checkout' }).waitFor();
+		await context.close();
+	});
+
+	// A long conversation the page opens on the end of; what the entry's first step was read from.
+	const seedLongTalk = (words: string) => {
+		const session = h.server.store.state.sessions[FRONT];
+		const [item] = entriesOf(FRONT).find((entry) => entry.n === 1)?.items ?? [];
+
+		if (!session || !item) {
+			throw new Error('the seed has a session and an entry');
+		}
+
+		const at = Date.now() - 60 * 60_000;
+
+		session.stream = Array.from({ length: 170 }, (_, index) => ({
+			id: `long-${index}`,
+			at: at + index * 1_000,
+			kind: 'user' as const,
+			text: index === 2 ? 'the very first alert' : `message ${index}`,
+		}));
+		item.text = words;
+		item.at = new Date(
+			words === 'the very first alert' ? at + 2_000 : at - 60 * 60_000,
+		).toISOString();
+	};
+
+	const jumpToFirst = async (
+		page: Page,
+		list: Awaited<ReturnType<typeof openChangelog>>['list'],
+	) => {
+		await list.getByRole('button', { name: 'Phone alerts for asks' }).click();
+		await entryCard(page).getByText('You asked for an alert').click();
+		await entryCard(page).getByRole('button', { name: 'Open in the conversation' }).click();
+	};
+
+	it('a moment further back than the page shows → earlier pages loaded until it is there', async () => {
+		seedLongTalk('the very first alert');
+		const { context, page, list } = await openChangelog();
+
+		await jumpToFirst(page, list);
+		await page.locator('.stream-item.is-marked', { hasText: 'the very first alert' }).waitFor();
+		await context.close();
+	});
+
+	it('a moment the conversation no longer has → says so, and marks nothing', async () => {
+		seedLongTalk('gone long ago');
+		const { context, page, list } = await openChangelog();
+
+		await jumpToFirst(page, list);
+		await page.getByText('That part of the conversation is no longer here.').waitFor();
+		expect(await page.locator('.stream-item.is-marked').count()).toBe(0);
+		await context.close();
+	});
+
+	it('work in progress closed as unfinished from its entry → among the finished ones; Undo → back', async () => {
+		const { context, page, list } = await openChangelog({ width: 390, height: 800 });
+
+		await list.getByRole('button', { name: 'Settings page' }).click();
+		const card = entryCard(page);
+
+		await card.getByRole('button', { name: 'Close as unfinished' }).click();
+		await card.getByText(/^Unfinished · /).waitFor();
+		expect(await card.getByRole('button', { name: 'Close as unfinished' }).count()).toBe(0);
+		await shoot(page, 'closed-entry-390');
+		await undo(page);
+		await card.getByText(/^In progress/).waitFor();
+		expect(await listOverflow(page)).toEqual([]);
+		await context.close();
+	});
+
+	it("another workstream's only entry → says whose it is, and nothing to join it with", async () => {
+		const [found] = structuredClone(entriesOf(FRONT));
+
+		if (!found || !h.server.crew.machines.local) {
+			throw new Error('the seed has entries');
+		}
+
+		h.server.crew.machines.local.changelogs['store-front/wrk1'] = [
+			{ ...found, n: 1, title: 'Gift cards', state: 'left', active: false },
+		];
+		const { context, page, list } = await openChangelog();
+
+		await list.getByRole('searchbox').fill('gift');
+		await list.getByRole('button', { name: 'Search all of store-front' }).click();
+		await list.locator('[data-found="store-front/wrk1#1"]').click();
+		const card = entryCard(page);
+
+		await card.getByText('store-front/wrk1').waitFor();
+		await card.getByRole('button', { name: 'Rename' }).waitFor();
+		expect(await card.getByRole('button', { name: 'Join with another' }).count()).toBe(0);
+		await card.getByRole('button', { name: 'Continue', exact: true }).click();
+		await page.getByText('Your next message in store-front/wrk1 goes to it.').waitFor();
 		await context.close();
 	});
 

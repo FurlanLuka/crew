@@ -1,6 +1,9 @@
 import { z } from 'zod';
+import { describeEntryState, UNFINISHED } from '../shared/entry-state.js';
 import { readObject } from './json-answer.js';
 import { type PastJob, pastJobsSchema } from './past.js';
+
+const stateSchema = z.enum(['open', 'left', 'done']);
 
 const jobSchema = z.object({
 	ref: z.string(),
@@ -9,6 +12,8 @@ const jobSchema = z.object({
 	started: z.string(),
 	title: z.string(),
 	summary: z.string(),
+	state: stateSchema,
+	outcome: z.string(),
 	steps: z.array(z.object({ at: z.string(), kind: z.string(), text: z.string() })),
 	items: z.array(z.object({ seq: z.number(), at: z.string(), kind: z.string(), text: z.string() })),
 	closing: z.boolean(),
@@ -17,7 +22,8 @@ const jobSchema = z.object({
 			n: z.number(),
 			title: z.string(),
 			summary: z.string(),
-			state: z.string(),
+			state: stateSchema,
+			outcome: z.string(),
 			started: z.string(),
 		}),
 	),
@@ -90,6 +96,19 @@ const timeOf = (at: string): string => at.slice(0, 16).replace('T', ' ');
 // Only an entry that is over is paired with another
 const listShown = (job: WriteUpJob): WriteUpJob['others'] => (job.closing ? job.others : []);
 
+const describeStanding = ({ state, outcome, closing }: WriteUpJob): string => {
+	// Over before this part of the log was read: the summary must not say it is under way
+	if (state === 'done') {
+		return outcome === UNFINISHED
+			? 'The entry is over: the developer closed it, though it was not finished.'
+			: `The entry is over already. How it ended: ${quote(outcome) || 'Done'}.`;
+	}
+
+	return closing
+		? 'The entry is over: the sessions moved on to something else.'
+		: 'The entry is still being worked on.';
+};
+
 export const buildWriteUpRequest = (job: WriteUpJob): string =>
 	[
 		`<entry>`,
@@ -98,9 +117,7 @@ export const buildWriteUpRequest = (job: WriteUpJob): string =>
 		job.steps.length > 0
 			? `Steps so far:\n${job.steps.map(({ at, text }) => `- ${timeOf(at)} ${quote(text)}`).join('\n')}`
 			: 'Steps so far: none yet',
-		job.closing
-			? 'The entry is over: the sessions moved on to something else.'
-			: 'The entry is still being worked on.',
+		describeStanding(job),
 		'</entry>',
 		'',
 		'<log>',
@@ -114,21 +131,32 @@ export const buildWriteUpRequest = (job: WriteUpJob): string =>
 					'',
 					'<other_entries>',
 					...listShown(job).map(
-						({ n, title, state, started, summary }) =>
-							`${n}: ${title} (${state}, begun ${timeOf(started)}). ${quote(summary)}`,
+						({ n, title, state, outcome, started, summary }) =>
+							`${n}: ${quote(title)} (${describeEntryState(state, outcome)}, begun ${timeOf(started)}). ${quote(summary)}`,
 					),
 					'</other_entries>',
 				]
 			: []),
 	].join('\n');
 
-const dueSchema = z.object({ write_ups: z.array(jobSchema), past: pastJobsSchema });
+const dueSchema = z.object({
+	write_ups: z.array(jobSchema),
+	past: pastJobsSchema,
+	// The workstreams whose changelog crew could not read just now
+	unreadable: z.array(z.string()).default([]),
+});
+
+interface Due {
+	writeUps: WriteUpJob[];
+	past: PastJob[];
+	unreadable: string[];
+}
 
 /** What `crew changelog _due` answers. */
-export const parseDue = (json: string): { writeUps: WriteUpJob[]; past: PastJob[] } => {
-	const { write_ups: writeUps, past } = dueSchema.parse(JSON.parse(json));
+export const parseDue = (json: string): Due => {
+	const { write_ups: writeUps, past, unreadable } = dueSchema.parse(JSON.parse(json));
 
-	return { writeUps, past };
+	return { writeUps, past, unreadable };
 };
 
 /** The model's answer for a job, or null when it is none. crew checks every number in it again. */

@@ -279,3 +279,136 @@ func TestChangelogDue_AClosedTaskEndsItsWork(t *testing.T) {
 		t.Fatalf("%+v", jobs)
 	}
 }
+
+// drop takes a workstream out of its project's record, as restoring an older
+// backup does.
+func drop(t *testing.T, ref Ref) {
+	t.Helper()
+	if err := dropWorktreeRecord(ref.Workspace, ref.Worktree); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Its workstream missing after a restore: found, read and deleted all the
+// same, and nothing about it changes by looking.
+func TestChangelog_OfAWorkstreamARestoreDropped(t *testing.T) {
+	main, other := taskStream(t)
+	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
+	recordIn(t, TaskRef{Ref: main}, "2", "Retries")
+	recordIn(t, TaskRef{Ref: other}, "3", "Elsewhere")
+	drop(t, main)
+	found, unread := SearchChangelogs([]string{"alerts"}, func(Ref) bool { return true })
+	if len(found) != 1 || len(unread) != 0 || !found[0].Removed || found[0].Ref != main.String() || found[0].Key != "" {
+		t.Fatalf("%+v, %v", found, unread)
+	}
+	if f, _, err := ReadChangelog(main); err != nil || f.Removed == nil || len(f.Entries) != 2 {
+		t.Fatalf("%+v, %v", f, err)
+	}
+	if err := RemoveChangelogEntry(main, 1); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := changelog.Load(string(main.Slug()), ""); err != nil || f.Removed != nil || len(f.Entries) != 1 {
+		t.Fatalf("%+v, %v", f, err)
+	}
+	if err := RemoveChangelog(main); err != nil || changelog.Exists(string(main.Slug())) {
+		t.Fatal(err)
+	}
+	if _, _, err := ReadChangelog(main); !errors.Is(err, ErrNoChangelogHere) {
+		t.Fatal(err)
+	}
+}
+
+func TestRemove_AlsoWhatARestoreDropped(t *testing.T) {
+	main, other := taskStream(t)
+	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
+	drop(t, main)
+	if err := Remove(other.Workspace); err != nil {
+		t.Fatal(err)
+	}
+	if changelog.LastRemoved(main.Slug()).IsZero() {
+		t.Fatalf("%v", changelog.Keys())
+	}
+}
+
+func TestRename_RefusedPutsNothingAside(t *testing.T) {
+	main, other := taskStream(t)
+	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
+	drop(t, main)
+	// Something of the old one's is still in the way.
+	if err := os.MkdirAll(WorktreeDir(main)+"/notes", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := RenameWorktree(other, main.Worktree); err == nil {
+		t.Fatal("not refused")
+	}
+	if !changelog.Exists(string(main.Slug())) {
+		t.Fatalf("%v", changelog.Keys())
+	}
+}
+
+// One rename away from its tasks' file: they are still at work.
+func TestChangelogDue_RenamedMeanwhile(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "Retry")
+	recordIn(t, tr, "1", "Retries")
+	to, _, err := RenameWorktree(main, "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := changelogDue(main, time.Date(2026, 3, 2, 9, 1, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	if f, _, _ := Changelog(to); f.Sessions["1"] == nil || f.Entries[0].Closing {
+		t.Fatalf("%+v", f)
+	}
+}
+
+func TestChangelogDue_SaysWhatItCouldNotRead(t *testing.T) {
+	main, other := taskStream(t)
+	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
+	recordIn(t, TaskRef{Ref: other}, "2", "Elsewhere")
+	if err := os.WriteFile(changelog.Folder(string(main.Slug()))+"/changelog.json", []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if work := ChangelogDue(time.Now()); len(work.Unread) != 1 || work.Unread[0] != main.String() || len(work.WriteUps) != 1 {
+		t.Fatalf("%+v", work)
+	}
+}
+
+// Words said while a rename holds the changelog follow it to the new name.
+func TestRecordChangelog_DuringARename(t *testing.T) {
+	main, _ := taskStream(t)
+	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
+	to := Ref{Workspace: main.Workspace, Worktree: "dev"}
+	release, err := holdChangelogs(main, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error)
+	go func() {
+		_, err := RecordChangelog(TaskRef{Ref: main}, batch("2", "Retries"))
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("did not wait: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	if err := Update(main.Workspace, func(ws *Workspace) error {
+		wt := &ws.Worktrees[worktreeIndex(ws, main.Worktree)]
+		wt.Name, wt.Was = to.Worktree, []string{main.Worktree}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := changelog.Move(string(main.Slug()), string(to.Slug())); err != nil {
+		t.Fatal(err)
+	}
+	release()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(t, to); fmt.Sprint(got) != "[Alerts Retries]" || changelog.Exists(string(main.Slug())) {
+		t.Fatalf("%v, %v", got, changelog.Keys())
+	}
+}

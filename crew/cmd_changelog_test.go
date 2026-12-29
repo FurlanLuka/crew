@@ -112,7 +112,12 @@ func keepConversation(t *testing.T, ref workspace.Ref, id, from string, to time.
 		config.ClaudeConfigDir = filepath.Join(config.ConfigDir, "claude")
 		t.Cleanup(func() { config.ClaudeConfigDir = prev })
 	}
-	dir := workspace.WorktreeDir(ref)
+	// The developer's own folder, which had conversations before crew did.
+	ws, err := workspace.Load(ref.Workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := ws.Worktrees[0].Dir
 	name := strings.Map(func(r rune) rune {
 		if r < 128 && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
 			return r
@@ -245,6 +250,22 @@ func TestChangelogText(t *testing.T) {
 	if got, want := text("undo", ref), "Undone: Marked as done\n"; got != want {
 		t.Errorf("undo: %q", got)
 	}
+	for _, tt := range []struct{ args, want string }{
+		{"done " + ref + " 2 --unfinished", "Closed as unfinished: 2 Settings page"},
+		{"ls", "unfinished\t2026-12-01\tSettings page"},
+		{"undo " + ref, "Undone: Closed as unfinished"},
+		{"ls", "2\tin progress\t"},
+		{"split " + ref + " 1 --from=3", "Split: 3 "},
+		{"join " + ref + " 3 1", "Joined: 1 Phone alerts for asks"},
+		{"continue " + ref + " 1", "Continued: 4 Phone alerts for asks"},
+		{"show " + ref + " 4", "Continues 1  Phone alerts for asks"},
+		{"unlink " + ref + " 4", "Link removed: 4 "},
+		{"add " + ref + " Sounds", "Added: 5 Sounds"},
+	} {
+		if got := text(strings.Fields(tt.args)...); !strings.Contains(got, tt.want) {
+			t.Errorf("%s: %q, want %q in it", tt.args, got, tt.want)
+		}
+	}
 	if got := text("show", ref, "1"); !strings.Contains(got, "\nWhat changed\n") || !strings.Contains(got, "\tmain session\tmerged\t#121 Alerts for asks\n") {
 		t.Errorf("show: %q", got)
 	}
@@ -286,5 +307,53 @@ func TestChangelog_ExitCodesTheServerReads(t *testing.T) {
 		if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != tt.want {
 			t.Errorf("%s: %v, want exit %d", tt.args, err, tt.want)
 		}
+	}
+}
+
+func TestListNotes(t *testing.T) {
+	some := []changelog.View{{N: 1}}
+	for name, tt := range map[string]struct {
+		out  changelogOut
+		want string
+	}{
+		"entries":             {changelogOut{Entries: some}, ""},
+		"none":                {changelogOut{}, "Nothing here yet"},
+		"reading":             {changelogOut{Backfill: &backfillOut{Total: 12, Read: 3, Failed: 1, Left: 8}}, "Reading earlier conversations: 3 of 12 read, 1 could not be"},
+		"read":                {changelogOut{Entries: some, Backfill: &backfillOut{Total: 2, Read: 2}}, ""},
+		"summaries that wait": {changelogOut{Entries: some, Paused: "missing"}, "Summaries wait: there is no Claude Code on this machine"},
+	} {
+		if got := strings.Join(listNotes(tt.out), "|"); got != tt.want {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+	for _, reason := range changelog.PausedReasons {
+		if pausedWords[reason] == "" {
+			t.Errorf("no words for %s", reason)
+		}
+	}
+}
+
+// A shell opened before a rename searches under the old name.
+func TestChangelogSearch_ByAnOldName(t *testing.T) {
+	ref := changelogStream(t)
+	runChangelog(t, readChangelogFixture(t).Main, "_record", ref.String())
+	if _, _, err := workspace.RenameWorktree(ref, "web"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CREW_REF", ref.String())
+	if got := runChangelog(t, nil, "search", "phone"); !strings.Contains(got, `"store-front/web"`) {
+		t.Fatal(got)
+	}
+}
+
+// What could not be read counts while Claude Code still has it.
+func TestToBackfillOut_OnlyWhatIsStillThere(t *testing.T) {
+	there := filepath.Join(t.TempDir(), "c.jsonl")
+	if err := os.WriteFile(there, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := &changelog.File{Backfill: &changelog.Backfill{Failed: 2}, PastFailed: []changelog.Past{{Path: there}, {Path: there + ".gone"}}}
+	if out := toBackfillOut(f); out.Unreadable != 1 || out.Failed != 2 {
+		t.Fatalf("%+v", out)
 	}
 }

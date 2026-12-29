@@ -30,6 +30,8 @@ type Job struct {
 	Started time.Time `json:"started"`
 	Title   string    `json:"title"`
 	Summary string    `json:"summary"`
+	State   State     `json:"state"`
+	Outcome string    `json:"outcome"`
 	Steps   []Step    `json:"steps"`
 	Items   []Item    `json:"items"`
 	Closing bool      `json:"closing"`
@@ -43,6 +45,7 @@ type Other struct {
 	Title   string    `json:"title"`
 	Summary string    `json:"summary"`
 	State   State     `json:"state"`
+	Outcome string    `json:"outcome"`
 	Started time.Time `json:"started"`
 }
 
@@ -100,7 +103,7 @@ func (f *File) Due(now time.Time) []*Entry {
 
 // JobFor is entry e's write-up. Pure.
 func (f *File) JobFor(e *Entry, items map[int]Item) Job {
-	job := Job{Ref: f.Ref, N: e.N, Rev: e.Rev, Started: e.Started, Title: e.Title, Summary: e.Summary, Steps: e.Steps, Items: []Item{}, Closing: e.Closing, Others: []Other{}}
+	job := Job{Ref: f.Ref, N: e.N, Rev: e.Rev, Started: e.Started, Title: e.Title, Summary: e.Summary, State: e.State, Outcome: e.Outcome, Steps: e.Steps, Items: []Item{}, Closing: e.Closing, Others: []Other{}}
 	runes := 0
 	for _, seq := range e.Fresh {
 		it, ok := items[seq]
@@ -119,7 +122,7 @@ func (f *File) JobFor(e *Entry, items map[int]Item) Job {
 		if o.N == e.N || len(job.Others) >= maxOthers {
 			continue
 		}
-		job.Others = append(job.Others, Other{N: o.N, Title: o.Title, Summary: clip(o.Summary, 300), State: o.State, Started: o.Started})
+		job.Others = append(job.Others, Other{N: o.N, Title: o.Title, Summary: clip(o.Summary, 300), State: o.State, Outcome: o.Outcome, Started: o.Started})
 	}
 	return job
 }

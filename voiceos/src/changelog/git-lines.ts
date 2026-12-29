@@ -80,16 +80,37 @@ export const readCommits = (command: string, output: string): string[] => {
 };
 
 const readPushedTag = (line: string): string | null => {
-	const [push = '', tag] = TAG_PUSH_PATTERN.exec(line) ?? [];
+	const match = TAG_PUSH_PATTERN.exec(line);
+	const [push = '', tag] = match ?? [];
 
-	return tag && !UNPUBLISHED_PATTERN.test(push) ? tag : null;
+	if (!match || !tag) {
+		return null;
+	}
+
+	// An option may stand after the name too
+	const [rest = ''] = line.slice(match.index + push.length).split(/[;&|)]/);
+
+	return UNPUBLISHED_PATTERN.test(push + rest) ? null : tag;
+};
+
+// git's own line for what it pushed: " * [new tag]  v8.4.0 -> v8.4.0". A branch can have a version's name.
+const isPushedAsOther = (name: string, output: string): boolean => {
+	const line = output.split('\n').find((each) => each.includes(` ${name} -> ${name}`));
+
+	return line !== undefined && !line.includes('[new tag]');
 };
 
 /** The versions a command published: a GitHub release, or a version tag pushed. */
-export const readReleases = (command: string): string[] => {
-	const versions = readScriptLines(command).flatMap(
-		({ text }) => RELEASE_PATTERN.exec(text)?.[1] ?? readPushedTag(text) ?? [],
-	);
+export const readReleases = (command: string, output: string): string[] => {
+	const versions = readScriptLines(command).flatMap(({ text }) => {
+		const released = RELEASE_PATTERN.exec(text)?.[1];
+		const pushed = readPushedTag(text);
+
+		return [
+			...(released ? [released] : []),
+			...(pushed && !isPushedAsOther(pushed, output) ? [pushed] : []),
+		];
+	});
 
 	return [...new Set(versions)];
 };

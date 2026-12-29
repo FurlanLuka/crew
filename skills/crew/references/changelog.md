@@ -22,7 +22,7 @@ crew changelog rename <ref> <n> <title>         Renamed: <n> <title> (crew chang
 crew changelog join <ref> <n> <into>            Joined: <into> <title> (crew changelog undo <ref>)
 crew changelog split <ref> <n> --from=<item>    Split: <new n> <title> (crew changelog undo <ref>)
 crew changelog unlink <ref> <n>                 Link removed: <n> <title> (crew changelog undo <ref>)
-crew changelog done <ref> <n> [--unfinished]    Marked as done: <n> <title> (crew changelog undo <ref>)
+crew changelog done <ref> <n> [--unfinished]    Marked as done: <n> <title> (crew changelog undo <ref>)   --unfinished: Closed as unfinished: …
 crew changelog continue <ref> <n>               Continued: <n> <title> (crew changelog undo <ref>)
 crew changelog undo <ref> [--change=<id>]       Undone: <what>
 crew changelog rm <ref> [<n>] [--yes]           Deleted <what>
@@ -32,7 +32,8 @@ crew changelog backfill <ref> [--since=<date|30d>] [--dry-run|--stop]
 
 Every word of a search has to be there, in any case. It covers the session's own workstream (or
 `--in`), its project with `--project`, everything on this machine with `--all`; start narrow and
-widen when nothing matches. Inside a session `ls` and `search` know the workstream (`CREW_REF`).
+widen when nothing matches. `ls` ends with a line when earlier conversations are being read, and one
+when summaries wait. Inside a session `ls` and `search` know the workstream (`CREW_REF`).
 
 The entries are the developer's record: correct one only when they ask. Each correction can be
 taken back once (`undo`; `--change=<id>` from its `--json` refuses when something else was corrected
@@ -53,10 +54,10 @@ changelog empty?"): the conversations Claude Code still has of the main session 
    offer `--since=30d` (or a day, `--since=2026-03-02`) first.
 3. Without `--dry-run` it returns at once. crew's server, which has to be running (`crew server
    status`), reads them one after the other and writes the entries up.
-4. `crew changelog ls <ref> --json` says how far it is: `backfill: {at, total, read, failed, left}`,
-   over when `left` is 0. `paused` says when Claude cannot be asked (`limit`, `login`, `error`); it goes
-   on by itself. Without Claude Code on that machine nothing moves and nothing says why. When it is
-   over, tell the developer how many `failed`.
+4. `crew changelog ls <ref> --json` says how far it is: `backfill: {at, total, read, failed, left,
+   unreadable}`, over when `left` is 0. `paused` says when Claude cannot be asked (`limit`, `login`,
+   `missing`: no Claude Code on that machine, `error`); it goes on by itself. When it is over, tell the
+   developer how many are `unreadable`.
 
 `--stop` reads no more of them and keeps what was added. A conversation is read once, so running it
 again adds nothing twice, not even entries that were deleted; ones that failed are tried again. Only
@@ -65,4 +66,5 @@ are still being read replaces what is left, so look at `ls --json` first.
 
 It cannot reach further back than Claude Code does, which deletes conversations after 30 days unless
 set otherwise. The words it adds are kept until they are deleted here. In a workstream that works in a
-repo's own checkout (`direct`), conversations held there outside crew count too.
+repo's own checkout (`direct`) or a folder of the developer's, conversations held there outside crew
+count too.

@@ -1,6 +1,9 @@
 package changelog
 
-import "time"
+import (
+	"sort"
+	"time"
+)
 
 // View is an entry as crew prints it: numbers turned into what they name.
 type View struct {
@@ -80,11 +83,16 @@ func (f *File) ViewOf(e *Entry, items map[int]Item) View {
 }
 
 // Views is every entry for a list: in progress, left, then done, the latest
-// first in each. Pure.
+// first in each: last worked on, or done. Pure.
 func (f *File) Views(items map[int]Item) []View {
 	out := []View{}
+	entries := recent(f.Entries)
+	sort.SliceStable(entries, func(i, j int) bool {
+		a, b := entries[i].Done, entries[j].Done
+		return a != nil && b != nil && a.After(*b)
+	})
 	for _, state := range []State{Open, Left, Done} {
-		for _, e := range recent(f.Entries) {
+		for _, e := range entries {
 			if e.State == state {
 				out = append(out, f.ViewOf(e, items))
 			}
