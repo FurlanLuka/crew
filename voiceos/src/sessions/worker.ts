@@ -78,13 +78,13 @@ class InputChannel implements AsyncIterable<SDKUserMessage> {
 	private waiting: ((value: IteratorResult<SDKUserMessage>) => void) | null = null;
 	private isClosed = false;
 
-	push(text: string): void {
+	push(text: string, uuid: SDKUserMessage['uuid'] & string): void {
 		// Its own id: the turn that answers it names it, so a task knows which sends are answered.
 		const message: SDKUserMessage = {
 			type: 'user',
 			message: { role: 'user', content: text },
 			parent_tool_use_id: null,
-			uuid: randomUUID(),
+			uuid,
 		};
 
 		if (this.waiting) {
@@ -191,6 +191,8 @@ export interface WorkerOptions {
 	onClaudeVersion?: (version: string) => void;
 	briefing?: WorkerBriefing;
 	onResumeFailed: () => void;
+	// Every message as Claude Code sent it, for crew's changelog.
+	onMessage?: (message: RawMessage) => void;
 	runQuery?: typeof sdkQuery;
 	model?: string;
 	maxBudgetUsd?: number;
@@ -268,7 +270,7 @@ export class Worker {
 	private sessionId: string | null = null;
 	private isStopped = false;
 	private isInitialized = false;
-	private sentBeforeInit: string[] = [];
+	private sentBeforeInit: { text: string; uuid: ReturnType<typeof randomUUID> }[] = [];
 	private isBriefingPending: boolean;
 	private isAwaitingBriefedTurn = false;
 	private mode: SdkMode;
@@ -302,7 +304,8 @@ export class Worker {
 		void this.run(this.options.resumeId);
 	}
 
-	send(said: string, note?: string): void {
+	// The id its message has in the conversation.
+	send(said: string, note?: string): string {
 		// A /clear or /compact must reach the CLI as typed, or it is read as prose; the briefing waits.
 		const isCommand = readGuardedCommand(said) !== null;
 		// The note is the server context for Claude, read ahead of the developer's words.
@@ -317,15 +320,19 @@ export class Worker {
 			log.info('briefing on the current the server context', { ref: this.options.ref });
 		}
 
+		const uuid = randomUUID();
+
 		log.info('send', { ref: this.options.ref, chars: text.length });
 
 		// Kept without the briefing: a replay after a failed resume goes to a fresh, briefed session.
 		if (!this.isInitialized) {
-			this.sentBeforeInit.push(message);
+			this.sentBeforeInit.push({ text: message, uuid });
 		}
 
-		this.input.push(text);
+		this.input.push(text, uuid);
 		this.options.emit({ type: 'turn_started', ref: this.options.ref });
+
+		return uuid;
 	}
 
 	async interrupt(): Promise<void> {
@@ -665,6 +672,8 @@ export class Worker {
 					log.info('permission denied', { ref, toolName, isTransient, reasonType, reasonCode });
 				}
 
+				this.options.onMessage?.(raw);
+
 				for (const observation of mapMessage(raw, mapContext, cwd)) {
 					if (observation.type === 'turn_ended' && this.isAwaitingBriefedTurn) {
 						this.isAwaitingBriefedTurn = false;
@@ -715,8 +724,8 @@ export class Worker {
 				this.abort = new AbortController();
 
 				// Messages written to the dead session never reached Claude; replay them.
-				for (const text of this.sentBeforeInit) {
-					this.input.push(text);
+				for (const { text, uuid } of this.sentBeforeInit) {
+					this.input.push(text, uuid);
 				}
 
 				return this.run(null);

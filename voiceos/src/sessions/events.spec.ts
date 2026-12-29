@@ -47,6 +47,35 @@ describe('mapMessage', () => {
 		expect(observations).toEqual([{ type: 'text_delta', ref: 'store/main', text: 'Hi' }]);
 	});
 
+	it('a work mark, streamed in pieces, whole or as the result → never shown', () => {
+		const mapContext = createMapContext();
+		const delta = (text: string): RawMessage => ({
+			type: 'stream_event',
+			event: { type: 'content_block_delta', delta: { type: 'text_delta', text } },
+		});
+		const shown = [
+			{ type: 'stream_event', event: { type: 'content_block_start' } },
+			delta('<spoken>Hi.</spoken>\n<wo'),
+			delta('rk is="same"'),
+			delta('/>\nBody <'),
+			delta('\n<w'),
+			{ type: 'stream_event', event: { type: 'content_block_stop' } },
+		].flatMap((message) => mapMessage(message, mapContext));
+
+		expect(shown.map((item) => (item.type === 'text_delta' ? item.text : '')).join('')).toBe(
+			'<spoken>Hi.</spoken>\nBody <\n<w',
+		);
+
+		const text = '<spoken>Hi.</spoken>\n<work is="aside"/>\nBody';
+
+		expect(
+			mapMessage({ type: 'assistant', message: { content: [{ type: 'text', text }] } }, mapContext),
+		).toEqual([{ type: 'assistant_text', ref: 'store/main', text: '<spoken>Hi.</spoken>\nBody' }]);
+		expect(mapMessage({ type: 'result', result: text }, mapContext)).toMatchObject([
+			{ type: 'turn_ended', text: '<spoken>Hi.</spoken>\nBody' },
+		]);
+	});
+
 	it('thinking delta → ignored', () => {
 		expect(
 			mapMessage(

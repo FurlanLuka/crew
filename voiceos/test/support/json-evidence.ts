@@ -74,6 +74,18 @@ export const JSON_EVIDENCE: Record<SetupCommandType, JsonEvidence> = {
 	tool_add: null,
 	tool_set: null,
 	tool_rm: null,
+	changelog_ls: { golden: 'changelog-ls.json' },
+	changelog_show: { golden: 'changelog-show.json' },
+	changelog_search: { golden: 'changelog-search.json' },
+	changelog_add: { golden: 'changelog-changed.json' },
+	changelog_rename: { golden: 'changelog-changed.json' },
+	changelog_join: { golden: 'changelog-changed.json' },
+	changelog_split: { golden: 'changelog-changed.json' },
+	changelog_unlink: { golden: 'changelog-changed.json' },
+	changelog_done: { golden: 'changelog-changed.json' },
+	changelog_continue: { golden: 'changelog-changed.json' },
+	changelog_undo: null,
+	changelog_rm: null,
 };
 
 export const LIVE_JSON_TYPES = (Object.keys(JSON_EVIDENCE) as SetupCommandType[]).filter(

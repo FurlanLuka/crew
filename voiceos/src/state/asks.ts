@@ -209,7 +209,10 @@ const allowDenied = (state: State, denialId: string, stamped: Stamped): ReducerR
 					isApproval: true,
 				}),
 			),
-			effects: [setModeEffect, { type: 'worker_send', ref: denial.ref, text: retryText }],
+			effects: [
+				setModeEffect,
+				{ type: 'worker_send', ref: denial.ref, text: retryText, isInfo: true },
+			],
 		};
 	}
 

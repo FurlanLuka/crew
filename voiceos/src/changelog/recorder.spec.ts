@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'bun:test';
+import type { CrewRunner, CrewRunResult } from '../crew/adapter.js';
+import type { RawMessage } from '../sessions/events.js';
+import { ChangelogRecorder } from './recorder.js';
+
+const REF = 'store-front/main';
+const ON_ALERTS = JSON.stringify({
+	current: { n: 1, title: 'Phone alerts', state: 'open' },
+	earlier: [],
+	related: [],
+});
+const OK: CrewRunResult = { code: 0, stdout: ON_ALERTS, stderr: '' };
+
+const init = (id: string): RawMessage =>
+	({ type: 'system', subtype: 'init', session_id: id }) as RawMessage;
+const reply = (text: string): RawMessage => ({
+	type: 'assistant',
+	uuid: 'a1',
+	message: { content: [{ type: 'text', text }] },
+});
+
+interface Sent {
+	args: string[];
+	batch: string;
+	events: { type: string; text?: string; conversation?: string }[];
+}
+
+const createRecorder = (answers: CrewRunResult[] = [], itemsWaitMs = 1) => {
+	const sent: Sent[] = [];
+	const run: CrewRunner = async (args, options) => {
+		if (args[1] !== '_record') {
+			return OK;
+		}
+
+		sent.push({ args, ...JSON.parse(options?.stdin ?? '{}') });
+
+		return answers.shift() ?? OK;
+	};
+
+	return { sent, recorder: new ChangelogRecorder({ run, itemsWaitMs, retryMs: [1] }) };
+};
+
+const typesOf = (sent: Sent[]) => sent.map((batch) => batch.events.map((event) => event.type));
+
+describe('ChangelogRecorder', () => {
+	it('words wait for the conversation to have a name, then go with it', async () => {
+		const { sent, recorder } = createRecorder();
+
+		recorder.told(REF, { id: 'm1', text: 'Alert me' });
+		await Bun.sleep(5);
+		expect(sent).toEqual([]);
+
+		recorder.read(REF, init('c1'));
+		await recorder.flush();
+		expect(sent).toMatchObject([
+			{
+				args: ['changelog', '_record', REF],
+				events: [{ type: 'you', id: 'm1', message: 'm1', text: 'Alert me', conversation: 'c1' }],
+			},
+		]);
+	});
+
+	it('words after /clear wait for the new conversation', async () => {
+		const { sent, recorder } = createRecorder();
+
+		recorder.read(REF, init('c1'));
+		recorder.read(REF, { type: 'conversation_reset' });
+		recorder.told(REF, { id: 'm2', text: 'Next' });
+		recorder.read(REF, init('c2'));
+		await recorder.flush();
+
+		expect(sent.flatMap((batch) => batch.events)).toMatchObject([
+			{ type: 'cleared' },
+			{ type: 'you', conversation: 'c2' },
+		]);
+	});
+
+	it('one batch at a time, in order: what comes meanwhile is the next', async () => {
+		const { sent, recorder } = createRecorder();
+
+		recorder.read(REF, init('c1'));
+		recorder.told(REF, { id: 'm1', text: 'Alert me' });
+		recorder.read(REF, reply('<spoken>On it.</spoken>\n<work is="new" title="Phone alerts"/>'));
+		recorder.read(REF, { type: 'result' });
+		await recorder.flush();
+		await recorder.flush();
+
+		expect(typesOf(sent)).toEqual([['you'], ['mark', 'item', 'turn_ended']]);
+	});
+
+	it('items alone wait a moment and go together', async () => {
+		const { sent, recorder } = createRecorder([], 20);
+
+		recorder.read(REF, init('c1'));
+		recorder.read(REF, reply('Reading.'));
+		recorder.read(REF, reply('Still reading.'));
+		await Bun.sleep(5);
+		expect(sent).toEqual([]);
+		await Bun.sleep(40);
+		expect(typesOf(sent)).toEqual([['item', 'item']]);
+	});
+
+	it('crew refuses → the very same batch again, then what came since', async () => {
+		const { sent, recorder } = createRecorder([{ code: 1, stdout: '', stderr: 'busy' }]);
+
+		recorder.read(REF, init('c1'));
+		recorder.told(REF, { id: 'm1', text: 'One' });
+		recorder.told(REF, { id: 'm2', text: 'Two' });
+		await Bun.sleep(30);
+
+		expect(sent[1]).toEqual(sent[0] as Sent);
+		expect(sent.map((batch) => batch.events[0]?.text)).toEqual(['One', 'One', 'Two']);
+	});
+
+	it('no such workstream → nothing kept, nothing tried again', async () => {
+		const { sent, recorder } = createRecorder([{ code: 3, stdout: '', stderr: 'gone' }]);
+
+		recorder.read(REF, init('c1'));
+		recorder.told(REF, { id: 'm1', text: 'One' });
+		recorder.told(REF, { id: 'm2', text: 'Two' });
+		await Bun.sleep(20);
+
+		expect(sent).toHaveLength(1);
+	});
+
+	it('what crew answers is the reminder for the next words', async () => {
+		const { recorder } = createRecorder();
+
+		expect(recorder.reminderFor(REF)).toBe('');
+		recorder.read(REF, init('c1'));
+		recorder.told(REF, { id: 'm1', text: 'One' });
+		await recorder.flush();
+		expect(recorder.reminderFor(REF)).toContain('E1 "Phone alerts"');
+	});
+
+	it('a session that ended is told once, with words whose conversation never got a name', async () => {
+		const { sent, recorder } = createRecorder();
+
+		recorder.told(REF, { id: 'm1', text: 'One' });
+		recorder.exited(REF);
+		recorder.exited(REF);
+		await recorder.flush();
+
+		expect(typesOf(sent)).toEqual([['you', 'stopped']]);
+	});
+
+	it('Setup and plain chats are not recorded', async () => {
+		const { sent, recorder } = createRecorder();
+
+		for (const ref of ['setup', 'chat/a1']) {
+			recorder.read(ref, init('c1'));
+			recorder.told(ref, { id: 'm1', text: 'One' });
+			recorder.exited(ref);
+		}
+
+		await recorder.flush();
+		expect(sent).toEqual([]);
+	});
+});

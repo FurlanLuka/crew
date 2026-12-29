@@ -5,6 +5,7 @@ import type { HookCallback, query as sdkQuery } from '@anthropic-ai/claude-agent
 import { createLogger } from '../log.js';
 import type { PeerForkStatus, SubagentItemContent } from '../shared/protocol.js';
 import { readSpokenTag, stripSpokenTag } from '../shared/spoken-tags.js';
+import { stripWorkMarks } from '../shared/work-marks.js';
 import { getContentBlocks, summarizeResult, summarizeTool } from './tool-summary.js';
 import type { RawMessage } from './events.js';
 import { dropCheckpoints, isTopLevelAssistant, readText, runFork } from './fork.js';
@@ -327,7 +328,7 @@ export const createForkSteps = (cwd: string, onItem: (item: SubagentItemContent)
 
 		for (const block of getContentBlocks(message)) {
 			if (block.type === 'text') {
-				const raw = typeof block.text === 'string' ? block.text : '';
+				const raw = stripWorkMarks(typeof block.text === 'string' ? block.text : '');
 				// A step is what the fork does: its body, or its spoken line when that is all it wrote.
 				const text = (stripSpokenTag(raw) || readSpokenTag(raw)?.text || '').trim();
 

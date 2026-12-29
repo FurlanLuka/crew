@@ -7,6 +7,8 @@ import { createLogger } from '../log.js';
 import { createMapContext, mapMessage, type MediaHooks, type RawMessage } from './events.js';
 import { createMediaHooks, type ImageSource } from './media.js';
 import { splitAttachedNote, toPastAttachment } from './attachments.js';
+import { stripReminder } from '../changelog/reminder.js';
+import { stripBriefing } from './voice-context.js';
 import { HAND_NOTE } from '../state/tasks.js';
 import { findTranscript, readBeforeCompaction } from './transcript-tail.js';
 
@@ -74,7 +76,9 @@ export const convertHistoryToStream = ({
 
 		const parsedAt = message.timestamp ? Date.parse(message.timestamp) : Number.NaN;
 		const at = Number.isNaN(parsedAt) ? now : parsedAt;
-		const prompt = message.type === 'user' ? extractPromptText(message) : null;
+		const said = message.type === 'user' ? extractPromptText(message) : null;
+		// What crew put ahead of the words is no part of them.
+		const prompt = said === null ? null : stripReminder(stripBriefing(said));
 
 		if (prompt !== null) {
 			// Harness text is what Claude Code adds to the user's turn that the developer never typed.

@@ -26,6 +26,7 @@ describe('needsDeveloper', () => {
 		'crew chat rm abc',
 		'crew dev rm store-front web',
 		'crew tool rm lint',
+		'crew changelog rm store-front/main 3 --yes',
 		'crew task close store-front/main#3',
 		'crew server stop',
 		'crew server restart',

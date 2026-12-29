@@ -20,7 +20,7 @@ import {
 import { SETUP_ORIENTATION, createSetupWorktree } from './setup-session.js';
 import { loadRegistry, recordSession } from './registry.js';
 import { writeSecretFile } from './secrets.js';
-import { VOICE_OS_CONTEXT, appendVoiceContext, versionOf } from './voice-context.js';
+import { appendVoiceContext, chatContextFor, versionOf } from './voice-context.js';
 import { describeAttached, resolveAttachment, storeAttachment } from './attachments.js';
 import { PEER_ALLOWED_TOOLS } from './session-ask-tools.js';
 import { BUDGET_STOP_SUMMARY, FORK_UNAVAILABLE_NOTICE, buildForkCompact } from './task-run.js';
@@ -39,10 +39,10 @@ import { worktree } from '../../test/support/reduce.js';
 import { createFakeQuery, type FakeQueryParams } from '../../test/support/fake-query.js';
 import { createFakeCrew, type FakeMachine } from '../../test/support/fake-crew.js';
 import { createTaskEffects } from '../crew/task-effects.js';
-import { LOCAL_MACHINE } from '../shared/machine-ref.js';
+import { LOCAL_MACHINE, SETUP_REF } from '../shared/machine-ref.js';
 import type { TaskInfo } from '../shared/tasks.js';
 
-const BRIEFING_VERSION = versionOf(VOICE_OS_CONTEXT);
+const BRIEFING_VERSION = versionOf(chatContextFor('store-front/main'));
 
 configureLog({ quiet: true });
 
@@ -2383,11 +2383,13 @@ describe('the Crew session', () => {
 			expect(sent[0]).toContain('You are Setup');
 			expect(sent[0]?.endsWith('add signals')).toBe(true);
 			expect(sent[1]).toBe('and start it');
-			expect(briefing).toBe(versionOf(appendVoiceContext(SETUP_ORIENTATION)));
+			expect(briefing).toBe(versionOf(appendVoiceContext(SETUP_ORIENTATION, SETUP_REF)));
 		});
 
 		it('told already → its words go as said', async () => {
-			const { sent } = await resumeCrew(versionOf(appendVoiceContext(SETUP_ORIENTATION)));
+			const { sent } = await resumeCrew(
+				versionOf(appendVoiceContext(SETUP_ORIENTATION, SETUP_REF)),
+			);
 
 			expect(sent).toEqual(['add signals', 'and start it']);
 		});

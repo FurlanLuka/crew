@@ -5,6 +5,8 @@ import { convertHistoryToStream, restoreHistory, type TranscriptMessage } from '
 import { createMediaHooks } from './media.js';
 import { describeAttached } from './attachments.js';
 import { HAND_NOTE } from '../state/tasks.js';
+import { buildReminder } from '../changelog/reminder.js';
+import { buildBriefing } from './voice-context.js';
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -166,6 +168,23 @@ describe('convertHistoryToStream', () => {
 				},
 			]),
 	);
+
+	it("crew's briefing and changelog line ahead of the words → only the words", () => {
+		const reminder = buildReminder({
+			current: { n: 1, title: 'Alerts', state: 'open' },
+			earlier: [],
+			related: [],
+		});
+		const messages = [
+			createUserMessage('u8', buildBriefing(`${reminder}Fix it.`, 'Context')),
+			createUserMessage('u9', `${reminder}${HAND_NOTE}\n\nTask store-front/main#3 hands`),
+		];
+
+		expect(convertHistoryToStream({ messages, ref: 'store-front/main', now: 0 })).toMatchObject([
+			{ kind: 'user', text: 'Fix it.' },
+			{ kind: 'user', text: 'Task store-front/main#3 hands', from: 'task #3' },
+		]);
+	});
 
 	it('empty transcript → empty stream', () =>
 		expect(convertHistoryToStream({ messages: [], ref: 'r', now: 0 })).toEqual([]));

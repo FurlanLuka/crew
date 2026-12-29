@@ -52,6 +52,9 @@ const toolName = plainArgument(TASK_LIMITS.toolName);
 const taskSummary = oneLine(TASK_LIMITS.summary);
 const taskBody = stdinText(TASK_LIMITS.body);
 
+const entryNumber = z.number().int().positive();
+const entryTitle = plainArgument(200);
+
 const variant = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
 	z.strictObject({ type: z.literal(type), ...shape });
 
@@ -213,6 +216,26 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 		last: z.enum(['main', 'task']).optional(),
 	}),
 	variant('tool_rm', { id: word }),
+
+	// The changelog. key: a workstream's ref, or the name crew keeps a removed one's under.
+	variant('changelog_ls', { key: word.optional() }),
+	variant('changelog_show', { key: word, n: entryNumber }),
+	// Its own workstream, that one's project, or everything on the machine.
+	variant('changelog_search', {
+		words: plainArgument(200),
+		ref: word.optional(),
+		scope: z.enum(['workstream', 'project', 'all']),
+	}),
+	variant('changelog_add', { ref: word, title: entryTitle }),
+	variant('changelog_rename', { ref: word, n: entryNumber, title: entryTitle }),
+	variant('changelog_join', { ref: word, n: entryNumber, into: entryNumber }),
+	variant('changelog_split', { ref: word, n: entryNumber, item: entryNumber }),
+	variant('changelog_unlink', { ref: word, n: entryNumber }),
+	variant('changelog_done', { ref: word, n: entryNumber }),
+	variant('changelog_continue', { ref: word, n: entryNumber }),
+	// change: only that correction is undone, never one made since.
+	variant('changelog_undo', { ref: word, change: entryNumber }),
+	variant('changelog_rm', { ref: word, n: entryNumber, confirm }),
 ]);
 
 export type SetupCommand = z.infer<typeof SetupCommandSchema>;
@@ -345,6 +368,19 @@ export const COMMAND_TRAITS: Record<SetupCommandType, CommandTraits> = {
 	tool_add: said,
 	tool_set: said,
 	tool_rm: said,
+
+	changelog_ls: read,
+	changelog_show: read,
+	changelog_search: read,
+	changelog_add: write,
+	changelog_rename: write,
+	changelog_join: write,
+	changelog_split: write,
+	changelog_unlink: write,
+	changelog_done: write,
+	changelog_continue: write,
+	changelog_undo: said,
+	changelog_rm: said,
 };
 
 export const traitsOf = (command: SetupCommand): CommandTraits => COMMAND_TRAITS[command.type];
@@ -581,6 +617,36 @@ const baseArgv = (command: SetupCommand): string[] => {
 			];
 		case 'tool_rm':
 			return ['tool', 'rm', command.id];
+
+		case 'changelog_ls':
+			return ['changelog', 'ls', ...(command.key ? [command.key] : [])];
+		case 'changelog_show':
+			return ['changelog', 'show', command.key, `${command.n}`];
+		case 'changelog_search':
+			return [
+				'changelog',
+				'search',
+				command.words,
+				...flag('in', command.ref),
+				...when(command.scope === 'project', '--project'),
+				...when(command.scope === 'all', '--all'),
+			];
+		case 'changelog_add':
+			return ['changelog', 'add', command.ref, command.title];
+		case 'changelog_rename':
+			return ['changelog', 'rename', command.ref, `${command.n}`, command.title];
+		case 'changelog_join':
+			return ['changelog', 'join', command.ref, `${command.n}`, `${command.into}`];
+		case 'changelog_split':
+			return ['changelog', 'split', command.ref, `${command.n}`, `--from=${command.item}`];
+		case 'changelog_unlink':
+		case 'changelog_done':
+		case 'changelog_continue':
+			return ['changelog', command.type.slice('changelog_'.length), command.ref, `${command.n}`];
+		case 'changelog_undo':
+			return ['changelog', 'undo', command.ref, `--change=${command.change}`];
+		case 'changelog_rm':
+			return ['changelog', 'rm', command.ref, `${command.n}`, '--yes'];
 
 		default: {
 			const unreachable: never = command;

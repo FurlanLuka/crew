@@ -3,6 +3,7 @@
 import { query as sdkQuery, type HookCallback } from '@anthropic-ai/claude-agent-sdk';
 import { createLogger } from '../log.js';
 import { readSpokenTag } from '../shared/spoken-tags.js';
+import { stripWorkMarks } from '../shared/work-marks.js';
 import type { RawMessage } from './events.js';
 import { buildQueryOptions, type QueryLaunch } from './worker.js';
 
@@ -17,7 +18,7 @@ export const readText = (message: RawMessage): string => {
 
 	return (content as Record<string, unknown>[])
 		.filter((block) => block.type === 'text' && typeof block.text === 'string')
-		.map((block) => block.text as string)
+		.map((block) => stripWorkMarks(block.text as string))
 		.join('\n');
 };
 

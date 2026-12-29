@@ -38,6 +38,8 @@ export interface FakeQueryParams {
 	// A message containing these words gets no turn of its own: Claude Code folds it into the next
 	// message's, one result naming both.
 	foldOn?: string;
+	// What the session does in the turn a message begins: Claude Code's messages ahead of its result.
+	work?: (text: string) => unknown[];
 }
 
 interface FakeQueryCall {
@@ -75,6 +77,7 @@ export const createFakeQuery = ({
 	resumedTotal = 0,
 	budgetStopOn,
 	foldOn,
+	work,
 }: FakeQueryParams = {}) => {
 	const reloads: string[] = [];
 	let pushCommands: (next: unknown[]) => void = () => undefined;
@@ -171,6 +174,8 @@ export const createFakeQuery = ({
 
 					decisions.push(answer.behavior);
 				}
+
+				queued.push(...(work?.(message.message.content) ?? []));
 
 				if (!holdTurns) {
 					total += costUsd;

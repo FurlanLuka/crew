@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { VOICE_OS_CONTEXT } from './voice-context.js';
+import { readWorkMark } from '../shared/work-marks.js';
+import { CHANGELOG_CONTEXT, VOICE_OS_CONTEXT, chatContextFor } from './voice-context.js';
 
 describe('VOICE_OS_CONTEXT', () => {
 	it('sessions write their own spoken lines, with substance, and ask one question per call', () => {
@@ -47,5 +48,24 @@ describe('VOICE_OS_CONTEXT', () => {
 		for (const voiceOnly of ['speech-to-text', 'voice cue', 'Discord', 'by voice', 'read aloud']) {
 			expect(VOICE_OS_CONTEXT).not.toContain(voiceOnly);
 		}
+	});
+});
+
+describe('the changelog section', () => {
+	it.each([
+		['store-front/main', true],
+		['store-front/main#3', true],
+		['setup', false],
+		['chat/0a1b2c', false],
+	])('%s → told of the changelog: %s', (ref, isTold) => {
+		expect(chatContextFor(ref).includes(CHANGELOG_CONTEXT)).toBe(isTold);
+	});
+
+	it('every mark it teaches is one crew reads', () => {
+		const taught = [...CHANGELOG_CONTEXT.matchAll(/`(<work [^`]+)`/g)].map(
+			(match) => match[1] ?? '',
+		);
+
+		expect(taught.map((mark) => readWorkMark(mark)?.is)).toEqual(['same', 'new', 'back', 'aside']);
 	});
 });

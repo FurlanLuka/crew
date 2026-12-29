@@ -113,6 +113,28 @@ const SAMPLES: { [T in SetupCommandType]: Extract<SetupCommand, { type: T }> } =
 	tool_add: { type: 'tool_add', name: 'Review PR', prompt: 'Review the open PR.' },
 	tool_set: { type: 'tool_set', id: '0a1b2c', name: 'Review', prompt: 'Review it.', last: 'task' },
 	tool_rm: { type: 'tool_rm', id: '0a1b2c' },
+	changelog_ls: { type: 'changelog_ls', key: 'store-front/main' },
+	changelog_show: { type: 'changelog_show', key: 'store-front/main', n: 3 },
+	changelog_search: {
+		type: 'changelog_search',
+		words: 'phone alerts',
+		ref: 'store-front/main',
+		scope: 'project',
+	},
+	changelog_add: { type: 'changelog_add', ref: 'store-front/main', title: 'Phone alerts' },
+	changelog_rename: {
+		type: 'changelog_rename',
+		ref: 'store-front/main',
+		n: 3,
+		title: 'Phone alerts',
+	},
+	changelog_join: { type: 'changelog_join', ref: 'store-front/main', n: 5, into: 3 },
+	changelog_split: { type: 'changelog_split', ref: 'store-front/main', n: 3, item: 41 },
+	changelog_unlink: { type: 'changelog_unlink', ref: 'store-front/main', n: 3 },
+	changelog_done: { type: 'changelog_done', ref: 'store-front/main', n: 3 },
+	changelog_continue: { type: 'changelog_continue', ref: 'store-front/main', n: 3 },
+	changelog_undo: { type: 'changelog_undo', ref: 'store-front/main', change: 12 },
+	changelog_rm: { type: 'changelog_rm', ref: 'store-front/main', n: 4, confirm: true },
 };
 
 // The other shape of a variant whose flags are optional: crew's help tree must know it too.

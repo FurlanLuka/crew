@@ -14,6 +14,7 @@ import {
 import { isPeerToolName } from './session-ask-tools.js';
 import { SETUP_REF } from '../shared/machine-ref.js';
 import { formatTokens } from '../shared/context-meter.js';
+import { createMarkFilter, stripWorkMarks, type MarkFilter } from '../shared/work-marks.js';
 
 export interface RawMessage {
 	// Only the fields read here are typed, so a CLI update that adds fields never breaks the mapping.
@@ -131,6 +132,8 @@ export interface MapContext {
 	toolNames: Map<string, string>;
 	// Disk access for what a session shows; absent (tests, a bare map) nothing is shown.
 	media?: MediaHooks;
+	// The text block being streamed: a mark may be cut anywhere between two deltas.
+	marks: MarkFilter;
 }
 
 export interface MediaHooks {
@@ -148,6 +151,7 @@ export const createMapContext = (ref: string, media?: MediaHooks): MapContext =>
 	limits: { fiveHour: null, sevenDay: null, resetsAt: null },
 	subagentTasks: new Map(),
 	subagentsWithSteps: new Set(),
+	marks: createMarkFilter(),
 });
 
 interface ToolResultWithPatch {
@@ -284,6 +288,26 @@ const findToolImages = (content: unknown, mapContext: MapContext): Observation[]
 	});
 };
 
+const readStreamedText = (event: RawMessage['event'], mapContext: MapContext): string => {
+	switch (event?.type) {
+		case 'content_block_start':
+			mapContext.marks = createMarkFilter();
+
+			return '';
+
+		case 'content_block_delta':
+			return event.delta?.type === 'text_delta'
+				? mapContext.marks.push(event.delta.text ?? '')
+				: '';
+
+		case 'content_block_stop':
+			return mapContext.marks.flush();
+
+		default:
+			return '';
+	}
+};
+
 export const mapMessage = (
 	message: RawMessage,
 	mapContext: MapContext,
@@ -298,26 +322,18 @@ export const mapMessage = (
 
 	switch (message.type) {
 		case 'stream_event': {
-			const delta = message.event?.delta;
+			const text = readStreamedText(message.event, mapContext);
 
-			if (
-				message.event?.type === 'content_block_delta' &&
-				delta?.type === 'text_delta' &&
-				delta.text
-			) {
-				return [{ type: 'text_delta', ref, text: delta.text }];
-			}
-
-			return [];
+			return text ? [{ type: 'text_delta', ref, text }] : [];
 		}
 
 		case 'assistant': {
 			const observations: Observation[] = [];
 
 			for (const block of getContentBlocks(message)) {
-				if (block.type === 'text' && readString(block.text).trim()) {
-					const text = readString(block.text);
+				const text = block.type === 'text' ? stripWorkMarks(readString(block.text)) : '';
 
+				if (text.trim()) {
 					observations.push(
 						{ type: 'assistant_text', ref, text },
 						...findShownMedia(text, mapContext),
@@ -396,7 +412,7 @@ export const mapMessage = (
 					type: 'turn_ended',
 					ref,
 					costUsd: message.total_cost_usd ?? 0,
-					text: readString(message.result),
+					text: stripWorkMarks(readString(message.result)),
 					...(message.subtype === 'error_max_budget_usd' ? { isBudgetSpent: true as const } : {}),
 					...(typeof message.queued_turn_count === 'number'
 						? { queuedSends: message.queued_turn_count }
