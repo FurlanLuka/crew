@@ -187,7 +187,9 @@ A phone or tablet gets Chat through a link of its own, `<base>/phone/<key>`, mad
 revoking the phone (`crew server phones rm <id>`) cuts it off on its next request. The base is
 crew's page on your tailnet when `crew server tailscale serve` shares it there (HTTPS from anywhere,
 nothing to trust), else crew's proxy on the same network, after the phone trusts crew's
-certificate.
+certificate. A phone can turn on notifications for when a session needs you: crew's server encrypts each
+for that phone and hands it to the phone's own push service (Web Push), so nothing of crew's is reachable
+from the internet for it.
 
 ## Another machine
 
@@ -275,7 +277,7 @@ Discord is set up), `notes/<project>.md` (notes from earlier releases, read by `
 `media/` (images sessions showed, swept after 30 days), `attachments/` (files you attached, 30 days),
 `secrets/` (secrets one session copied for another, gone when it stops) and `logs/` (the log and your debug
 notes). A remote keeps its own under `~/.crew/voiceos/remote/`. The binary is `~/.crew/bin/voiceos`, and the
-voice keys are in `~/.config/crew-voiceos/` (owner-only, never in the environment: an exported
+voice keys and `push.json` (the phones' notifications) are in `~/.config/crew-voiceos/` (owner-only, never in the environment: an exported
 `ANTHROPIC_API_KEY` would switch every Claude Code session to per-token billing).
 
 ## Removal

@@ -35,6 +35,14 @@ describe('lookOfSession', () => {
 		});
 	});
 
+	it('it ended by asking → needs you, until it works again', () => {
+		const asked = summary('a/main', { needsUser: { text: 'Which cart?', at: 1 } });
+
+		expect(look(asked).state).toBe('Needs you');
+		expect(look({ ...asked, status: 'running' }).state).toBe('Working');
+		expect(look({ ...asked, status: 'stopped' }).state).toBe('Stopped');
+	});
+
 	it('its Claude stopped by itself → said, over a stale wait; an ask still comes first', () => {
 		const crashed = summary('a/main', { status: 'stopped', error: 'exit 1' });
 

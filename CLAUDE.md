@@ -425,6 +425,17 @@ until it restarts.
   installed, running, signed in and HTTPS is on, then runs `tailscale serve --bg --https=443
   http://127.0.0.1:<port>` and writes `~/.crew/voiceos/tailscale.json` `{host, url}`; `off` removes
   it. `listAllowedOrigins` is re-evaluated per check and adds `https://<host>` from it.
+  **Notifications** (`voiceos/src/push/`, `web/push/`, `/api/v1/push`): Web Push for a phone signed in with its
+  own key, turned on there only, over HTTPS. `api/needs.ts` holds the rules Home's
+  list (`web/os/needs.ts`) and the phone's (`push/push-needs.ts`) share (`push/push-needs-home.spec.ts` holds them together); the phone's leaves some out on purpose,
+  listed at its top. A need waits 5 s from when crew first listed it (60 s while any page says it is on
+  its device's screen, the `on_screen` frame), is tried for as long as it is open unless
+  the push service refuses it, and is told once a phone, over a restart too (`told` and `heard` in
+  `~/.config/crew-voiceos/push.json`, 0600, outside what a backup copies). A notification says what is
+  wanted, then what the session was at, in the session's own words (`push/push-about.ts`: its question, its last
+  `<spoken>` line, a task's summary; no model); never a permission's or a blocked call's command, anything marked
+  as code, a web address, a wanted secret's name, or a plan past its title. `isRevoked` forgets a phone only once phones.json could be read and lacks it.
+  An address may name a session that is gone or not listed yet: `use-address.ts` waits, then says why and lands on Home.
   A phone gets the same Chat, laid out by the window (`web/small-screen.ts`, below); its address never
   follows the screen, whose back is a mark on the history entry (`use-phone-history.ts`).
   `web/phone.ts` is what the page knows of the device (a phone's link, an installed app, a large screen).
@@ -539,7 +550,7 @@ until it restarts.
   and `close_now:<ref>` ("close task 4" closes with no question; a running one still asks) use it. A text param's `names: '<param>'` is a short name Haiku writes from
   that param's words (`short-name.ts`; it fails → the words, clipped): a spoken task's title, its words the body. `open_page:<server>`
   opens a dev server's page in a new tab (`open-page.ts`; blocked → a toast with a link; a localhost address only when the page itself is on localhost).
-  A stopped Claude (`crashOf`, `look.ts`) shows its reason with Restart and a Needs you row; a tool's add and edit are typed only.
+  A stopped Claude (`crashOf`, `api/needs.ts`) shows its reason with Restart and a Needs you row; a tool's add and edit are typed only.
   "Stop listening" said alone (`rules/listening.ts`) pauses the session (`view.isPaused`, `setPaused`, set by the
   relay as the words land): what is said is dropped unshown until "listen", a dictation opened by click excepted.
   The box's mic, or the start word "dictation" said alone or leading ("dictation, run the tests" opens
@@ -810,7 +821,7 @@ the runners are done; `l` opens the runner logs (`NewSetupLogsView`).
 ## Conventions
 
 - **Every feature is a command.** crew's page composes commands (it runs them and never
-  prints them); nothing is page-only, and nothing needs a tty except the launch view, `claude`
+  prints them); nothing is page-only (a phone's notifications excepted: only a tap on that phone may turn them on), and nothing needs a tty except the launch view, `claude`
   and `open` (their no-tty error names the data alternative). A read the page uses gets a
   `--json` shape pinned by a golden in `voiceos/testdata/`. A new command goes in `help.go`
   (the launch TUI's entries carry a `Notes` line naming the CLI equivalent), and `help_test` requires its usage line and output format

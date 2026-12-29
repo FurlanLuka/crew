@@ -10,6 +10,9 @@ import { startGateway, type Gateway } from '../../src/gateway/server.js';
 import { parseChats, toChatInfo } from '../../src/crew/adapter.js';
 import { createFirstRun } from '../../src/memory/first-run.js';
 import type { Os } from '../../src/os/os.js';
+import { fakeClock, tick } from '../../src/os/test-support.js';
+import { createPush } from '../../src/push/push-service.js';
+import { fakePushService } from '../../src/push/test-support.js';
 import { storeAttachment } from '../../src/sessions/attachments.js';
 import type { ApiClaudeStatus } from '../../src/api/schema.js';
 import type { WorktreeInfo } from '../../src/shared/protocol.js';
@@ -40,6 +43,10 @@ export interface PageServer {
 	latency: { worktreesMs: number };
 	// What the first run is told of Claude Code; null: it cannot be asked.
 	claude: { status: ApiClaudeStatus | null };
+	// Where the phone's notifications go instead of Apple's or Google's.
+	pushService: ReturnType<typeof fakePushService>;
+	// The notifications' own clock, moved a second at a time.
+	passForPush: (seconds: number) => Promise<void>;
 	// crew read again, as its own watch would: what was made since shows.
 	refreshWorktrees: () => Promise<void>;
 	url: (path?: string) => string;
@@ -146,6 +153,20 @@ export const startPageServer = ({
 	// crew has answered: what the store says of the first run then stands.
 	firstRun.noteListed([]);
 
+	const pushService = fakePushService();
+	const pushClock = fakeClock();
+	const push = createPush({
+		file: join(filesRoot, 'push.json'),
+		subscribe: (listener) => store.subscribe(listener),
+		readState: () => store.state,
+		// The pages say it on the real clock.
+		lastLook: (phoneId) => (os.lastOnScreen(phoneId) === null ? null : pushClock.now()),
+		hasPhone: (id) => id === 'p1',
+		isRevoked: () => false,
+		fetch: pushService.fetch,
+		clock: pushClock,
+	});
+
 	const gateway = startGateway({
 		store,
 		token: PAGE_TOKEN,
@@ -166,6 +187,7 @@ export const startPageServer = ({
 				: null,
 		hasPhone: (id) => id === 'p1',
 		os,
+		push,
 		attachFile: attachFileTo({
 			readState: () => store.state,
 			dispatch: (observation) => store.dispatch(observation),
@@ -188,11 +210,19 @@ export const startPageServer = ({
 		effects,
 		latency,
 		claude,
+		pushService,
+		passForPush: async (seconds) => {
+			for (let second = 0; second < seconds; second += 1) {
+				pushClock.advance(1000);
+				await tick();
+			}
+		},
 		refreshWorktrees,
 		url: (path = '/') => `${base}${path}`,
 		// The login redirects to /; the page then goes where it is sent.
 		loginUrl: () => `${base}/login?token=${PAGE_TOKEN}`,
 		stop: () => {
+			push.stop();
 			gateway.stop();
 			rmSync(filesRoot, { recursive: true, force: true });
 		},

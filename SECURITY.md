@@ -39,5 +39,9 @@ crew runs on your machine, but a few parts are reachable from other places or ac
   `crew` (or `crew server start`).
 - **API keys**, stored in `~/.config/crew-voiceos/*.key` (owner-only), and anything that could leak
   them.
+- **Phone notifications.** A phone signed in with its own key gives crew an address to post to. crew posts
+  only to the push services of Apple, Google, Mozilla and Microsoft, encrypted for that phone. The signing
+  keys and the phones' addresses are in `~/.config/crew-voiceos/push.json` (owner-only). A way to make crew
+  post anywhere else, to turn them on for somebody else's phone, or to read them in transit matters.
 - **Commands run on your behalf:** setup commands, env commands and dev server commands from a
   project's configuration.

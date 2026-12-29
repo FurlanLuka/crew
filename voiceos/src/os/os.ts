@@ -31,6 +31,8 @@ export interface Os {
 	hasSession: (sessionId: string, phoneId: string | null) => boolean;
 	mayConnect: (sessionId: string, owner: SessionOwner) => boolean;
 	socket: OsSocketHandler;
+	/** When a page of this phone (of anybody, with none named) last said it is on screen; null: none is */
+	lastOnScreen: (phoneId?: string) => number | null;
 	endRevoked: (hasPhone: (phoneId: string) => boolean) => void;
 	/** News would reach a tab: asked before any wording is paid for */
 	canAnnounce: () => boolean;
@@ -106,6 +108,7 @@ export const createOs = ({
 		hasSession: (sessionId, phoneId) => registry.isOwned(sessionId, phoneId),
 		mayConnect: (sessionId, owner) => registry.mayConnect(sessionId, owner),
 		socket: createSocketHandler({ registry, limiter }),
+		lastOnScreen: (phoneId) => registry.lastOnScreen(phoneId),
 		endRevoked: (hasPhone) => registry.endRevoked(hasPhone),
 		// Claude words the news; the other keys have no part in it
 		canAnnounce: () => Boolean(readKeys().anthropic) && registry.canAnnounce,

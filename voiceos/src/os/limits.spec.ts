@@ -12,6 +12,7 @@ describe('limitKindOf', () => {
 		['voice off → free: it always goes through', { type: 'voice', on: false }, null],
 		['a report → its own', { type: 'report', panes: [] } as ClientMessage, 'report'],
 		['the tab looked at → free', { type: 'seen' }, null],
+		['the page on screen, said all along → free', { type: 'on_screen', on: true }, null],
 	])('%s', (_name, message, kind) => {
 		expect(limitKindOf(message)).toBe(kind);
 	});

@@ -9,6 +9,13 @@ import type {
 	ApiStreamItem,
 	ApiTask,
 } from '../../api/schema.js';
+import {
+	crashOf,
+	isMeantToRun,
+	isOffline,
+	isTaskNeedingYou,
+	openQuestionOf,
+} from '../../api/needs.js';
 import { taskNumberOf } from '../../shared/machine-ref.js';
 import { TASK_STATUS_LABELS } from '../../shared/tasks.js';
 import { describeConfirm } from '../prompts.js';
@@ -24,10 +31,6 @@ const LOCAL_TITLE = 'This Mac';
 export const machineTitle = (machines: ApiMachine[], id: string | null): string =>
 	id === null ? LOCAL_TITLE : (machines.find((machine) => machine.id === id)?.name ?? id);
 
-// This Mac is always in reach; another machine only while connected.
-export const isOffline = (machines: ApiMachine[], id: string | null): boolean =>
-	id !== null && machines.find((machine) => machine.id === id)?.status !== 'connected';
-
 export const ASK_KIND_WORDS: Record<ApiAsk['kind'], string> = {
 	permission: 'permission',
 	question: 'question',
@@ -42,15 +45,6 @@ export interface SessionLook {
 	// "Needs you · permission", "Working", "Idle", "Inactive", "Offline".
 	state: string;
 }
-
-// Its Claude should be running: an active session, a task's, and Crew. Any other is stopped on purpose.
-export const isMeantToRun = (session: Pick<ApiSessionSummary, 'kind' | 'isActive'>): boolean =>
-	session.isActive || session.kind === 'task' || session.kind === 'setup';
-
-// Why its Claude stopped by itself, while it should be running; null when it did not.
-export const crashOf = (
-	session: Pick<ApiSessionSummary, 'kind' | 'isActive' | 'status' | 'error'>,
-): string | null => (session.status === 'stopped' && isMeantToRun(session) ? session.error : null);
 
 interface LookParams {
 	session: ApiSessionSummary;
@@ -76,7 +70,7 @@ export const lookOfSession = ({ session, denials, asks, isOffline }: LookParams)
 		return { tone: 'needs', state: 'Claude stopped' };
 	}
 
-	if (session.status === 'blocked' || session.needsUser) {
+	if (session.status === 'blocked' || openQuestionOf(session) !== null) {
 		return { tone: 'needs', state: 'Needs you' };
 	}
 
@@ -96,10 +90,6 @@ export const lookOfSession = ({ session, denials, asks, isOffline }: LookParams)
 		? { tone: 'off', state: 'Stopped' }
 		: { tone: 'good', state: 'Idle' };
 };
-
-// A task handed over is the main session's work now: it waits on no one here.
-export const isTaskNeedingYou = (task: ApiTask): boolean =>
-	!task.isClosed && !task.isHanded && task.status === 'needs_you';
 
 export const toneOfTask = (task: ApiTask): Tone => {
 	if (task.isHanded && !task.isClosed) {

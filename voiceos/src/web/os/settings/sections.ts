@@ -6,7 +6,8 @@ import type { VoiceKeyName } from '../../../shared/voice-keys.js';
 import { canDictate, canTalk } from '../../../shared/voice-keys.js';
 import { countOf } from '../../count.js';
 import type { UpdateState } from '../../crew/settings.js';
-import { isOffline, machineTitle, type Tone } from '../look.js';
+import { isOffline } from '../../../api/needs.js';
+import { machineTitle, type Tone } from '../look.js';
 
 export const SECTION_IDS = [
 	'machines',

@@ -84,9 +84,10 @@ export const createCachedJsonReader = <T>(
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 
-export const parsePhones = (raw: unknown): Phone[] => {
+// null: not crew's list at all, which says nothing about which phones were removed.
+export const parsePhones = (raw: unknown): Phone[] | null => {
 	if (!isRecord(raw) || !Array.isArray(raw.phones)) {
-		return [];
+		return null;
 	}
 
 	return raw.phones.flatMap((entry: unknown) => {
@@ -178,6 +179,8 @@ export interface CreatePhonesParams {
 export interface Phones {
 	findPhone: FindPhone;
 	hasPhone: (id: string) => boolean;
+	// Removed by the developer: false while the list cannot be read, so nothing is thrown away for that.
+	isRevoked: (id: string) => boolean;
 	recordSeen: RecordPhoneSeen;
 }
 
@@ -186,12 +189,14 @@ export const createPhones = ({
 	seenFile,
 	now = Date.now,
 }: CreatePhonesParams): Phones => {
-	const readPhones = createCachedJsonReader(phonesFile, parsePhones, []);
+	const readList = createCachedJsonReader(phonesFile, parsePhones, null);
+	const readPhones = (): Phone[] => readList() ?? [];
 	const lastRecorded = new Map<string, number>();
 
 	return {
 		findPhone: (key) => matchPhone(readPhones(), key),
 		hasPhone: (id) => readPhones().some((phone) => phone.id === id),
+		isRevoked: (id) => readList()?.every((phone) => phone.id !== id) ?? false,
 		recordSeen: (id, device) => {
 			const nowMs = now();
 

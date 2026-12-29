@@ -18,11 +18,13 @@ import {
 	type ApiCaller,
 	type CreateChatApiOptions as ChatApiOptions,
 } from '../api/http.js';
+import type { PushRoutes } from '../api/push-routes.js';
 import { deviceFromUserAgent, type FindPhone, type Phone, type RecordPhoneSeen } from './phones.js';
 import { createPhoneRoutes } from './phone-page.js';
 import { handleCrewRequest, type RunSetupCommand } from '../crew/api.js';
 import { handleAttachRequest, type AttachFile } from './attach.js';
 import type { Os } from '../os/os.js';
+import type { Push } from '../push/push-service.js';
 import type { MediaFile } from '../sessions/media.js';
 
 const log = createLogger('gateway');
@@ -53,6 +55,8 @@ export interface GatewayOptions {
 	readClaude?: ChatApiOptions['readClaude'];
 	// Chat's sessions (/api/v1/os, /ws/os/<session>). Without them those routes answer 503.
 	os?: Os;
+	// The phones' notifications (/api/v1/push). Without it those routes answer 503.
+	push?: PushRoutes & Pick<Push, 'endRevoked'>;
 	// Phones signed in with their own key (phones.json, read per request). Without it only the token works.
 	findPhone?: FindPhone;
 	hasPhone?: (id: string) => boolean;
@@ -143,6 +147,7 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		...(options.os ? { os: options.os } : {}),
 		...(options.firstRun ? { firstRun: options.firstRun } : {}),
 		...(options.readClaude ? { readClaude: options.readClaude } : {}),
+		...(options.push ? { push: options.push } : {}),
 		...(options.apiFlushMs === undefined ? {} : { flushMs: options.apiFlushMs }),
 		...(options.apiHeartbeatMs === undefined ? {} : { heartbeatMs: options.apiHeartbeatMs }),
 		...(options.apiMaxStreams === undefined ? {} : { maxStreams: options.apiMaxStreams }),
@@ -351,11 +356,12 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 
 	// A request is checked when it arrives, but a socket stays open: removing a phone must also end
 	// the connections it already has. phones.json is cached by mtime, so a sweep costs one stat.
-	const { hasPhone } = options;
+	const { hasPhone, push } = options;
 	const sweep = hasPhone
 		? setInterval(() => {
 				chatApi.endRevoked();
 				options.os?.endRevoked(hasPhone);
+				push?.endRevoked();
 			}, options.phoneSweepMs ?? PHONE_SWEEP_MS)
 		: null;
 

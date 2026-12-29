@@ -1,5 +1,6 @@
 // What Chat's address names, pure: the screen in its big card, so a link or a reload
 // lands on it. The screens themselves are workspace panes now (tools/); this is only the address.
+import { CHAT_PATH, chatSessionPath } from '../../shared/chat-path.js';
 import { SETUP_REF } from '../../shared/machine-ref.js';
 
 // What crew holds, on every machine: opened from Settings.
@@ -27,7 +28,7 @@ export type SessionScreen = Extract<Screen, { kind: 'session' }>;
 export const screenPath = (screen: Screen | null): string => {
 	// The bare address names nothing (matchScreen): a kept workspace stays where it was.
 	if (!screen || screen.kind === 'home') {
-		return '/chat';
+		return CHAT_PATH;
 	}
 
 	if (screen.kind === 'settings') {
@@ -38,16 +39,16 @@ export const screenPath = (screen: Screen | null): string => {
 		return `/chat/${screen.page}`;
 	}
 
-	return screen.kind === 'list'
-		? `/chat/${screen.list}`
-		: `/chat/session/${screen.ref
-				.split('/')
-				.map((part) => encodeURIComponent(part))
-				.join('/')}`;
+	return screen.kind === 'list' ? `/chat/${screen.list}` : chatSessionPath(screen.ref);
 };
 
 export const matchScreen = (parts: string[]): Screen | null => {
 	const [kind, ...rest] = parts;
+
+	// A notification of several sessions opens it (CHAT_HOME_PATH); the page itself writes the bare address.
+	if (kind === 'home') {
+		return HOME_SCREEN;
+	}
 
 	if (kind === 'tasks' || kind === 'sessions') {
 		return { kind: 'list', list: kind };

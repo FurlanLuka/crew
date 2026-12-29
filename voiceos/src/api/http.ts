@@ -29,6 +29,7 @@ import {
 import type { FirstRun } from '../memory/first-run.js';
 import { writePageLog } from './page-log.js';
 import { readDevLogs } from './dev-logs.js';
+import { createPushRoutes, type PushRoutes } from './push-routes.js';
 import { createEventHub, type StreamCaller, type StreamServer } from './event-stream.js';
 import {
 	planGroupCreate,
@@ -157,6 +158,8 @@ export interface CreateChatApiOptions {
 	// The page's first run; without it there is none.
 	firstRun?: Pick<FirstRun, 'isOnboarded' | 'isUnderway' | 'begin' | 'finish'>;
 	readClaude?: () => Promise<ApiClaudeStatus>;
+	// The phones' notifications; without it their routes answer 503.
+	push?: PushRoutes;
 	flushMs?: number;
 	heartbeatMs?: number;
 	maxStreams?: number;
@@ -704,6 +707,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			run: ({ params }) =>
 				apply(planDevFix(store.state, params[0] ?? '', readServerName(params[1] ?? ''))),
 		},
+		...createPushRoutes({ push: options.push, readOrigins: options.readOrigins }),
 		{ method: 'GET', pattern: ['events'], run: openStream },
 	];
 

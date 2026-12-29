@@ -2,7 +2,13 @@ import { describe, expect, it } from 'bun:test';
 import { CLOSE_CODE, type Announcement } from '../shared/os-protocol.js';
 import { MAX_WAIT_MS, type SessionLineNews } from './announcer.js';
 import { createLiveSession } from './live-session.js';
-import { SESSION_IDLE_MS, type SessionOwner, SessionRegistry, VOICE_GRACE_MS } from './registry.js';
+import {
+	LOOK_KEPT_MS,
+	SESSION_IDLE_MS,
+	type SessionOwner,
+	SessionRegistry,
+	VOICE_GRACE_MS,
+} from './registry.js';
 import {
 	fakeClock,
 	fakeJev,
@@ -100,6 +106,47 @@ describe('SessionRegistry', () => {
 		const { registry, open } = setup();
 
 		expect(registry.mayConnect(open(), caller)).toBe(allowed);
+	});
+
+	it('a page on its screen → known by its phone, until it says otherwise, leaves or falls silent', () => {
+		const { registry, clock, open, connect } = setup();
+		const id = open(PHONE);
+		const socket = connect(id);
+
+		expect(registry.lastOnScreen()).toBeNull();
+		registry.onScreen(id, true);
+
+		const at = clock.now();
+
+		expect(registry.lastOnScreen('p1')).toBe(at);
+		expect(registry.lastOnScreen()).toBe(at);
+		expect(registry.lastOnScreen('p2')).toBeNull();
+
+		clock.advance(LOOK_KEPT_MS - 1);
+		expect(registry.lastOnScreen('p1')).toBe(at);
+		clock.advance(1);
+		expect(registry.lastOnScreen('p1')).toBeNull();
+
+		registry.onScreen(id, true);
+		registry.onScreen(id, false);
+		expect(registry.lastOnScreen('p1')).toBeNull();
+
+		registry.onScreen(id, true);
+		registry.disconnect(id, socket);
+		expect(registry.lastOnScreen('p1')).toBeNull();
+	});
+
+	it('two pages of a phone, one hidden → still on its screen', () => {
+		const { registry, open, connect } = setup();
+		const shown = open(PHONE);
+		const hidden = open(PHONE);
+
+		connect(shown);
+		connect(hidden);
+		registry.onScreen(shown, true);
+		registry.onScreen(hidden, false);
+
+		expect(registry.lastOnScreen('p1')).not.toBeNull();
 	});
 
 	it('a second tab → takes over; the first is told and speaks for nobody', () => {

@@ -1,7 +1,7 @@
 // A machine came back (or the main restarted): its snapshot, turned into the inputs that bring the
 // main's picture of that machine in line. No event from the gap is replayed; the recap tells it.
 
-import { joinRef, machineOf } from '../shared/machine-ref.js';
+import { isTaskRef, joinRef, machineOf } from '../shared/machine-ref.js';
 import { isSdkAsk, type Observation, type State } from '../shared/protocol.js';
 import type { Snapshot } from './protocol.js';
 
@@ -102,9 +102,20 @@ export const planResync = (state: State, machine: string, snapshot: Snapshot): R
 	for (const ref of Object.keys(state.sessions)) {
 		const session = state.sessions[ref];
 
-		if (machineOf(ref) === machine && !seen.has(ref) && session && session.status !== 'stopped') {
-			inputs.push({ type: 'worker_exited', ref, error: LOST_NOTICE });
+		if (machineOf(ref) !== machine || seen.has(ref) || !session || session.status === 'stopped') {
+			continue;
 		}
+
+		// A task's Claude that had nothing left to do lost nothing: its next words start it again, where an
+		// active session is started here at once. With words, a question or a sub-agent waiting, it is said.
+		const isAtRest =
+			isTaskRef(ref) &&
+			session.status === 'idle' &&
+			session.queue.length === 0 &&
+			session.needsUser === null &&
+			session.subagents.length === 0;
+
+		inputs.push({ type: 'worker_exited', ref, error: isAtRest ? null : LOST_NOTICE });
 	}
 
 	const remoteAsks = snapshot.asks.map((ask) => ({

@@ -138,6 +138,9 @@ this machine only). The name defaults to `Phone`, then `Phone 2`…. `crew serve
 `<id>\t<name>\t<created>\t<device|->\t<last_seen|->` (device and last seen as crew's server wrote them to
 `phones-seen.json`; `--json` `[{id, name, created, device?, last_seen?}]`); `crew server phones rm
 <id>` stops that link at once. Hand the user the link — it is a sign-in; never paste it anywhere else.
+Notifications for when a session needs the user are turned on in the app on the phone itself (Settings →
+Phone and tablet), over Tailscale or the trusted proxy; on an iPhone the app must be on the home screen. No
+command turns them on; `crew server logs --cat=push` says what became of each.
 
 **Tailscale.** `crew server tailscale` checks installed, running, signed in, HTTPS certificates
 on for the tailnet, and whether crew serves its page there, as `<check>\t<value>` rows with a

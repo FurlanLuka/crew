@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureLog } from '../log.js';
@@ -40,14 +40,15 @@ describe('deviceFromUserAgent', () => {
 });
 
 describe('matchPhone', () => {
-	const phones = parsePhones(
-		JSON.parse(
-			phonesJson([
-				{ id: 'p1', key: 'k-one' },
-				{ id: 'p2', key: 'k-two' },
-			]),
-		),
-	);
+	const phones =
+		parsePhones(
+			JSON.parse(
+				phonesJson([
+					{ id: 'p1', key: 'k-one' },
+					{ id: 'p2', key: 'k-two' },
+				]),
+			),
+		) ?? [];
 
 	it('finds the phone whose hash matches the key', () =>
 		expect(matchPhone(phones, 'k-two')?.id).toBe('p2'));
@@ -56,7 +57,7 @@ describe('matchPhone', () => {
 		expect(matchPhone(phones, '')).toBeNull();
 	});
 	it('a malformed file reads as no phones', () => {
-		expect(parsePhones({ phones: 'x' })).toEqual([]);
+		expect(parsePhones({ phones: 'x' })).toBeNull();
 		expect(parsePhones({ phones: [{ id: 'p1' }] })).toEqual([]);
 	});
 });
@@ -80,6 +81,27 @@ describe('createPhones', () => {
 		expect(phones.findPhone('k-one')?.id).toBe('p1');
 		writeFileSync(phonesFile, JSON.stringify({ phones: [] }));
 		expect(phones.findPhone('k-one')).toBeNull();
+	});
+
+	it('removed → only once the list says so: missing, broken or no list at all says nothing', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'voiceos-phones-'));
+		const phonesFile = join(dir, 'phones.json');
+		const phones = createPhones({ phonesFile, seenFile: join(dir, 'seen.json') });
+
+		expect(phones.isRevoked('p1')).toBe(false);
+
+		for (const text of ['{half', '{}', '{"phones":"x"}']) {
+			writeFileSync(phonesFile, text);
+			expect(phones.isRevoked('p1')).toBe(false);
+			expect(phones.hasPhone('p1')).toBe(false);
+		}
+
+		writeFileSync(phonesFile, phonesJson([{ id: 'p1', key: 'k-one' }]));
+		expect(phones.isRevoked('p1')).toBe(false);
+		// Renamed over, as crew writes it.
+		writeFileSync(`${phonesFile}.new`, phonesJson([{ id: 'p2', key: 'k-two' }]));
+		renameSync(`${phonesFile}.new`, phonesFile);
+		expect(phones.isRevoked('p1')).toBe(true);
 	});
 
 	it('seen is recorded with the device, and throttled per phone', () => {

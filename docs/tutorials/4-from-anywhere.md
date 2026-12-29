@@ -91,9 +91,9 @@ Everything starts in Chat's **Settings** (the gear at the top right), under **Ph
 ### Through crew's proxy
 
 Out of the box the code leads through crew's proxy, the one set up above, so it works on the same
-network as the machine. The phone needs crew's certificate for the microphone (dictation), so press **Trust
-crew's certificate…** first and do what it says on the phone (it's the same step as
-[Trust the certificate](#trust-the-certificate)). Then make the code.
+network as the machine. The phone needs crew's certificate for the microphone (dictation) and for
+notifications, so once the code is on screen press **Trust crew's certificate…** and do what it says on
+the phone (it's the same step as [Trust the certificate](#trust-the-certificate)). Then scan the code.
 
 ### Through Tailscale
 
@@ -118,6 +118,11 @@ Scan the code with the phone's camera. The page that opens shows how to save it:
 it from the home screen and it's signed in.
 
 ![The iPhone install guide: Save crew to your home screen, tap Share in Safari, choose Add to Home Screen, and Keep using it in Safari](../images/chat/phone-install-iphone.png)
+
+Then I turn on notifications: the line on Home, or **Settings** → **Phone and tablet** → **Turn on**. The
+phone rings when a session needs me, with crew closed and the phone locked, and a tap opens that session.
+It needs a secure address: Tailscale's, or the proxy's with its certificate trusted. On an iPhone it also
+needs the app on the home screen. Away from home, a tap opens crew only through Tailscale.
 
 Each code is a key for one phone, shown once. The phones you added are listed under the card, with
 when each was last opened, and **Revoke** cuts one off at once, saved app included.

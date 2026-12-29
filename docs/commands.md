@@ -1533,7 +1533,7 @@ Stop every dev server and crew's server, and remove the crew binary. ~/.crew —
 crew uninstall [--purge] [--yes]
 ```
 
-- `--purge` — Also remove every workspace's checkouts and ~/.crew. Uncommitted work in checkouts is lost.
+- `--purge` — Also remove every workspace's checkouts, ~/.crew and the phones that get notifications. Uncommitted work in checkouts is lost; the API keys in ~/.config/crew-voiceos stay.
 - `--yes` — Skip the confirmation prompt
 
 ```bash

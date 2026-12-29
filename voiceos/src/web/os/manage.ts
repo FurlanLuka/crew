@@ -3,12 +3,11 @@
 import type { ApiSessionSummary } from '../../api/schema.js';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import { findGroupNamed, groupTitle } from './lists.js';
+import { crashOf, isOffline } from '../../api/needs.js';
 import {
 	canActivate,
-	crashOf,
 	describeKind,
 	isManaged,
-	isOffline,
 	isWorking,
 	lookOfSession,
 	machineTitle,

@@ -1,6 +1,7 @@
 // What the message box shows: its hint, whether the session's dictation is this box's, the words
 // still being heard, the send action telling it that a dictation's words went, and words said to the
 // session that did not go.
+import { readKeptDrafts } from './kept-drafts.js';
 import type { ApiSession } from '../../api/schema.js';
 import type { Capture } from '../../shared/os-protocol.js';
 import { canActivate } from './look.js';
@@ -113,7 +114,7 @@ export const onSent = (listener: SentListener): (() => void) => {
 };
 
 // Words typed per session, kept while the tab is open: going to another card and back keeps them.
-export const drafts = new Map<string, string>();
+export const drafts = new Map<string, string>(readKeptDrafts());
 
 export const withWords = (draft: string, words: string): string =>
 	draft.trim() ? `${draft.trimEnd()}\n${words}` : words;

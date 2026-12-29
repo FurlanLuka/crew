@@ -25,6 +25,8 @@ export interface Paths {
 	phonesSeenFile: string;
 	tailscaleFile: string;
 	keysDir: string;
+	// Phones' notifications: signing keys and subscriptions, kept like the API keys.
+	pushFile: string;
 }
 
 // The AI providers' keys, none of them required: dictation takes Soniox's alone, talking to Chat
@@ -49,6 +51,7 @@ export const resolvePaths = (env: Record<string, string | undefined> = process.e
 	const home = env.HOME || homedir();
 	const crewDir = env.CREW_CONFIG_DIR || join(home, '.crew');
 	const voiceDir = join(crewDir, 'voiceos');
+	const keysDir = env.VOICEOS_KEYS_DIR || join(home, '.config', 'crew-voiceos');
 
 	return {
 		home,
@@ -69,7 +72,8 @@ export const resolvePaths = (env: Record<string, string | undefined> = process.e
 		phonesFile: join(voiceDir, 'phones.json'),
 		phonesSeenFile: join(voiceDir, 'phones-seen.json'),
 		tailscaleFile: join(voiceDir, 'tailscale.json'),
-		keysDir: env.VOICEOS_KEYS_DIR || join(home, '.config', 'crew-voiceos'),
+		keysDir,
+		pushFile: join(keysDir, 'push.json'),
 	};
 };
 

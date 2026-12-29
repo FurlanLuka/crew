@@ -42,6 +42,7 @@ export const limitKindOf = (message: ClientMessage): LimitKind | null => {
 		case 'tool_result':
 		case 'position':
 		case 'seen':
+		case 'on_screen':
 		case 'listen':
 			return null;
 	}

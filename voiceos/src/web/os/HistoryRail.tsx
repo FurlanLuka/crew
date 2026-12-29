@@ -9,9 +9,9 @@ import type { ApiSession, ApiTask } from '../../api/schema.js';
 import { isTaskRef, SETUP_REF } from '../../shared/machine-ref.js';
 import { countOf } from '../count.js';
 import { groupSessions, groupTasks } from './lists.js';
+import { isOffline } from '../../api/needs.js';
 import {
 	type Tone,
-	isOffline,
 	lookOfSession,
 	machineTitle,
 	screenTitle,

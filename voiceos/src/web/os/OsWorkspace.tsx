@@ -71,6 +71,11 @@ const TurnLog = () => {
 	return null;
 };
 
+// Well inside what the server counts as gone (LOOK_KEPT_MS, os/registry.ts), so a lost beat or two is no matter.
+const ON_SCREEN_MS = 5_000;
+
+const isVisible = (): boolean => document.visibilityState === 'visible';
+
 interface OsWorkspaceProps {
 	config: ApiOsConfig;
 	// Where a fresh workspace opens: the address, else Home.
@@ -97,26 +102,41 @@ export const OsWorkspace = ({ config, start, children }: OsWorkspaceProps) => {
 
 		// News goes to the tab looked at last: coming back to this one says so.
 		const onVisible = () => {
-			const isVisible = document.visibilityState === 'visible';
+			workspace.client.setLookedAt(isVisible());
+			workspace.client.sayOnScreen(isVisible());
 
-			workspace.client.setLookedAt(isVisible);
-
-			if (isVisible) {
+			if (isVisible()) {
 				workspace.client.seen();
 			}
 		};
+
 		// A page beside another app, or restored whole, comes back with no change of visibility.
-		const onBack = () => workspace.client.setLookedAt(true);
+		const onBack = () => {
+			workspace.client.setLookedAt(true);
+			workspace.client.sayOnScreen(isVisible());
+		};
+
+		const onLeave = () => workspace.client.sayOnScreen(false);
+		// Said again and again: a phone that is locked may get no chance to say it left.
+		const beat = setInterval(() => {
+			if (isVisible()) {
+				workspace.client.sayOnScreen(true);
+			}
+		}, ON_SCREEN_MS);
 
 		document.addEventListener('visibilitychange', onVisible);
 		window.addEventListener('focus', onBack);
 		window.addEventListener('pageshow', onBack);
+		window.addEventListener('pagehide', onLeave);
 
 		// Leaving the tab turns voice off; the session stays on the server for the next visit.
 		return () => {
 			document.removeEventListener('visibilitychange', onVisible);
 			window.removeEventListener('focus', onBack);
 			window.removeEventListener('pageshow', onBack);
+			window.removeEventListener('pagehide', onLeave);
+			clearInterval(beat);
+			onLeave();
 			workspace.client.setVoice(false);
 			Reflect.deleteProperty(window, 'voiceosOs');
 		};

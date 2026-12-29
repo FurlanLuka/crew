@@ -3,7 +3,8 @@ import { useMemo } from 'react';
 import type { ApiMachine } from '../../../api/schema.js';
 import { LOCAL_MACHINE } from '../../../shared/machine-ref.js';
 import type { CrewMachine } from '../../crew/everywhere.js';
-import { isOffline, machineTitle } from '../look.js';
+import { isOffline } from '../../../api/needs.js';
+import { machineTitle } from '../look.js';
 import { useOverview } from '../os-context.js';
 
 export const toCrewMachines = (machines: ApiMachine[]): CrewMachine[] => [

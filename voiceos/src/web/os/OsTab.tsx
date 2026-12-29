@@ -13,6 +13,8 @@ import { SetupRow } from '../first-run/SetupRow.js';
 import { type FirstRun, useFirstRun } from '../first-run/use-first-run.js';
 import { useSetup } from '../first-run/use-setup.js';
 import { isPhonePath, shouldShowInstall } from '../phone.js';
+import { readWish } from '../push/notifications.js';
+import { useNotificationUpkeep } from '../push/use-notifications.js';
 import { useIsSmall } from '../small-screen.js';
 import { type ApiRequest, describeRefusal } from './adapt.js';
 import { BareBar, BareShell } from './BareShell.js';
@@ -36,12 +38,15 @@ import { OsToasts } from './OsToasts.js';
 import { OsTopBar } from './OsTopBar.js';
 import { OsWorkspace } from './OsWorkspace.js';
 import { PaneView } from './PaneView.js';
+import { screenOfPane } from './tools/screens.js';
+import { useAddress } from './use-address.js';
 import { useBack } from './use-back.js';
 import { isStandalone, readInstallDismissed } from './use-install.js';
 import { useCloseRemoved, withoutRemoved } from './use-close-removed.js';
 import { useIsLate } from './use-is-late.js';
 import { useOpenStarted } from './use-open-started.js';
 import { useOpening } from './use-opening.js';
+import { useKeptDrafts } from './use-kept-drafts.js';
 import { useOsConfig } from './use-os-config.js';
 import { OsClientContext, useOsClient, useStreamStatus } from './use-os.js';
 import { useOverviewData } from './use-overview.js';
@@ -119,6 +124,9 @@ const OsShell = ({ initial }: OsShellProps) => {
 		}
 	}, [status, refreshKeys]);
 
+	useNotificationUpkeep(read?.isPhone ?? false);
+	useKeptDrafts(read?.isPhone ?? false);
+
 	const { toasts, toast } = useToasts();
 
 	useEffect(
@@ -163,6 +171,18 @@ const OsShell = ({ initial }: OsShellProps) => {
 	}, [act, toast, isSmall, read, isOutdated, refreshKeys, firstRun.restart]);
 
 	if (status === 'unauthorized') {
+		// A phone revoked since: it has no terminal, and a notification still on it opens this.
+		// An app saved on a computer, where fingers are not the first pointer, does have one.
+		const isTouchApp = isStandalone() && matchMedia('(pointer: coarse)').matches;
+
+		if (isTouchApp || readWish() !== null) {
+			return (
+				<Card title="This phone is signed out of crew">
+					<p>On the computer, make a new code in Settings → Phone and tablet, and open it here.</p>
+				</Card>
+			);
+		}
+
 		return (
 			<Card title="Open crew from a terminal">
 				<p>
@@ -232,12 +252,24 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 	const main = centre?.panes[0];
 	const side = centre?.panes[1];
 	const setup = useSetup({ firstRun, main });
+	const isMainHome = main !== undefined && screenOfPane(main)?.kind === 'home';
+	const isMainRemoved = centre !== undefined && withoutRemoved([centre], removed).length === 0;
+	const mainId = main?.id;
+	const card = useMemo(
+		() =>
+			mainId === undefined ? null : { id: mainId, isHome: isMainHome, isRemoved: isMainRemoved },
+		[mainId, isMainHome, isMainRemoved],
+	);
 	// No rail while Crew is alone: the big card takes the width, the lists sit in the top bar.
 	const hasRail = !setup.info.isOn && hasRailEntries({ centre, parked, isSmall });
 	const isOnCrew = centre !== undefined && isCrewGroup(centre);
 	const pendingLabel = view?.pendingLabel ?? null;
 
-	useOpening({ main, address, isSettingUp: setup.info.isOn });
+	useOpening({
+		main,
+		address: useAddress(address, view ? card : undefined),
+		isSettingUp: setup.info.isOn,
+	});
 	useOpenStarted(main);
 
 	const { target, back } = useBack({ centre, main });

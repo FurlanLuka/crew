@@ -386,7 +386,30 @@ describe('planResync keeps to its machine', () => {
 
 			const { inputs } = planResync(state, 'vm1', snapshot());
 
-			expect(inputs).toEqual([expect.objectContaining({ type: 'worker_exited', ref: TASK_REF })]);
+			expect(inputs).toEqual([{ type: 'worker_exited', ref: TASK_REF, error: null }]);
+		});
+
+		it('at work, or with words, a question or a sub-agent waiting → stopped, and said', () => {
+			const state = withTask([]);
+			const task = state.sessions[TASK_REF]!;
+
+			for (const patch of [
+				{ status: 'running' as const },
+				{ queue: [{ id: 'q1', text: 'go on' }] as never },
+				{ needsUser: { text: 'Should I push it?', at: 1 } },
+				{ subagents: [{ taskId: 't1' }] as never },
+			]) {
+				const busy = {
+					...state,
+					sessions: { ...state.sessions, [TASK_REF]: { ...task, ...patch } },
+				};
+
+				expect(planResync(busy, 'vm1', snapshot()).inputs[0]).toEqual({
+					type: 'worker_exited',
+					ref: TASK_REF,
+					error: expect.any(String),
+				});
+			}
 		});
 
 		it('an aside on it, gone there → failed', () => {

@@ -5,6 +5,7 @@ import { deviceFromUserAgent, type FindPhone, type RecordPhoneSeen } from './pho
 import icon180 from './icons/icon-180.png' with { type: 'file' };
 import icon192 from './icons/icon-192.png' with { type: 'file' };
 import icon512 from './icons/icon-512.png' with { type: 'file' };
+import pushWorker from '../push/push-worker.js' with { type: 'file' };
 
 const log = createLogger('phone');
 
@@ -177,5 +178,14 @@ export const createPhoneRoutes = ({
 		'/icons/icon-180.png': serveIcon(icon180),
 		'/icons/icon-192.png': serveIcon(icon192),
 		'/icons/icon-512.png': serveIcon(icon512),
+		// Public like the icons: a browser looks for a newer one by itself. At the root, since a worker
+		// reaches only the pages below its own address.
+		'/push-worker.js': () =>
+			new Response(Bun.file(pushWorker), {
+				headers: {
+					'content-type': 'text/javascript; charset=utf-8',
+					'cache-control': 'no-cache',
+				},
+			}),
 	};
 };

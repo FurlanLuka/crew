@@ -10,6 +10,7 @@ import type {
 import { toLocalRef } from '../../shared/machine-ref.js';
 import { CREW_LABEL } from '../../shared/machines.js';
 import { describeModel } from '../models.js';
+import { isMeantToRun, isOffline } from '../../api/needs.js';
 import {
 	type Tone,
 	canActivate,
@@ -18,8 +19,6 @@ import {
 	clip,
 	describeKind,
 	isManaged,
-	isMeantToRun,
-	isOffline,
 	lookOfSession,
 	machineTitle,
 	skipNote,

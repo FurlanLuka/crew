@@ -5,6 +5,7 @@ import type { ViewPane } from '../../shared/os-protocol.js';
 import { isPhonePath } from '../phone.js';
 import { HOME_SCREEN, type Screen, screenPath } from './nav.js';
 import { addressRootRef } from './OsWorkspace.js';
+import type { OpeningAddress } from './use-address.js';
 import { openingOf } from './tools/opening.js';
 import { ROOT } from './tools/registry.js';
 import { screenOfPane } from './tools/screens.js';
@@ -13,12 +14,16 @@ import { useSessionClient, useWorkspace } from './workspace/use-workspace.js';
 
 interface UseOpeningParams {
 	main: ViewPane | undefined;
-	address: Screen | null;
+	address: OpeningAddress;
 	// The first project is being set up: Crew is what is in play.
 	isSettingUp: boolean;
 }
 
-export const useOpening = ({ main, address, isSettingUp }: UseOpeningParams): void => {
+export const useOpening = ({
+	main,
+	address: { screen: address, isWaiting },
+	isSettingUp,
+}: UseOpeningParams): void => {
 	const { connection, view } = useWorkspace();
 	const workspace = useSessionClient();
 	const roots = useRootChip();
@@ -26,7 +31,7 @@ export const useOpening = ({ main, address, isSettingUp }: UseOpeningParams): vo
 
 	// A kept workspace opens on the address when it names another screen than the one in play.
 	useEffect(() => {
-		if (hasStarted.current || connection !== 'open' || !view) {
+		if (hasStarted.current || isWaiting || connection !== 'open' || !view) {
 			return;
 		}
 
@@ -46,7 +51,7 @@ export const useOpening = ({ main, address, isSettingUp }: UseOpeningParams): vo
 		} else if (opening && inPlay) {
 			workspace.runAction(inPlay.id, inPlay.resultId, opening.actionId, { ref: opening.ref });
 		}
-	}, [connection, view, address, roots, workspace]);
+	}, [connection, view, address, isWaiting, roots, workspace]);
 
 	// Only once a card has shown, so the opening above is never raced, and once per emptying until the
 	// chip is taken.
@@ -69,6 +74,11 @@ export const useOpening = ({ main, address, isSettingUp }: UseOpeningParams): vo
 	// The address follows the big card, so a reload or a link lands on it. A phone's link does too: the
 	// saved app starts at its own address again, key and all.
 	useEffect(() => {
+		// A reload meanwhile still asks for it.
+		if (isWaiting) {
+			return;
+		}
+
 		const path = screenPath(main ? screenOfPane(main) : null);
 
 		if (
@@ -78,5 +88,5 @@ export const useOpening = ({ main, address, isSettingUp }: UseOpeningParams): vo
 			// The state stays: on a phone it holds the entry the phone's back pops.
 			history.replaceState(history.state, '', path);
 		}
-	}, [main]);
+	}, [main, isWaiting]);
 };

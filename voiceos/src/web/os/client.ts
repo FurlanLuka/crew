@@ -77,7 +77,7 @@ const readJson = async (response: Response): Promise<unknown> => {
 	}
 };
 
-const toFailure = async (response: Response): Promise<Extract<ActResult, { ok: false }>> => {
+export const toFailure = async (response: Response): Promise<Extract<ActResult, { ok: false }>> => {
 	const parsed = apiErrorSchema.safeParse(await readJson(response));
 
 	return parsed.success

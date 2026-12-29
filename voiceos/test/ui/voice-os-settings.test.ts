@@ -158,10 +158,10 @@ describe('without the voice keys', () => {
 		await waitForTitle(page, FRONT);
 		await card.getByRole('button', { name: 'Close Voice' }).click();
 
-		await page.locator('.os-voice-off').getByRole('button', { name: 'Dismiss' }).click();
+		await page.locator('.os-hint-line').getByRole('button', { name: 'Dismiss' }).click();
 		await page.reload();
 		await waitForTitle(page, FRONT);
-		expect(await page.locator('.os-voice-off').count()).toBe(0);
+		expect(await page.locator('.os-hint-line').count()).toBe(0);
 		await context.close();
 	});
 
