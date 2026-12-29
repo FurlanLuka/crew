@@ -38,6 +38,7 @@ import { OsToasts } from './OsToasts.js';
 import { OsTopBar } from './OsTopBar.js';
 import { OsWorkspace } from './OsWorkspace.js';
 import { PaneView } from './PaneView.js';
+import { screenOfPane } from './tools/screens.js';
 import { useAddress } from './use-address.js';
 import { useBack } from './use-back.js';
 import { isStandalone, readInstallDismissed } from './use-install.js';
@@ -251,13 +252,13 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 	const main = centre?.panes[0];
 	const side = centre?.panes[1];
 	const setup = useSetup({ firstRun, main });
-	const cards = useMemo(
+	const isMainHome = main !== undefined && screenOfPane(main)?.kind === 'home';
+	const isMainRemoved = centre !== undefined && withoutRemoved([centre], removed).length === 0;
+	const mainId = main?.id;
+	const card = useMemo(
 		() =>
-			view && {
-				mainId: view.groups[0]?.panes[0]?.id ?? null,
-				paneIds: view.groups.flatMap(({ panes }) => panes.map(({ id }) => id)),
-			},
-		[view],
+			mainId === undefined ? null : { id: mainId, isHome: isMainHome, isRemoved: isMainRemoved },
+		[mainId, isMainHome, isMainRemoved],
 	);
 	// No rail while Crew is alone: the big card takes the width, the lists sit in the top bar.
 	const hasRail = !setup.info.isOn && hasRailEntries({ centre, parked, isSmall });
@@ -266,7 +267,7 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 
 	useOpening({
 		main,
-		address: useAddress(address, cards),
+		address: useAddress(address, view ? card : undefined),
 		isSettingUp: setup.info.isOn,
 	});
 	useOpenStarted(main);

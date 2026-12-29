@@ -85,39 +85,41 @@ export interface OpeningAddress {
 	isWaiting: boolean;
 }
 
-interface Cards {
-	// The card in play; null: none.
-	mainId: string | null;
-	// Every card there is, parked ones too.
-	paneIds: string[];
+// The card in play.
+interface BigCard {
+	id: string;
+	// Where the page itself lands once there is no other card.
+	isHome: boolean;
+	// Its workstream is gone: the page closes it, and what comes next is nobody's choice.
+	isRemoved: boolean;
 }
 
-// The card the wait began with: undefined until one is known, null when there was none.
+// The card the wait goes on over: undefined until one is known, null when there was none.
 type Anchor = string | null | undefined;
 
-// Whether the developer opened another card since. The page moves on by itself too: a card whose
-// workstream is gone closes, and the next one, or Home, takes its place.
-export const followCards = (
+// Whether the developer went to another card since. Every change counts, except those the page makes
+// by itself. card: null for none, undefined before the workspace is there.
+export const followCard = (
 	anchor: Anchor,
-	cards: Cards | null,
+	card: BigCard | null | undefined,
 ): { anchor: Anchor; isLeft: boolean } => {
-	if (!cards) {
+	if (!card) {
+		return { anchor: card, isLeft: false };
+	}
+
+	if (card.isRemoved) {
 		return { anchor: undefined, isLeft: false };
 	}
 
-	const { mainId, paneIds } = cards;
+	const isSame = card.isHome || anchor === undefined || anchor === card.id;
 
-	if (anchor === undefined || mainId === anchor) {
-		return { anchor: mainId, isLeft: false };
-	}
-
-	const isLeft = mainId !== null && (anchor === null || paneIds.includes(anchor));
-
-	return { anchor: isLeft ? anchor : (mainId ?? undefined), isLeft };
+	return isSame ? { anchor: card.id, isLeft: false } : { anchor, isLeft: true };
 };
 
-// cards: null before the workspace is there.
-export const useAddress = (address: Screen | null, cards: Cards | null): OpeningAddress => {
+export const useAddress = (
+	address: Screen | null,
+	card: BigCard | null | undefined,
+): OpeningAddress => {
 	const overview = useOverview();
 	const { toast } = useOsActions();
 	// Settled once: a session that goes later is use-close-removed.ts's.
@@ -144,14 +146,14 @@ export const useAddress = (address: Screen | null, cards: Cards | null): Opening
 			return;
 		}
 
-		const followed = followCards(anchor.current, cards);
+		const followed = followCard(anchor.current, card);
 
 		anchor.current = followed.anchor;
 
 		if (followed.isLeft) {
 			setSettled({ kind: 'left' });
 		}
-	}, [isWaiting, cards]);
+	}, [isWaiting, card]);
 
 	useEffect(() => {
 		if (settled !== null || state.kind === 'waiting') {

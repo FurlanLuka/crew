@@ -884,7 +884,8 @@ describe('one half lost, then crew opened again', () => {
 		const { context, page, item } = await turnOnInSettings();
 
 		await page.route('**/api/v1/push', (route) => route.abort());
-		await page.reload();
+		// Settled first: a card still loading asks again by itself.
+		await page.reload({ waitUntil: 'networkidle' });
 		await item.getByRole('button', { name: 'Try again' }).waitFor();
 		await page.unroute('**/api/v1/push');
 		await item.getByRole('button', { name: 'Try again' }).click();
@@ -982,6 +983,28 @@ describe('tapped for a session that is gone', () => {
 		await bigCard(page).getByText('store-front').first().waitFor();
 		await page.waitForTimeout(500);
 		await waitForTitle(page, 'Sessions');
+		await context.close();
+	});
+
+	it('not listed yet, the card shown removed meanwhile → still opened once it is', async () => {
+		const { order, sessions } = h.server.store.state;
+		const { context, page } = await openPhone(`/chat/session/${SIGNALS}`);
+
+		await waitForTitle(page, 'signals');
+		h.server.store.dispatch({ type: 'worker_exited', ref: FRONT, error: null });
+		listWithout(FRONT);
+		await page.goto(h.server.url(`/chat/session/${FRONT}`));
+		await page.getByText(`Opening ${FRONT} once crew lists it…`).waitFor();
+		await h.server.crew.runCrew('local', { type: 'rm_workstream', ref: SIGNALS, confirm: true });
+		h.server.store.dispatch({ type: 'worker_exited', ref: SIGNALS, error: null });
+		listWithout(SIGNALS);
+		await page.getByText('so its session closed').waitFor();
+		await waitForTitle(page, 'need');
+		h.server.store.dispatch({
+			type: 'worktrees',
+			worktrees: order.flatMap((ref) => (ref === SIGNALS ? [] : (sessions[ref] ?? []))),
+		});
+		await waitForTitle(page, 'store-front');
 		await context.close();
 	});
 

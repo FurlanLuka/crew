@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { Screen } from './nav.js';
 import { summary, task } from './spec-fixtures.js';
-import { followCards, readAddress } from './use-address.js';
+import { followCard, readAddress } from './use-address.js';
 
 const REF = 'store-front/main';
 
@@ -48,26 +48,50 @@ describe('readAddress', () => {
 	});
 });
 
-describe('followCards', () => {
-	const cards = (mainId: string | null, ...paneIds: string[]) => ({ mainId, paneIds });
+describe('followCard', () => {
+	const card = (id: string, own: { isHome?: boolean; isRemoved?: boolean } = {}) => ({
+		id,
+		isHome: false,
+		isRemoved: false,
+		...own,
+	});
+	const home = card('home', { isHome: true });
 
-	it('another card opened over the first, or where there was none → left', () => {
-		expect(followCards('p1', cards('p2', 'p2', 'p1')).isLeft).toBe(true);
-		expect(followCards(null, cards('p1', 'p1')).isLeft).toBe(true);
+	// Whether the developer left, looked at after each change in turn.
+	const follow = (...cards: Parameters<typeof followCard>[1][]): boolean => {
+		let anchor: Parameters<typeof followCard>[0];
+
+		return cards.some((each) => {
+			const followed = followCard(anchor, each);
+
+			anchor = followed.anchor;
+
+			return followed.isLeft;
+		});
+	};
+
+	it('another card, however it came: opened, changed in place, gone back to → left', () => {
+		expect(follow(card('p1'), card('p2'))).toBe(true);
+		expect(follow(home, card('p1'))).toBe(true);
 	});
 
-	it('the first closed by itself → not left, nor by Home or a parked card taking its place', () => {
-		const closed = followCards('p1', cards(null));
-
-		expect(closed.isLeft).toBe(false);
-		expect(followCards(closed.anchor, cards('home', 'home')).isLeft).toBe(false);
-		expect(followCards('p1', cards('p2', 'p2'))).toEqual({ anchor: 'p2', isLeft: false });
+	it('a card opened where there was none → left', () => {
+		expect(follow(undefined, null, card('p1'))).toBe(true);
 	});
 
-	it('the workspace made anew → begins again', () => {
-		const lost = followCards('p1', null);
+	it('the same card, looked at again → not left', () => {
+		expect(follow(card('p1'), card('p1'))).toBe(false);
+	});
 
-		expect(lost).toEqual({ anchor: undefined, isLeft: false });
-		expect(followCards(lost.anchor, cards(null))).toEqual({ anchor: null, isLeft: false });
+	it('its workstream gone → not left by what takes its place; the next change is', () => {
+		const removed = card('p1', { isRemoved: true });
+
+		expect(follow(card('p1'), removed, card('p2'))).toBe(false);
+		expect(follow(card('p1'), removed, null, null, home)).toBe(false);
+		expect(follow(card('p1'), removed, card('p2'), card('p3'))).toBe(true);
+	});
+
+	it('the workspace made anew → not left, nor by the Home it opens', () => {
+		expect(follow(card('p1'), undefined, null, null, home)).toBe(false);
 	});
 });
