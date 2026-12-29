@@ -181,9 +181,10 @@ its dot, then its state in its colour and the last thing it said, or what it wai
 
 Its tasks are listed under it, so one click opens a task from anywhere. Tasks you have not started are a small
 count ("3 to start"): click it to see them. Handed-over and closed tasks are not there. **Sessions** and **All
-tasks**, at the foot, open the full lists.
+tasks**, at the foot, open the full lists. In a narrow window the sidebar makes room for a card opened beside,
+and the two buttons move to the top bar.
 
-**A color for each session.** **Color**, at the top of a session, gives it one: a few that go well with the
+**A color for each session.** The **Color** button, at the top of a session, gives it one: a few that go well with the
 page, any other with **Custom…**, or none. The sidebar row, the line beside its tasks and the top of its card
 take a faint tint of it, so you can tell sessions apart without reading. It is the same on every device.
 
@@ -218,7 +219,7 @@ an inactive one has no process, keeps its conversation, and resumes it when you 
 
 ![The Sessions list: store/main and store/wrk1 on This Mac, and store/main on Build box, each with Open](../images/chat/sessions.png)
 
-**Sessions** lists Setup, then the active ones, then the rest by machine. **Open** on a row opens the session; the row itself opens
+**Sessions** lists Setup, then the active ones; **Show all** adds the inactive ones, by machine. **Open** on a row opens the session; the row itself opens
 its details beside the list:
 
 - **Name**: rename it, or clear the name to go back to crew's. The name shows everywhere on the page,
@@ -752,10 +753,11 @@ is set up, and they post only when you ask. `crew server discord setup` sets it 
 
 It is the same page, laid out by the size of the screen. On a tablet, details open on the right as they do
 on a computer. On a phone they slide up from the bottom, logs take the whole screen, the sidebar becomes a
-strip of the active sessions above the card (without their tasks), and the phone's own back is **Back**. Make a computer's window
+strip of the active sessions above the card (without their tasks; not on Home or held sideways, where
+**Sessions** and **All tasks** are in the top bar), and the phone's own back is **Back**. Make a computer's window
 narrow and it does the same.
 
-![A session on a phone: Sessions and All tasks at the top, the stream with a diff, then the box with the model, the mode and the context under it](../images/chat/phone-session.png)
+![A session on a phone: the strip of active sessions at the top, the stream with a diff, then the box with the model, the mode and the context under it](../images/chat/phone-session.png)
 
 ![A question on a phone, its options as rows above the box](../images/chat/phone-question.png)
 

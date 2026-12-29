@@ -19,6 +19,7 @@ import {
 	stateOfTask,
 	type Tone,
 	toneOfTask,
+	isManaged,
 } from '../look.js';
 import { NEXT_SAID } from '../../first-run/steps.js';
 import type { Overview, SetupNext } from '../os-context.js';
@@ -106,9 +107,6 @@ export const toSessionPaneData = (session: ApiSession, overview: Overview): Sess
 		crash: offline ? null : crashOf(session),
 	};
 };
-
-const canManage = (session: ApiSession): boolean =>
-	session.kind === 'main' || session.kind === 'chat';
 
 export const titleOf = (data: SessionPaneData): string => data.task?.title ?? data.session.label;
 
@@ -281,25 +279,25 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			}),
 		// Set up on it, nothing said opens another session's card.
 		!data.isAlone && needsAction(),
-		canManage(session) &&
+		isManaged(session) &&
 			action('details', "Show this session's details", sessionDetails.with({ ref }), {
 				placement: 'beside',
 				suggest: false,
 				hint: 'its name and whether it is active: “session details”',
 			}),
-		canManage(session) &&
+		isManaged(session) &&
 			action('rename', 'Rename this session', renameSession.with({ ref, label }), {
 				params: { name: param.text('The new name') },
 				suggest: false,
 				hint: 'the session on screen: “rename it to billing”, “call this billing”',
 			}),
-		canManage(session) &&
+		isManaged(session) &&
 			action('color', 'Color this session', colorSession.with({ ref, label }), {
-				params: { color: param.text('The color') },
+				params: { ...SHOWN, color: param.text('The color') },
 				suggest: false,
 				hint: 'a click on the card',
 			}),
-		canManage(session) &&
+		isManaged(session) &&
 			session.isActive &&
 			action('deactivate', 'Deactivate this session', deactivateSession.with({ ref, label }), {
 				suggest: false,

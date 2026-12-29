@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { listActiveRefs } from '../shared/active.js';
 import { readMode } from '../shared/modes.js';
 import { listKept } from './gone.js';
 import type { Attachment, Input, Session, State } from '../shared/protocol.js';
@@ -72,6 +73,18 @@ describe('workstream_gone, renamed', () => {
 		expect(startsOf(effects)).toEqual([
 			expect.objectContaining({ ref: NEW, mode: 'bypassPermissions' }),
 		]);
+	});
+
+	it('→ activated first, it stays first', () => {
+		const first = run([
+			listed(REF, OTHER),
+			{ type: 'activate', ref: REF },
+			{ type: 'activate', ref: OTHER },
+		]).state;
+		const active = (...inputs: Input[]) => listActiveRefs(run(inputs, { start: first }).state);
+
+		expect(active(listed(OTHER, NEW), gone(NEW))).toEqual([NEW, OTHER]);
+		expect(active(gone(NEW), listed(OTHER, NEW))).toEqual([NEW, OTHER]);
 	});
 
 	it('→ heard of before the new one is listed, it starts once it is', () => {

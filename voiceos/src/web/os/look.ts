@@ -220,7 +220,7 @@ export const subLineOf = (session: ApiSession | null): string | null => {
 	}
 
 	if (denial) {
-		return `A call was blocked: ${oneLine(denial.summary)}`;
+		return oneLine(denial.summary);
 	}
 
 	return latestLine(session);

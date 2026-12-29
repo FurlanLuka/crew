@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, jest } from 'bun:test';
 import type { MaybeAction } from '../workspace/define-tool.js';
 import { toManageAnswer, toSessionDetails, toStartOptions } from '../manage.js';
 import type { OsClient } from '../client.js';
-import { MACHINES, summary } from '../spec-fixtures.js';
+import { MACHINES, session, summary } from '../spec-fixtures.js';
 import { isMakingPlain, onStart, releasePlain, type StartOutcome } from '../started.js';
 import { activateAndOpen, removeSession, startPlain } from './manage-mutations.js';
 import { manageActions, sessionDetailsActions, startActions } from './manage-tools.js';
+import { markShown } from './mutations.js';
+import { sessionActions, toSessionPaneData } from './session-tools.js';
 import { byId, click, fakeApi, ids, overview } from './tool-fixtures.js';
 
 const signals = summary('vm1:signals/wrk1', { label: 'signals' });
@@ -51,6 +53,32 @@ describe("a session's details", () => {
 		expect(renamed.acts).toEqual([
 			{ method: 'POST', path: '/sessions/chat%2Fnotes/name', body: { name: 'x' } },
 		]);
+	});
+});
+
+describe('colorSession', () => {
+	const color = (given: Record<string, string>) =>
+		click(byId(sessionActions(toSessionPaneData(session({}), overview())), 'color'), { given });
+
+	it('a click → that color, or none', async () => {
+		const shown = markShown('a/main');
+
+		expect((await color({ color: '#a98bff', shown })).acts).toEqual([
+			{ method: 'POST', path: '/sessions/a%2Fmain/color', body: { color: '#a98bff' } },
+		]);
+		expect((await color({ color: '', shown })).acts).toEqual([
+			{ method: 'POST', path: '/sessions/a%2Fmain/color', body: { color: null } },
+		]);
+	});
+
+	it('said aloud → refused, and told where to pick it', async () => {
+		const said = await color({ color: 'teal' });
+
+		expect(said.acts).toEqual([]);
+		expect(said.result).toMatchObject({
+			status: 'conflict',
+			speech: 'Pick a color with the Color button.',
+		});
 	});
 });
 

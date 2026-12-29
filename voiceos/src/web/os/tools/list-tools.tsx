@@ -18,14 +18,7 @@ import {
 } from '../lists.js';
 import { NeedsCard } from '../NeedsCard.js';
 import { isOffline } from '../../../api/needs.js';
-import {
-	lookOfSession,
-	machineTitle,
-	stateOfTask,
-	type Tone,
-	toneOfTask,
-	isManaged,
-} from '../look.js';
+import { lookIn, machineTitle, stateOfTask, type Tone, toneOfTask, isManaged } from '../look.js';
 import { listNeeds, type NeedRow } from '../needs.js';
 import type { Overview } from '../os-context.js';
 import { FindCard } from '../FindCard.js';
@@ -99,7 +92,7 @@ const listRows = {
 const needsCount = (data: ListPaneData): number =>
 	rowsOf(data).filter((row) => row.tone === 'needs').length;
 
-// What the sessions list hides, in words: "2 inactive hidden".
+// How many are active and how many the list hides: "5 active · 2 inactive hidden".
 const describeSessionsSubtitle = ({ sessions }: ListPaneData): string => {
 	if (!sessions) {
 		return '';
@@ -378,12 +371,7 @@ export const findSessions = (overview: Overview, name: string): FindPaneData['ma
 		ref: session.ref,
 		title: session.label,
 		sub: machineTitle(overview.machines, session.machine),
-		...lookOfSession({
-			session,
-			asks: overview.asks,
-			denials: overview.denials.filter((denial) => denial.ref === session.ref).length,
-			isOffline: isOffline(overview.machines, session.machine),
-		}),
+		...lookIn(overview, session),
 	}));
 	const tasks = (setup.length > 0 ? [] : overview.tasks)
 		.filter((task) => !task.isClosed)

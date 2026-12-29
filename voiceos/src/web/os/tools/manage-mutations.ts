@@ -2,13 +2,12 @@
 import type { MutationResult } from '../../../shared/os-protocol.js';
 import { z } from 'zod';
 import { readMachine, toLocalRef } from '../../../shared/machine-ref.js';
-import { activateRequest, type ApiRequest, describeRefusal, part, sessionPath } from '../adapt.js';
+import { activateRequest, type ApiRequest, describeRefusal, sessionPath } from '../adapt.js';
 import { MANAGE_VERBS } from '../manage.js';
 import { beginStart, holdPlain, isMakingPlain, releasePlain } from '../started.js';
 import { isOk, readCrewLine, runCrew } from '../../crew/api.js';
-import { SESSION_COLOR_PATTERN } from '../../../shared/colors.js';
 import { defineMutation } from './kit.js';
-import { outcomeOf, run } from './mutations.js';
+import { isClicked, outcomeOf, run } from './mutations.js';
 import { TOOL } from '../../../shared/os-tools.js';
 
 const ref = z.string().min(1);
@@ -41,20 +40,22 @@ export const renameSession = defineMutation({
 
 export const colorSession = defineMutation({
 	name: 'color-session',
-	// An empty color clears it.
-	fields: z.object({
-		...session,
-		color: z.string().regex(SESSION_COLOR_PATTERN).or(z.literal('')),
-	}),
-	run: async ({ fields, api }) =>
-		outcomeOf(
+	// An empty color clears it. Said aloud ("teal") it is no color the page has.
+	fields: z.object({ ...session, color: z.string(), shown: z.string().optional() }),
+	run: async ({ fields, api }) => {
+		if (!isClicked(fields.shown)) {
+			return { status: 'conflict', speech: 'Pick a color with the Color button.' };
+		}
+
+		return outcomeOf(
 			await run(api, {
 				method: 'POST',
 				path: `${sessionPath(fields.ref)}/color`,
 				body: { color: fields.color || null },
 			}),
 			fields.color ? `Colored ${fields.label}.` : `${fields.label} has no color.`,
-		),
+		);
+	},
 });
 
 export const deactivateSession = defineMutation({

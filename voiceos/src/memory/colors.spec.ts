@@ -3,11 +3,14 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureLog } from '../log.js';
+import type { Input } from '../shared/protocol.js';
 import { Store } from '../state/store.js';
 import { worktree } from '../../test/support/reduce.js';
 import { loadColors, persistColors } from './colors.js';
 
 configureLog({ quiet: true });
+
+type Machine = Extract<Input, { type: 'machines' }>['machines'][number];
 
 const REF = 'store-front/main';
 
@@ -21,9 +24,11 @@ const createFile = (content?: string): string => {
 	return file;
 };
 
-const bootStore = (): Store => {
+// Booted as app.ts does: the machines are in the state before the colors load.
+const bootStore = (machines: Machine[] = []): Store => {
 	const store = new Store();
 
+	store.dispatch({ type: 'machines', machines });
 	store.dispatch({ type: 'worktrees', worktrees: [worktree(REF), worktree('signals/main')] });
 
 	return store;
@@ -57,6 +62,19 @@ describe('persistColors', () => {
 
 		next.dispatch({ type: 'set_color', ref: REF, color: null });
 		expect(loadColors(file)).toEqual({});
+	});
+
+	it('one of another machine → kept while it is listed, gone from the file with it', () => {
+		const file = createFile('{"vm1:signals/wrk1": "#3fc6c6"}');
+		const store = bootStore([{ id: 'vm1', host: 'dev@studio-mini', name: 'studio-mini' }]);
+
+		persistColors({ store, file });
+		expect(store.state.colors).toEqual({ 'vm1:signals/wrk1': '#3fc6c6' });
+		store.dispatch({ type: 'set_color', ref: REF, color: '#a98bff' });
+		expect(loadColors(file)).toEqual({ 'vm1:signals/wrk1': '#3fc6c6', [REF]: '#a98bff' });
+
+		store.dispatch({ type: 'machines', machines: [] });
+		expect(loadColors(file)).toEqual({ [REF]: '#a98bff' });
 	});
 
 	it('one given before the file was read → both kept', () => {

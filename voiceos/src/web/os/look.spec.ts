@@ -152,7 +152,7 @@ describe('subLineOf', () => {
 		expect(subLineOf(session({ stream, asks: [permission], denials: [denial] }))).toBe(
 			'Run pnpm add @stripe/stripe-js?',
 		);
-		expect(subLineOf(session({ stream, denials: [denial] }))).toBe('A call was blocked: git push');
+		expect(subLineOf(session({ stream, denials: [denial] }))).toBe('git push');
 		expect(subLineOf(session({ stream }))).toBe('Done with the cart');
 		expect(subLineOf(null)).toBeNull();
 	});

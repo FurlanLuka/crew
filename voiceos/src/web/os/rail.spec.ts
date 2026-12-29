@@ -54,6 +54,21 @@ describe('listRail', () => {
 		expect(open(null)).toEqual([]);
 	});
 
+	it('the same name on two machines → the one away from this Mac says where it is', () => {
+		const remote = `vm1:${FRONT}`;
+		const from = world({
+			sessions: [...SESSIONS, summary(remote, { label: FRONT })],
+			active: [FRONT, remote, 'vm1:signals/wrk1'],
+		});
+
+		expect(listRail(from, null).map((row) => row.title)).toEqual([
+			'Setup',
+			FRONT,
+			`${FRONT} · studio-mini`,
+			'vm1:signals/wrk1',
+		]);
+	});
+
 	it('its state → what needs you first, then which machine is away, and Skip said', () => {
 		expect(rowOf(world({ asks: [permission] }))).toMatchObject({
 			tone: 'needs',
@@ -63,6 +78,57 @@ describe('listRail', () => {
 		expect(
 			rowOf(world({ sessions: [summary(FRONT, { mode: 'skip' })], active: [FRONT] })).state,
 		).toBe('Idle · skips permissions');
+	});
+
+	it('a running task → what its session waits on, and which machine is away, before its own state', () => {
+		const at = `${FRONT}#1`;
+		const working = task(1, { status: 'working', isRunning: true });
+
+		const look = (
+			session: Parameters<typeof summary>[1],
+			from: Parameters<typeof world>[0] = {},
+		) => {
+			const row = rowOf(
+				world({ tasks: [working], sessions: [...SESSIONS, summary(at, session)], ...from }),
+			);
+
+			return [row.tasks[0]?.tone, toChip(row).state];
+		};
+
+		expect(look({ status: 'running' })).toEqual(['running', 'Idle']);
+		expect(look({ status: 'blocked' }, { asks: [{ ...permission, ref: at }] })).toEqual([
+			'needs',
+			'A task needs you',
+		]);
+		expect(
+			look({}, { denials: [{ id: 'd1', ref: at, toolName: 'Bash', summary: 'git push', at: 2 }] }),
+		).toEqual(['needs', 'A task needs you']);
+
+		const away = 'vm1:signals/wrk1';
+		const remote = rowOf(
+			world({
+				tasks: [{ ...working, ref: `${away}#1`, workstream: away }],
+				sessions: [...SESSIONS, summary(`${away}#1`)],
+			}),
+			null,
+			away,
+		);
+
+		expect(remote.tasks[0]?.state).toBe('studio-mini is offline');
+	});
+
+	it('a handed-over task left open → its own state, whatever its session waits on', () => {
+		const at = `${FRONT}#1`;
+		const row = rowOf(
+			world({
+				tasks: [task(1, { status: 'done', isHanded: true })],
+				sessions: [...SESSIONS, summary(at)],
+				asks: [{ ...permission, ref: at }],
+			}),
+			at,
+		);
+
+		expect(row.tasks[0]?.tone).toBe('off');
 	});
 
 	it('its tasks → by number; handed over and closed left out; those to start folded', () => {

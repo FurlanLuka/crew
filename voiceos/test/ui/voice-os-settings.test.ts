@@ -67,7 +67,7 @@ describe('Settings', () => {
 		for (const [id, title, words] of [
 			['phone', 'Phone and tablet', 'New code'],
 			['voice', 'Voice', 'Keys stay on This Mac.'],
-			['say', 'What you can say', 'put signals in work'],
+			['say', 'What you can say', 'rename signals to billing'],
 			['machines', 'Machines', 'timed out'],
 			['discord', 'Discord', 'Messages go to'],
 		] as const) {

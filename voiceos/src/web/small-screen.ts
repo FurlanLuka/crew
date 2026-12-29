@@ -1,26 +1,36 @@
 // Whether Chat has room for a card beside the big one: read live, so a resized window or a turned
 // tablet follows. A phone held sideways is wide and short: still small.
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
+// Too short for a strip of sessions above a card.
+export const SHORT_SCREEN = '(max-height: 500px)';
+// Too narrow for the sidebar, a big card and one beside it.
+export const TIGHT_SCREEN = '(max-width: 1100px)';
 export const SMALL_SCREEN = '(max-width: 600px), (max-height: 500px) and (pointer: coarse)';
 
 const matches = (query: string): boolean =>
 	typeof window !== 'undefined' && window.matchMedia(query).matches;
 
-const subscribe = (listener: () => void): (() => void) => {
-	const query = window.matchMedia(SMALL_SCREEN);
+export const useMediaQuery = (query: string): boolean => {
+	const subscribe = useCallback(
+		(listener: () => void) => {
+			const list = window.matchMedia(query);
 
-	query.addEventListener('change', listener);
+			list.addEventListener('change', listener);
 
-	return () => query.removeEventListener('change', listener);
-};
+			return () => list.removeEventListener('change', listener);
+		},
+		[query],
+	);
 
-export const useIsSmall = (): boolean =>
-	useSyncExternalStore(
+	return useSyncExternalStore(
 		subscribe,
-		() => matches(SMALL_SCREEN),
+		() => matches(query),
 		() => false,
 	);
+};
+
+export const useIsSmall = (): boolean => useMediaQuery(SMALL_SCREEN);
 
 // Enter is a new line where words are typed on the screen's own keyboard.
 export const isTouchFirst = (): boolean => matches('(pointer: coarse)');

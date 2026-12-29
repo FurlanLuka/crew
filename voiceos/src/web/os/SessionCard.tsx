@@ -38,6 +38,7 @@ import {
 } from './tools/session-tools.js';
 import { useResource } from './use-os.js';
 import { ColorButton } from './ColorButton.js';
+import { markShown } from './tools/mutations.js';
 import { colorStyle } from './session-color.js';
 import { useIsDictatingHere } from './use-dictating.js';
 import { useTurnGuard } from './use-turn-guard.js';
@@ -193,7 +194,12 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 						</SideButton>
 						{agents}
 						{isManaged(session) && (
-							<ColorButton color={color} onPick={(next) => run('color', { color: next ?? '' })} />
+							<ColorButton
+								color={color}
+								onPick={(next) =>
+									run('color', { color: next ?? '', shown: markShown(session.ref) })
+								}
+							/>
 						)}
 					</div>
 				)}

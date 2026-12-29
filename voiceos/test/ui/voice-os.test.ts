@@ -106,6 +106,26 @@ describe('the tab', () => {
 	});
 });
 
+describe('the active set changes', () => {
+	useFreshServer();
+
+	it('one deactivated leaves the sidebar; activated again it comes back last', async () => {
+		const { context, page } = await open(`/chat/session/${API}`);
+		const rows = railOf(page).locator('.os-rail-title');
+		const list = () => rows.allInnerTexts();
+		const listed = ['Setup', API, 'signals/wrk1', 'admin/main', 'notes'];
+
+		await waitForTitle(page, API);
+		h.server.store.dispatch({ type: 'deactivate', ref: FRONT });
+		await railRow(page, FRONT).waitFor({ state: 'detached', timeout: 5000 });
+		expect(await list()).toEqual(listed);
+		h.server.store.dispatch({ type: 'activate', ref: FRONT });
+		await railRow(page, FRONT).waitFor({ timeout: 5000 });
+		expect(await list()).toEqual([...listed, FRONT]);
+		await context.close();
+	});
+});
+
 describe('a long sidebar', () => {
 	useFreshServer();
 
@@ -132,6 +152,16 @@ describe('a long sidebar', () => {
 
 		expect(rail && row && lists && row.y >= rail.y && row.y + row.height <= lists.y).toBe(true);
 		expect(rail && lists && lists.y + lists.height <= rail.y + rail.height + 1).toBe(true);
+
+		// Activated while it is open: its row comes at the end, after the card.
+		await page.goto(h.server.url('/chat/session/crew%2Fmain'));
+		await waitForTitle(page, 'crew/main');
+		expect(await railRow(page, 'crew/main').count()).toBe(0);
+		h.server.store.dispatch({ type: 'activate', ref: 'crew/main' });
+		await railRow(page, 'crew/main').waitFor({ timeout: 5000 });
+		const added = await railRow(page, 'crew/main').boundingBox();
+
+		expect(added && lists && added.y + added.height <= lists.y).toBe(true);
 		await context.close();
 	});
 });
@@ -233,11 +263,79 @@ describe('the big card', () => {
 			input.dispatchEvent(new Event('change', { bubbles: true }));
 		});
 		await waitUntil(() => colorOf() === '#336699');
+		await waitUntil(() => sent.length > 0);
 		expect(sent).toEqual(['{"color":"#336699"}']);
 
 		await button.click();
 		await page.getByRole('button', { name: 'No color' }).click();
 		await waitUntil(() => colorOf() === undefined);
+		await railOf(page).locator('.os-rail-session[style*="#336699"]').waitFor({
+			state: 'detached',
+			timeout: 5000,
+		});
+		expect(await session.getAttribute('style')).toBeFalsy();
+		expect(await bigCard(page).locator('.os-card-head.has-color').count()).toBe(0);
+		await context.close();
+	});
+
+	it('a color still held in the picker → sent once when the menu is left, dropped for a preset', async () => {
+		const { context, page } = await open(`/chat/session/${API}`);
+		const colorOf = () => h.server.store.state.colors[API];
+		const button = bigCard(page).getByRole('button', { name: 'Color', exact: true });
+		const sent: string[] = [];
+		const drag = (color: string) =>
+			page.getByLabel('Custom…').evaluate((input: HTMLInputElement, value) => {
+				input.value = value;
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+			}, color);
+
+		await waitForTitle(page, API);
+		page.on('request', (request) => {
+			if (request.url().endsWith('/color')) {
+				sent.push(request.postData() ?? '');
+			}
+		});
+		await button.click();
+		await drag('#336699');
+		await bigCard(page).locator('.os-head-text').click();
+		await waitUntil(() => colorOf() === '#336699');
+		await railOf(page).locator('.os-rail-session[style*="#336699"]').waitFor({ timeout: 5000 });
+
+		await button.click();
+		await drag('#111111');
+		await page.getByRole('button', { name: 'Teal' }).click();
+		await waitUntil(() => colorOf() === '#3fc6c6');
+		await railOf(page).locator('.os-rail-session[style*="#3fc6c6"]').waitFor({ timeout: 5000 });
+		await waitUntil(() => sent.length > 1);
+		expect(sent).toEqual(['{"color":"#336699"}', '{"color":"#3fc6c6"}']);
+		expect(await button.evaluate((each) => each === document.activeElement)).toBe(true);
+		await context.close();
+	});
+
+	it("a task's card → its workstream's color, with none of its own to pick", async () => {
+		const { context, page } = await open(`/chat/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		await railSession(page, FRONT).locator('.os-rail-task').first().click();
+		await waitForTitle(page, 'Checkout retry');
+		expect(await bigCard(page).locator('.os-card-head.has-color').getAttribute('style')).toContain(
+			'#a98bff',
+		);
+		expect(await bigCard(page).getByRole('button', { name: 'Color', exact: true }).count()).toBe(0);
+		await context.close();
+	});
+
+	it('on a tablet a side card takes the sidebar’s place; the lists stay in reach', async () => {
+		const { context, page } = await open(`/chat/session/${FRONT}`, { width: 1024, height: 768 });
+
+		await waitForTitle(page, FRONT);
+		await railOf(page).waitFor({ timeout: 5000 });
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
+		await railOf(page).waitFor({ state: 'detached', timeout: 5000 });
+		await page.locator('.os-top').getByRole('button', { name: 'All tasks' }).waitFor();
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
+		await page.keyboard.press('Escape');
+		await railOf(page).waitFor({ timeout: 5000 });
 		await context.close();
 	});
 

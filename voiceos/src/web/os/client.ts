@@ -65,6 +65,9 @@ interface CreateOsClientOptions {
 	createEventSource?: (url: string) => EventSource;
 	// Events arriving together are read once: a burst refetches each key once.
 	gatherMs?: number;
+	// How often a sidebar row reads a conversation that streams: each row is a read of its own, and only
+	// its last words show.
+	rowMs?: number;
 	// How long to wait before the next try at a stream the browser gave up on.
 	retryDelay?: (attempt: number) => number;
 }
@@ -105,6 +108,7 @@ export const createOsClient = ({
 	fetchImpl = (input, init) => fetch(input, init),
 	createEventSource = (url) => new EventSource(url),
 	gatherMs = 30,
+	rowMs = 1000,
 	retryDelay: delayFor = retryDelay,
 }: CreateOsClientOptions = {}): OsClient => {
 	const entries = new Map<string, Entry>();
@@ -127,6 +131,7 @@ export const createOsClient = ({
 	let retryTimer: ReturnType<typeof setTimeout> | null = null;
 	let gatherTimer: ReturnType<typeof setTimeout> | null = null;
 	let gathered: ApiEvent[] = [];
+	const rowTimers = new Map<string, ReturnType<typeof setTimeout>>();
 	let attempts = 0;
 	let isStopped = true;
 
@@ -230,6 +235,26 @@ export const createOsClient = ({
 			});
 	};
 
+	const loadRowLater = (key: ResourceKey): void => {
+		const id = keyId(key);
+
+		if (rowTimers.has(id)) {
+			return;
+		}
+
+		rowTimers.set(
+			id,
+			setTimeout(() => {
+				rowTimers.delete(id);
+
+				// Read since for something else, or off the screen: a next look reads it.
+				if (wanted.has(id) && !fresh.has(id)) {
+					load(key);
+				}
+			}, rowMs),
+		);
+	};
+
 	const flush = (): void => {
 		gatherTimer = null;
 		const events = gathered;
@@ -242,11 +267,16 @@ export const createOsClient = ({
 			touched.set(keyId(key), readCount);
 		}
 
-		for (const key of keysToRefetch(
-			events,
-			[...wanted.values()].map((each) => each.key),
-		)) {
-			load(key);
+		const shown = [...wanted.values()].map((each) => each.key);
+		const changes = events.filter((event) => event.type !== 'session_streamed');
+		const changed = new Set(keysToRefetch(changes, shown).map(keyId));
+
+		for (const key of keysToRefetch(events, shown)) {
+			if (key.kind === 'session' && key.limit !== undefined && !changed.has(keyId(key))) {
+				loadRowLater(key);
+			} else {
+				load(key);
+			}
 		}
 	};
 
@@ -331,6 +361,12 @@ export const createOsClient = ({
 			}
 
 			gathered = [];
+
+			for (const timer of rowTimers.values()) {
+				clearTimeout(timer);
+			}
+
+			rowTimers.clear();
 		},
 		readStatus: () => status,
 		readEntry: (key) => entries.get(keyId(key)),

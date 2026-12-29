@@ -84,6 +84,9 @@ describe('the phone link', () => {
 		await page.getByRole('button', { name: 'Keep using it in Safari' }).click();
 		await waitForTitle(page, HOME);
 		await waitUntil(() => pathOf(page) === '/chat');
+		// No strip there: the lists are in the top bar.
+		expect(await railOf(page).count()).toBe(0);
+		await page.locator('.os-top').getByRole('button', { name: 'All tasks' }).waitFor();
 		await shoot(page, 'Phone-home');
 
 		// Waved away once: the link opens straight into it from then on.
@@ -167,6 +170,16 @@ describe('the size of the screen', () => {
 		await page.evaluate(() => localStorage.setItem('voiceos.os.voice', 'off'));
 		await page.goto(h.server.url(`/chat/session/${FRONT}`));
 		await waitForTitle(page, FRONT);
+		// Too short for the strip: the lists are in the top bar, and the colors scroll.
+		expect(await railOf(page).count()).toBe(0);
+		await page.locator('.os-top').getByRole('button', { name: 'All tasks' }).waitFor();
+		await bigCard(page).getByRole('button', { name: 'Color', exact: true }).click();
+		const colors = await page.getByRole('region', { name: 'Color' }).boundingBox();
+		const held = await bigCard(page).boundingBox();
+
+		expect(colors && held && colors.y >= held.y).toBe(true);
+		await shoot(page, 'Phone-sideways-color');
+		await page.keyboard.press('Escape');
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
 		await page.getByRole('dialog', { name: 'Dev servers' }).waitFor({ timeout: 5000 });
 		await shoot(page, 'Phone-sideways');

@@ -173,6 +173,9 @@
 .os-swatch.is-none {
 	background: transparent;
 }
+.os-swatch.is-any {
+	background: conic-gradient(#f07fb8, #c9b18a, #3fc6c6, #a98bff, #f07fb8);
+}
 .os-color-menu {
 	position: absolute;
 	top: calc(100% + 8px);
@@ -202,38 +205,21 @@
 	cursor: pointer;
 }
 .os-color-option:hover,
-.os-color-option[aria-pressed="true"] {
+.os-color-option[aria-pressed="true"],
+.os-color-option.is-on {
 	background: var(--fill-hover);
 }
 .os-color-option:focus-within {
 	outline: 2px solid var(--focus, #7aa7ff);
 }
-/* The browser's own swatch, at the size of the others. */
+/* The browser's own control is unseen over the whole row: the swatch beside it is drawn like the others. */
 .os-color-option input[type="color"] {
-	appearance: none;
-	width: 12px;
-	height: 12px;
-	flex: none;
-	padding: 0;
-	border: 0;
-	border-radius: 4px;
-	background: transparent;
-	outline: none;
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
 	cursor: pointer;
-}
-.os-color-option input[type="color"]::-webkit-color-swatch-wrapper {
-	padding: 0;
-}
-.os-color-option input[type="color"]::-webkit-color-swatch {
-	border: 0;
-	border-radius: 4px;
-}
-
-/* A tablet: a side card takes the sidebar's room, so the big card keeps a readable width. */
-@media (max-width: 1100px) {
-	.os:not(.os-phone):not([data-side=""]) .os-rail {
-		display: none;
-	}
 }
 
 /* A phone: a strip of chips above the card, the lists at its end. */
@@ -292,13 +278,9 @@
 	bottom: 12px;
 	left: 12px;
 	width: auto;
+	max-height: calc(100% - 24px);
+	overflow-y: auto;
 }
 .os-phone .os-color-option {
 	min-height: 44px;
-}
-/* Held sideways it is too short for both the strip and the message box. */
-@media (max-height: 500px) {
-	.os-phone .os-rail {
-		display: none;
-	}
 }

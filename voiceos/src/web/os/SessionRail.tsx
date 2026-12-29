@@ -3,17 +3,14 @@
 // phone it is a strip of chips above the card, without the tasks.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ViewPane } from '../../shared/os-protocol.js';
-import { SETUP_REF } from '../../shared/machine-ref.js';
 import { ListButtons } from './ListButtons.js';
 import { subLineOf } from './look.js';
 import { useOsActions, useOverview } from './os-context.js';
 import { listRail, type RailSession, type RailTask, toChip } from './rail.js';
 import { colorStyle } from './session-color.js';
-import { ROOT } from './tools/registry.js';
 import { screenOfPane } from './tools/screens.js';
 import { openByRefActionOf } from './tools/session-tools.js';
 import { useResource } from './use-os.js';
-import { useRootChip } from './use-root-chip.js';
 import { useSessionClient } from './workspace/use-workspace.js';
 
 // A row's last words are the session's latest narration: a page this small nearly always holds it.
@@ -96,7 +93,6 @@ interface SessionRailProps {
 
 export const SessionRail = ({ main, isOffline }: SessionRailProps) => {
 	const workspace = useSessionClient();
-	const roots = useRootChip();
 	const overview = useOverview();
 	const { isSmall } = useOsActions();
 	const listRef = useRef<HTMLDivElement | null>(null);
@@ -107,22 +103,20 @@ export const SessionRail = ({ main, isOffline }: SessionRailProps) => {
 
 		return isSmall ? listed.map(toChip) : listed;
 	}, [overview, openRef, isSmall]);
+	const hasOpenRow = sessions.some(
+		(session) => session.isOpen || session.tasks.some((task) => task.isOpen),
+	);
 
-	// Opened from elsewhere (a list, a notification), its row may be out of sight.
+	// Opened from elsewhere (a list, a notification), its row may be out of sight. One just activated
+	// opens before its row is listed.
 	useEffect(() => {
 		listRef.current
 			?.querySelector('[aria-current]')
 			?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-	}, [openRef]);
+	}, [openRef, hasOpenRow]);
 
 	const open = (ref: string) => {
-		if (ref === openRef) {
-			return;
-		}
-
-		if (ref === SETUP_REF) {
-			roots.run(ROOT.crew);
-		} else if (main) {
+		if (main && ref !== openRef) {
 			workspace.runAction(main.id, main.resultId, openByRefActionOf(ref), { ref });
 		}
 	};

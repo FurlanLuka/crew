@@ -18,7 +18,7 @@ import {
 	clip,
 	describeKind,
 	isManaged,
-	lookOfSession,
+	lookIn,
 	machineTitle,
 	skipNote,
 	stateOfTask,
@@ -121,17 +121,10 @@ export interface SessionsListing {
 	isShowingAll: boolean;
 }
 
-const toSessionRow = (
-	{ machines, asks, denials }: SessionsParams,
-	session: ApiSessionSummary,
-): ListRow => {
+const toSessionRow = (params: SessionsParams, session: ApiSessionSummary): ListRow => {
+	const { machines } = params;
 	const offline = isOffline(machines, session.machine);
-	const look = lookOfSession({
-		session,
-		asks,
-		denials: denials.filter((denial) => denial.ref === session.ref).length,
-		isOffline: offline,
-	});
+	const look = lookIn(params, session);
 
 	return {
 		id: session.ref,

@@ -45,6 +45,15 @@ export const persistColors = ({ store, file }: PersistColorsParams): void => {
 			isLoaded = true;
 		}
 
+		// The reducer stays pure: a refusal is only visible as a color that did not change.
+		if (
+			input.type === 'set_color' &&
+			input.color !== null &&
+			state.colors[input.ref] !== toSessionColor(input.color)
+		) {
+			log.info('color refused', { ref: input.ref, known: Boolean(state.sessions[input.ref]) });
+		}
+
 		const json = JSON.stringify(state.colors);
 
 		if (!isLoaded || json === written) {

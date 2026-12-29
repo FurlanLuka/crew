@@ -98,7 +98,8 @@ export const markShown = (id: string): string => `${SHOWN_MARK}${id}`;
 export const isShownElse = (shown: string | undefined, bound: string): MutationResult | null =>
 	shown?.startsWith(SHOWN_MARK) && shown.slice(SHOWN_MARK.length) !== bound ? CHANGED : null;
 
-const isClicked = (shown: string | undefined): boolean => shown?.startsWith(SHOWN_MARK) === true;
+export const isClicked = (shown: string | undefined): boolean =>
+	shown?.startsWith(SHOWN_MARK) === true;
 
 // A rule kept for good, or a secret copied out, is the developer's click on the page: words heard
 // wrong must never do either. Allow once, a plan's approval and a denial can still be said aloud.

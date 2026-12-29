@@ -1033,6 +1033,12 @@ describe('reads', () => {
 		expect(listed.active).toEqual([REMOTE, CHAT, REF]);
 	});
 
+	it("an earlier release's open page asks for its groups → none, and the active ones", async () => {
+		const answer = await (await call({ booted: boot(), route: 'groups' })).json();
+
+		expect(answer).toEqual({ groups: [], active: expect.arrayContaining([REF]) });
+	});
+
 	it("a workstream's servers → its list; a task ref → 404", async () => {
 		const booted = boot();
 		const servers = devServersSchema.parse(

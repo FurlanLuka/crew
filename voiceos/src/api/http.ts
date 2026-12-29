@@ -389,6 +389,13 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 					active: listActiveRefs(store.state),
 				}),
 		},
+		// A page still open from a release that grouped sessions stops following its conversation when this
+		// read fails. Nothing here asks for it: it can go once those pages have reloaded.
+		{
+			method: 'GET',
+			pattern: ['groups'],
+			run: () => Response.json({ groups: [], active: listActiveRefs(store.state) }),
+		},
 		{
 			method: 'POST',
 			pattern: ['sessions'],

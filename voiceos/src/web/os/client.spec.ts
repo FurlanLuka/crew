@@ -42,6 +42,8 @@ interface Harness {
 	pending: number;
 }
 
+const ROW_MS = 40;
+
 const boot = (): Harness => {
 	const harness: Harness = {
 		client: null as never,
@@ -55,6 +57,7 @@ const boot = (): Harness => {
 
 	harness.client = createOsClient({
 		gatherMs: 0,
+		rowMs: ROW_MS,
 		retryDelay: () => 0,
 		fetchImpl: async (input, init) => {
 			harness.calls.push({
@@ -431,6 +434,34 @@ describe('session_streamed', () => {
 		await settled(harness);
 
 		expect(reads(harness).slice(before)).toEqual(['/api/v1/sessions/store%2Fmain']);
+	});
+
+	it("a sidebar row's page → once for a burst, after a while; a real change → at once", async () => {
+		const harness = boot();
+		const { client } = harness;
+		const ROW = { kind: 'session', ref: 'store/main', limit: 6 } as const;
+		const emit = (type: string) =>
+			harness.sources[0]!.emit(JSON.stringify({ type, ref: 'store/main' }));
+
+		client.start();
+		client.want(ROW);
+		await settled(harness);
+		const before = reads(harness).length;
+		const count = () => reads(harness).length - before;
+
+		emit('session_streamed');
+		await settled(harness);
+		emit('session_streamed');
+		await settled(harness);
+		expect(count()).toBe(0);
+		await Bun.sleep(ROW_MS);
+		await settled(harness);
+		expect(count()).toBe(1);
+
+		emit('session_changed');
+		await settled(harness);
+		expect(count()).toBe(2);
+		client.stop();
 	});
 });
 

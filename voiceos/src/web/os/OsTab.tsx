@@ -15,7 +15,7 @@ import { useSetup } from '../first-run/use-setup.js';
 import { isPhonePath, shouldShowInstall } from '../phone.js';
 import { readWish } from '../push/notifications.js';
 import { useNotificationUpkeep } from '../push/use-notifications.js';
-import { useIsSmall } from '../small-screen.js';
+import { SHORT_SCREEN, TIGHT_SCREEN, useIsSmall, useMediaQuery } from '../small-screen.js';
 import { type ApiRequest, describeRefusal } from './adapt.js';
 import { BareBar, BareShell } from './BareShell.js';
 import { type ActResult, createOsClient, type OsClient } from './client.js';
@@ -259,9 +259,15 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 			mainId === undefined ? null : { id: mainId, isHome: isMainHome, isRemoved: isMainRemoved },
 		[mainId, isMainHome, isMainRemoved],
 	);
-	// Always there but while a first project is set up, and on a phone's Home: that lists what matters
-	// itself, and needs the height. The lists sit in the top bar then.
-	const hasRail = !setup.info.isOn && !(isSmall && (isMainHome || main === undefined));
+	const isShort = useMediaQuery(SHORT_SCREEN);
+	const isTight = useMediaQuery(TIGHT_SCREEN);
+	// Always there but while a first project is set up and where there is no room: on a phone's Home, which
+	// lists what matters itself, on a phone held sideways, and beside a side card on a tablet. The lists
+	// sit in the top bar then.
+	const hasRoom = isSmall
+		? !isShort && !isMainHome && main !== undefined
+		: !(isTight && side !== undefined);
+	const hasRail = !setup.info.isOn && hasRoom;
 	const pendingLabel = view?.pendingLabel ?? null;
 
 	useOpening({

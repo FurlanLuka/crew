@@ -1,7 +1,7 @@
 // What Chat's sidebar lists, pure: Setup, then every active session in the order it was activated, each
 // with its open tasks by number. Nothing said or done moves a row, so a session is always found in the
 // same place.
-import type { ApiSessionSummary } from '../../api/schema.js';
+import type { ApiSessionSummary, ApiTask } from '../../api/schema.js';
 import { isOffline } from '../../api/needs.js';
 import { inActiveOrder } from './lists.js';
 import {
@@ -12,15 +12,12 @@ import {
 	skipNote,
 	stateOfTask,
 	toneOfTask,
-	type Tone,
 } from './look.js';
 import type { Overview } from './os-context.js';
 
-export interface RailTask {
+export interface RailTask extends SessionLook {
 	ref: string;
 	title: string;
-	tone: Tone;
-	state: string;
 	isOpen: boolean;
 	// Waits to be started: counted on its session's row until asked for.
 	isFolded: boolean;
@@ -35,15 +32,42 @@ export interface RailSession extends SessionLook {
 	tasks: RailTask[];
 }
 
-// Needs you says it first; then the machine's name says which one is away.
-const stateIn = (overview: Overview, session: ApiSessionSummary): SessionLook => {
+// What it waits on says it first; then which machine is away. Null: neither.
+const urgentLookIn = (overview: Overview, session: ApiSessionSummary): SessionLook | null => {
 	const look = lookIn(overview, session);
-	const state =
-		look.tone !== 'needs' && isOffline(overview.machines, session.machine)
-			? `${machineTitle(overview.machines, session.machine)} is offline`
-			: look.state;
 
-	return { tone: look.tone, state: [state, skipNote(session)].filter(Boolean).join(' · ') };
+	if (look.tone === 'needs') {
+		return look;
+	}
+
+	return isOffline(overview.machines, session.machine)
+		? {
+				tone: look.tone,
+				state: `${machineTitle(overview.machines, session.machine)} is offline`,
+			}
+		: null;
+};
+
+const stateIn = (overview: Overview, session: ApiSessionSummary): SessionLook => {
+	const look = urgentLookIn(overview, session) ?? lookIn(overview, session);
+
+	return { tone: look.tone, state: [look.state, skipNote(session)].filter(Boolean).join(' · ') };
+};
+
+// Its session knows what it waits on before crew's own record of the task does. One handed over or
+// closed waits on nobody here.
+const taskLookIn = (overview: Overview, task: ApiTask): SessionLook => {
+	const session =
+		task.isClosed || task.isHanded
+			? undefined
+			: overview.sessions.find((each) => each.ref === task.ref);
+
+	return (
+		(session && urgentLookIn(overview, session)) ?? {
+			tone: toneOfTask(task),
+			state: stateOfTask(task),
+		}
+	);
 };
 
 // One handed over is its main session's, one closed is history: neither is listed, unless it is open.
@@ -58,25 +82,33 @@ const tasksIn = (overview: Overview, workstream: string, openRef: string | null)
 		.map((task) => ({
 			ref: task.ref,
 			title: task.title,
-			tone: toneOfTask(task),
-			state: stateOfTask(task),
+			...taskLookIn(overview, task),
 			isOpen: task.ref === openRef,
 			isFolded: task.ref !== openRef && canStartTask(task),
 		}));
 
+// Two machines can hold a workstream of the same name: the row away from this Mac says where it is.
+const titleIn = (overview: Overview, listed: ApiSessionSummary[], session: ApiSessionSummary) =>
+	session.machine !== null && listed.filter((each) => each.label === session.label).length > 1
+		? `${session.label} · ${machineTitle(overview.machines, session.machine)}`
+		: session.label;
+
 // openRef: the session or task that is the big card.
-export const listRail = (overview: Overview, openRef: string | null): RailSession[] =>
-	[
+export const listRail = (overview: Overview, openRef: string | null): RailSession[] => {
+	const listed = [
 		...overview.sessions.filter((session) => session.kind === 'setup'),
 		...inActiveOrder(overview.sessions, overview.active),
-	].map((session) => ({
+	];
+
+	return listed.map((session) => ({
 		ref: session.ref,
-		title: session.label,
+		title: titleIn(overview, listed, session),
 		color: session.color,
 		...stateIn(overview, session),
 		isOpen: session.ref === openRef,
 		tasks: tasksIn(overview, session.ref, openRef),
 	}));
+};
 
 // A phone's chip stands for its tasks too: it is lit for an open one, and says when one needs you.
 export const toChip = (session: RailSession): RailSession => ({

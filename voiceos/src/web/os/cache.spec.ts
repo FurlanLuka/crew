@@ -124,7 +124,7 @@ describe('pathOf', () => {
 		expect(pathOf({ kind: 'session', ref: 'a/main', limit: 4 })).toBe('/sessions/a%2Fmain?limit=4');
 	});
 
-	it("a rail entry's small page is its own key, refetched by its session's events", () => {
+	it("a sidebar row's small page is its own key, refetched by its session's events", () => {
 		const entry: ResourceKey = { kind: 'session', ref: 'store-front/main', limit: 4 };
 
 		expect(keyId(entry)).toBe('session:store-front/main:4');

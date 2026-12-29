@@ -7,12 +7,13 @@ import { colorStyle } from './session-color.js';
 
 interface CustomColorProps {
 	color: string | null;
+	isOn: boolean;
 	onPick: (color: string) => void;
 }
 
 const FIRST_CUSTOM = '#7f8fa6';
 
-const CustomColor = ({ color, onPick }: CustomColorProps) => {
+const CustomColor = ({ color, isOn, onPick }: CustomColorProps) => {
 	const inputRef = useRef<HTMLInputElement | null>(null);
 	const pickNow = useRef(onPick);
 
@@ -46,8 +47,12 @@ const CustomColor = ({ color, onPick }: CustomColorProps) => {
 	}, []);
 
 	return (
-		<label className="os-color-option">
+		<label className={`os-color-option ${isOn ? 'is-on' : ''}`}>
 			<input ref={inputRef} type="color" defaultValue={color ?? FIRST_CUSTOM} />
+			<span
+				className={`os-swatch ${isOn ? '' : 'is-any'}`}
+				style={colorStyle(isOn ? color : null)}
+			/>
 			Custom…
 		</label>
 	);
@@ -62,12 +67,28 @@ interface ColorButtonProps {
 export const ColorButton = ({ color, onPick }: ColorButtonProps) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const wrapRef = useRef<HTMLDivElement | null>(null);
-	const close = useCallback(() => setIsOpen(false), []);
+	const buttonRef = useRef<HTMLButtonElement | null>(null);
+	const isPicked = useRef(false);
+	const isCustom = color !== null && COLOR_PRESETS.every((preset) => preset.color !== color);
+	// What had the keyboard goes with the menu: the button takes it back.
+	const close = useCallback(() => {
+		if (wrapRef.current?.contains(document.activeElement)) {
+			buttonRef.current?.focus();
+		}
+
+		setIsOpen(false);
+	}, []);
 
 	useDismiss(isOpen, wrapRef, close);
 
+	// One pick a menu: a color still held in the browser's picker never lands over the one clicked.
 	const pick = (next: string | null) => {
-		setIsOpen(false);
+		if (isPicked.current) {
+			return;
+		}
+
+		isPicked.current = true;
+		close();
 
 		if (next !== color) {
 			onPick(next);
@@ -77,11 +98,15 @@ export const ColorButton = ({ color, onPick }: ColorButtonProps) => {
 	return (
 		<div className="os-color" ref={wrapRef}>
 			<button
+				ref={buttonRef}
 				type="button"
 				className="os-pane-btn"
 				aria-expanded={isOpen}
 				title="Its color in the sidebar"
-				onClick={() => setIsOpen(!isOpen)}
+				onClick={() => {
+					isPicked.current = false;
+					setIsOpen(!isOpen);
+				}}
 			>
 				<span className="os-swatch" style={colorStyle(color)} />
 				Color
@@ -100,7 +125,7 @@ export const ColorButton = ({ color, onPick }: ColorButtonProps) => {
 							{preset.name}
 						</button>
 					))}
-					<CustomColor color={color} onPick={pick} />
+					<CustomColor color={color} isOn={isCustom} onPick={pick} />
 					<button
 						type="button"
 						className="os-color-option"
