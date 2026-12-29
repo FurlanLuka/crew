@@ -10,6 +10,7 @@ import { endRun, keepPort, onEnd, readPort } from './hot-reload.js';
 import { watchKeys } from './key-watcher.js';
 import { CrewAdapter, spawnRunner, startDetached } from './crew/adapter.js';
 import { createSetupRunner } from './crew/api.js';
+import { toCrewArgv } from './crew/commands.js';
 import { listAllowedOrigins } from './gateway/auth.js';
 import { startGateway } from './gateway/server.js';
 import { createPhones, createTailscaleHostReader } from './gateway/phones.js';
@@ -40,6 +41,7 @@ import { connectMachines, readMachineStatuses } from './remote/cockpit-machines.
 import { createAnnouncer } from './announce/announce.js';
 import { startAnnounceFeed } from './os/announce-feed.js';
 import { createOs } from './os/os.js';
+import { createChangelog } from './changelog/changelog.js';
 import { createPush } from './push/push-service.js';
 
 const WORKTREE_POLL_MS = 10_000;
@@ -92,7 +94,15 @@ if (sweptAttachments > 0) {
 // Set once the machines are connected: a secret read here may be for an asker on another machine.
 let deliverSecret: ((copy: SecretCopy) => void) | null = null;
 
+// What the sessions do, told to crew for the changelog, and its entries summed up.
+const changelog = createChangelog({
+	voiceDir: paths.voiceDir,
+	home: paths.home,
+	findClaude: readClaudeBin,
+});
+
 const manager = new SessionManager({
+	changelog: changelog.recorder,
 	findClaude: readClaudeBin,
 	mediaDir,
 	attachmentsDir,
@@ -109,6 +119,8 @@ const manager = new SessionManager({
 });
 
 onEnd(() => manager.stopAll());
+// The last words of each session, before nothing is left to hand them over.
+onEnd(() => changelog.stop());
 
 // A key saved while crew's server runs (Settings, crew server keys set) is used from the next request.
 const keys = watchKeys({ paths });
@@ -318,6 +330,11 @@ gateway = startGateway({
 		// The page reads what is missing right after a save: the watcher would notice a moment too late.
 		if (machine === LOCAL_MACHINE && command.type === 'keys_set') {
 			keys.reload();
+		}
+
+		// A correction made on the page: the sessions are told of the entries as they are now.
+		if (machine === LOCAL_MACHINE) {
+			changelog.noteRan(toCrewArgv(command));
 		}
 
 		return ran;

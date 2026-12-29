@@ -38,9 +38,11 @@ func Dir() string { return filepath.Join(config.ConfigDir, "backups") }
 
 // skippedDirs are folders under ~/.crew that are not state: checkouts and
 // clones (huge, and kept in git), the trash, build outputs, logs and media.
+// A changelog is history: put back from a copy it would lose what was done
+// since, and one the developer deleted would live on in here.
 var skippedDirs = map[string]bool{
 	"projects": true, "trash": true, "bin": true, "backups": true,
-	"dev-push": true, "dev-push-staged": true,
+	"dev-push": true, "dev-push-staged": true, "changelog": true,
 }
 
 // skippedNames are folders skipped wherever they appear.

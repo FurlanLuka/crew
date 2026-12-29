@@ -19,6 +19,7 @@ import type {
 	CrewWire,
 	CrewWorkstream,
 } from '../../src/web/crew/types.js';
+import { createFakeChangelog, type FakeChangelogs, seedChangelogs } from './fake-changelog.js';
 
 const TESTDATA = join(import.meta.dir, '..', '..', 'testdata');
 
@@ -134,6 +135,7 @@ export interface FakeMachine {
 	// Each workstream's tasks, by its ref here: what task add, set, start, stop, close and ls see —
 	// the report delivery, a claim by its run, and the open-session mark a close is refused under.
 	tasks: Record<string, TaskInfo[]>;
+	changelogs: FakeChangelogs;
 }
 
 interface MachineFailure {
@@ -204,6 +206,7 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 			chats: [],
 			installSteps: {},
 			tasks: {},
+			changelogs: {},
 			worktreesDir: '/w',
 			backups: [],
 		};
@@ -254,6 +257,7 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 		chats: readGolden<FakeChat[]>('ls-chats.json'),
 		installSteps: {},
 		tasks: {},
+		changelogs: seedChangelogs(readGolden('changelog-ls.json'), readGolden('changelog-show.json')),
 		worktreesDir: '/w',
 		backups: readGolden<CrewBackup[]>('ls-backups.json'),
 	};
@@ -456,6 +460,16 @@ export const createFakeCrew = ({
 	const refusedCommands = new Map<string, string>();
 	const failing = new Map<string, MachineFailure>();
 	const answers = new Map<string, unknown>();
+	const changelogs = new WeakMap<FakeMachine, ReturnType<typeof createFakeChangelog>>();
+
+	const changelogOf = (machine: FakeMachine): ReturnType<typeof createFakeChangelog> => {
+		const held = changelogs.get(machine) ?? createFakeChangelog(machine.changelogs);
+
+		changelogs.set(machine, held);
+
+		return held;
+	};
+
 	// Each claim's run id: r1, r2, …
 	let runs = 0;
 
@@ -1268,6 +1282,29 @@ export const createFakeCrew = ({
 
 				return json(task);
 			}
+			case 'changelog_ls':
+			case 'changelog_show':
+			case 'changelog_search':
+			case 'changelog_add':
+			case 'changelog_rename':
+			case 'changelog_join':
+			case 'changelog_split':
+			case 'changelog_unlink':
+			case 'changelog_done':
+			case 'changelog_continue':
+			case 'changelog_undo':
+			case 'changelog_rm':
+			case 'changelog_backfill':
+			case 'changelog_backfill_stop': {
+				const answer = changelogOf(machine)(command);
+
+				return 'refuse' in answer
+					? refuse(answer.refuse)
+					: 'json' in answer
+						? json(answer.json)
+						: ok(answer.line);
+			}
+
 			// No TS reader: the page shows crew's own words.
 			case 'fix':
 			// The rest of tasks and tools are the server's own: its tests stub crew for them.

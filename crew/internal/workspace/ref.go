@@ -82,7 +82,7 @@ const VoiceSlug = "os"
 var reservedNames = map[string]bool{
 	"status": true, "logs": true,
 	"project": true, "workspace": true, "worktree": true, "binding": true, "override": true,
-	"workstream": true, "repo": true, "task": true, "tool": true,
+	"workstream": true, "repo": true, "task": true, "tool": true, "changelog": true,
 }
 
 // Slug is the flat form used for route files, log directories, tmux sessions

@@ -32,6 +32,7 @@ import { TOOL } from '../../shared/os-tools.js';
 import {
 	type SessionPaneData,
 	hasServers,
+	hasChangelog,
 	hasWorkstreamCards,
 	titleOf,
 	toSessionPaneData,
@@ -189,6 +190,11 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 						<SideButton tool={TOOL.workstreamTasks} actionId="tasks">
 							Tasks <span className="c-dim">{data.openTasks.length}</span>
 						</SideButton>
+						{hasChangelog(data) && (
+							<SideButton tool={TOOL.changelog} actionId="changelog">
+								Changelog
+							</SideButton>
+						)}
 						<SideButton tool={TOOL.tools} actionId="tools">
 							Tools
 						</SideButton>

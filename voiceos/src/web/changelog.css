@@ -1,0 +1,330 @@
+/* The changelog beside a main session: its list, an entry, and joining two. */
+.cl-search {
+	flex: none;
+	width: 100%;
+	min-height: 44px;
+	padding: 8px 14px;
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	border-radius: 12px;
+	background: #0b0c0e;
+	color: var(--label);
+	font: 13px var(--sys);
+}
+/* Under 16px iOS zooms the page in on a field. */
+.os-phone .cl-search {
+	font-size: 16px;
+}
+.cl-h {
+	margin: 0;
+	padding: 6px 8px 0;
+	color: var(--label-2);
+	font-size: 12.5px;
+	font-weight: 500;
+}
+.cl-paused {
+	margin: 0;
+	padding: 10px 14px;
+	border-radius: 12px;
+	background: var(--amber-fill);
+	color: var(--amber);
+	font-size: 12.5px;
+}
+.cl-reading {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 8px 8px 8px 14px;
+	border-radius: 12px;
+	background: var(--elev-2);
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+}
+.cl-earlier {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 4px 10px;
+	color: var(--label-2);
+	font-size: 12.5px;
+}
+.cl-card {
+	display: flex;
+	flex: none;
+	align-items: flex-start;
+	gap: 11px;
+	width: 100%;
+	padding: 12px 14px;
+	border: 0;
+	border-radius: 14px;
+	background: var(--elev-2);
+	color: inherit;
+	font: inherit;
+	text-align: left;
+}
+button.cl-card:hover:not(:disabled) {
+	background: var(--elev-3);
+}
+button.cl-card:disabled {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--hair);
+}
+.cl-card > .dot {
+	margin-top: 6px;
+}
+.cl-card.is-left {
+	align-items: center;
+	border: 1px dashed rgba(255, 255, 255, 0.2);
+	background: none;
+}
+.cl-card.is-link {
+	background: none;
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+.cl-press {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+}
+.cl-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.cl-text b {
+	font-size: 14px;
+	font-weight: 600;
+}
+.cl-text small {
+	color: var(--label-2);
+	font-size: 12px;
+}
+.cl-clamp {
+	display: -webkit-box;
+	overflow: hidden;
+	color: rgba(235, 240, 245, 0.74);
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+}
+.cl-clamp em {
+	color: var(--label);
+	font-style: normal;
+	font-weight: 500;
+}
+.cl-latest {
+	color: var(--label);
+	font-size: 12.5px;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+.cl-done {
+	display: grid;
+	grid-template-columns: 52px minmax(0, 1fr);
+	gap: 10px;
+	width: 100%;
+	padding: 11px 8px;
+	border: 0;
+	border-bottom: 1px solid var(--sep);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+}
+.cl-done:hover,
+.cl-step-head:hover:not(:disabled) {
+	background: rgba(255, 255, 255, 0.03);
+}
+.cl-day {
+	padding-top: 1px;
+	color: var(--label-2);
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+}
+.cl-entry {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	padding: 4px 2px 8px;
+}
+.cl-entry .cl-h {
+	padding-bottom: 6px;
+}
+.cl-summary {
+	margin: 0;
+	padding: 0 8px;
+	font-size: 14.5px;
+	line-height: 1.55;
+	overflow-wrap: anywhere;
+}
+.cl-summary + small {
+	display: block;
+	padding: 6px 8px 0;
+}
+.cl-stack {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.cl-stack .cl-h {
+	padding-bottom: 0;
+}
+.cl-steps,
+.cl-messages {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.cl-step {
+	border-top: 1px solid var(--sep);
+}
+.cl-step-head {
+	display: grid;
+	grid-template-columns: 66px minmax(0, 1fr) auto;
+	gap: 10px;
+	width: 100%;
+	padding: 10px 8px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 13.5px;
+	text-align: left;
+}
+.cl-kind {
+	font-size: 13px;
+	font-weight: 600;
+}
+.cl-source {
+	margin: 0 8px 12px 84px;
+	padding: 10px 12px;
+	border-radius: 12px;
+	background: var(--elev-2);
+	overflow-wrap: anywhere;
+}
+.cl-source small,
+.cl-messages small {
+	color: var(--label-2);
+	font-size: 12px;
+}
+.cl-source p,
+.cl-messages p {
+	margin: 2px 0 0;
+	white-space: pre-wrap;
+}
+.cl-source .os-btns {
+	gap: 0;
+	margin: 6px 0 -4px -12px;
+}
+.cl-toggle {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	width: 100%;
+	min-height: 44px;
+	padding: 8px 14px;
+	border: 0;
+	border-radius: 14px;
+	background: var(--elev-2);
+	color: inherit;
+	font: inherit;
+	font-weight: 500;
+}
+/* Its button ends where the rows' own “Show” does. */
+.cl-fold {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+}
+.cl-fold .cl-h span {
+	padding-left: 8px;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.75;
+}
+.cl-fold .btn {
+	margin-right: -4px;
+}
+.cl-left-btns {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 4px;
+}
+.cl-messages {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 14px 8px 0;
+	overflow-wrap: anywhere;
+}
+.cl-messages li {
+	padding-left: 14px;
+	color: rgba(235, 240, 245, 0.74);
+}
+.cl-messages li.is-yours {
+	padding-left: 0;
+	color: var(--label);
+	font-weight: 500;
+}
+.cl-targets {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.cl-target {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 52px;
+	padding: 9px 14px;
+	border: 1px solid var(--hair);
+	border-radius: 14px;
+	cursor: pointer;
+}
+.cl-target:has(input:checked) {
+	border-color: rgba(255, 255, 255, 0.4);
+	background: var(--elev-2);
+}
+.cl-target:has(input:focus-visible) {
+	outline: 2px solid var(--focus);
+}
+.cl-join-foot {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 12px;
+}
+.cl-join-foot p {
+	margin: 0;
+	color: var(--label-2);
+}
+.cl-scopes {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.cl-scopes .os-tab[aria-pressed="true"] {
+	background: var(--fill);
+	color: #fff;
+}
+/* Where “Open in the conversation” landed. */
+.stream-item.is-marked {
+	border-radius: 8px;
+	background: var(--amber-fill);
+	box-shadow: 0 0 0 6px var(--amber-fill);
+}

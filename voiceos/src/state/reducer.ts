@@ -72,7 +72,15 @@ export type AskResult =
 export type Effect =
 	// isIdle: a task started with no words to send: its claim waits for the first words.
 	| { type: 'worker_start'; ref: string; mode: SdkMode; isIdle?: true }
-	| { type: 'worker_send'; ref: string; text: string; note?: string; attachments?: Attachment[] }
+	// isInfo: the server's own words (a hand-over, an allowed retry), not the developer's.
+	| {
+			type: 'worker_send';
+			ref: string;
+			text: string;
+			note?: string;
+			attachments?: Attachment[];
+			isInfo?: true;
+	  }
 	// One piece of an attached file for a session on another machine, ahead of its worker_send: the
 	// link's outbox keeps them in order and resends them, the remote reassembles the file.
 	| {

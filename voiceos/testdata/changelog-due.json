@@ -1,0 +1,165 @@
+{
+  "write_ups": [
+    {
+      "ref": "store-front/main",
+      "n": 1,
+      "rev": 1,
+      "started": "2026-12-01T09:30:00Z",
+      "title": "Phone alerts for asks",
+      "summary": "",
+      "state": "open",
+      "outcome": "",
+      "steps": [],
+      "items": [
+        {
+          "seq": 1,
+          "at": "2026-12-01T09:30:00Z",
+          "kind": "you",
+          "text": "Send me an alert on the phone when a session asks something",
+          "session": "main",
+          "conversation": "c0de-1",
+          "message": "m1"
+        },
+        {
+          "seq": 2,
+          "at": "2026-12-01T09:30:20Z",
+          "kind": "said",
+          "text": "I'll add alerts for questions first.",
+          "session": "main",
+          "conversation": "c0de-1",
+          "message": "a1"
+        },
+        {
+          "seq": 3,
+          "at": "2026-12-01T09:41:00Z",
+          "kind": "commit",
+          "text": "Alerts for asks",
+          "session": "main",
+          "conversation": "c0de-1",
+          "message": "a2"
+        },
+        {
+          "seq": 4,
+          "at": "2026-12-01T09:42:00Z",
+          "kind": "merged",
+          "text": "#121 Alerts for asks",
+          "session": "main",
+          "conversation": "c0de-1",
+          "message": "a3"
+        }
+      ],
+      "closing": true,
+      "others": [
+        {
+          "n": 2,
+          "title": "Retry button",
+          "summary": "",
+          "state": "open",
+          "outcome": "",
+          "started": "2026-12-01T10:00:00Z"
+        },
+        {
+          "n": 3,
+          "title": "Settings page",
+          "summary": "",
+          "state": "open",
+          "outcome": "",
+          "started": "2026-12-01T10:05:00Z"
+        }
+      ]
+    },
+    {
+      "ref": "store-front/main",
+      "n": 2,
+      "rev": 1,
+      "started": "2026-12-01T10:00:00Z",
+      "title": "Retry button",
+      "summary": "",
+      "state": "open",
+      "outcome": "",
+      "steps": [],
+      "items": [
+        {
+          "seq": 5,
+          "at": "2026-12-01T10:00:00Z",
+          "kind": "you",
+          "text": "The retry button does nothing",
+          "session": "1",
+          "conversation": "c0de-2",
+          "message": "m2"
+        },
+        {
+          "seq": 6,
+          "at": "2026-12-01T10:00:30Z",
+          "kind": "said",
+          "text": "The click was swallowed by the card behind it.",
+          "session": "1",
+          "conversation": "c0de-2",
+          "message": "b1"
+        }
+      ],
+      "closing": false,
+      "others": [
+        {
+          "n": 3,
+          "title": "Settings page",
+          "summary": "",
+          "state": "open",
+          "outcome": "",
+          "started": "2026-12-01T10:05:00Z"
+        },
+        {
+          "n": 1,
+          "title": "Phone alerts for asks",
+          "summary": "",
+          "state": "open",
+          "outcome": "",
+          "started": "2026-12-01T09:30:00Z"
+        }
+      ]
+    },
+    {
+      "ref": "store-front/main",
+      "n": 3,
+      "rev": 1,
+      "started": "2026-12-01T10:05:00Z",
+      "title": "Settings page",
+      "summary": "",
+      "state": "open",
+      "outcome": "",
+      "steps": [],
+      "items": [
+        {
+          "seq": 7,
+          "at": "2026-12-01T10:05:00Z",
+          "kind": "you",
+          "text": "Now the settings page",
+          "session": "main",
+          "conversation": "c0de-1",
+          "message": "m3"
+        }
+      ],
+      "closing": false,
+      "others": [
+        {
+          "n": 2,
+          "title": "Retry button",
+          "summary": "",
+          "state": "open",
+          "outcome": "",
+          "started": "2026-12-01T10:00:00Z"
+        },
+        {
+          "n": 1,
+          "title": "Phone alerts for asks",
+          "summary": "",
+          "state": "open",
+          "outcome": "",
+          "started": "2026-12-01T09:30:00Z"
+        }
+      ]
+    }
+  ],
+  "past": [],
+  "unreadable": []
+}

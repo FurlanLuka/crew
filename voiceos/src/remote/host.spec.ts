@@ -24,9 +24,11 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3
 const createHost = ({
 	listWorktrees = async () => [worktree('store/main')],
 	onListed = () => undefined,
+	onRan = () => undefined,
 }: {
 	listWorktrees?: () => Promise<WorktreeInfo[]>;
 	onListed?: (worktrees: WorktreeInfo[]) => void;
+	onRan?: (args: string[]) => void;
 } = {}) => {
 	const clock = { now: 1_000 };
 	const restored: (string | undefined)[] = [];
@@ -49,6 +51,7 @@ const createHost = ({
 		},
 		listWorktrees,
 		onListed,
+		onRan,
 		// Echoes what it was asked: the argv, and what came on stdin after a '<'.
 		runCrew: async (args, options) => ({
 			code: 0,
@@ -283,13 +286,17 @@ describe('RemoteHost', () => {
 	});
 
 	it('crew calls → dev commands answered; anything else refused', async () => {
-		const { host } = createHost();
+		const ran: string[][] = [];
+		const { host } = createHost({ onRan: (args) => ran.push(args) });
 		const main = connect(host);
 
 		main.say(hello());
 		main.say({ type: 'call', id: 1, method: 'crew', args: ['dev', 'status', '--json'] });
 		main.say({ type: 'call', id: 2, method: 'crew', args: ['rm', 'workspace', 'store'] });
 		await tick();
+
+		// What ran is told, for the changelog; what was refused did not
+		expect(ran).toEqual([['dev', 'status', '--json']]);
 
 		expect(main.received).toContainEqual({
 			type: 'result',

@@ -153,7 +153,8 @@ labels, task titles, branches) goes to all three, to match your words to what is
 whose session wrote no line of its own goes to Anthropic to become news. Leave the Jev and Anthropic keys
 unset and none of that happens.
 
-The keys are kept on your machine, readable only by you, and so are your notes and the log. Nothing
+The keys are kept on your machine, readable only by you, and so are your notes, the log and the changelog, which
+keeps your messages to sessions until you delete it. Claude Sonnet sums it up on your Claude login. Nothing
 keeps recordings of your voice.
 
 ## Learn more

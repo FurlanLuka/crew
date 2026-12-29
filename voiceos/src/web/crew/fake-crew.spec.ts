@@ -38,6 +38,16 @@ const BUILT: [string, SetupCommand, number?][] = [
 	['migrate.json', { type: 'migrate', confirm: true }],
 	['ls-workstreams.json', { type: 'ls_workstreams' }],
 	['rm-workstream-dry-run.json', { type: 'rm_workstream_dry_run', ref: 'store-front/wrk1' }],
+	['changelog-ls.json', { type: 'changelog_ls', key: 'store-front/main' }],
+	['changelog-show.json', { type: 'changelog_show', key: 'store-front/main', n: 1 }],
+	[
+		'changelog-search.json',
+		{ type: 'changelog_search', ref: 'store-front/main', words: 'phone', scope: 'project' },
+	],
+	[
+		'changelog-changed.json',
+		{ type: 'changelog_rename', ref: 'store-front/main', n: 2, title: 'Retry button fixed' },
+	],
 	['ls-backups.json', { type: 'ls_backups' }],
 	['backup.json', { type: 'backup' }],
 	['restore-dry-run.json', { type: 'restore_dry_run', backup: '20261201-093000-7.0.6' }],

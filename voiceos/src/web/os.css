@@ -758,6 +758,17 @@
 	padding: 14px 14px 16px;
 	font-size: 13px;
 }
+/* One row in a side card: its title has room, and the ✕ stays where it is. */
+.os-side .os-card-head {
+	flex-wrap: nowrap;
+}
+.os-side .os-head-text {
+	min-width: 0;
+}
+.os-side-action {
+	display: flex;
+	flex: none;
+}
 .os-side-foot {
 	display: flex;
 	align-items: center;

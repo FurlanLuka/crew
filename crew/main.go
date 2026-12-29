@@ -208,6 +208,10 @@ func main() {
 		cmdTool()
 		return
 
+	case "changelog":
+		cmdChangelog()
+		return
+
 	case "backup":
 		cmdBackup()
 		return

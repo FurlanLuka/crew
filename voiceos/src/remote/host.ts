@@ -181,6 +181,8 @@ export interface RemoteHostOptions {
 	// that workstream's.
 	restoreHistory: (dispatch: (observation: Observation) => void, under?: string) => Promise<void>;
 	onBusyChanged?: (isBusy: boolean) => void;
+	// The main had crew run this here (a command's argv).
+	onRan?: (args: string[]) => void;
 	now?: () => number;
 	// Tests shorten it.
 	queryTimeoutMs?: number;
@@ -564,6 +566,8 @@ export class RemoteHost {
 			if (this.attached === attachment) {
 				this.send(attachment, { type: 'result', id: message.id, ok: true, value });
 			}
+
+			this.options.onRan?.(planned.args);
 
 			// A task or tool changed here: the main sees it now, not at the next poll.
 			if (isTaskCommand(planned.label)) {

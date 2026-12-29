@@ -1,0 +1,20 @@
+{
+  "ref": "store-front/main",
+  "started": false,
+  "conversations": [
+    {
+      "conversation": "c0de-0",
+      "session": "main",
+      "from": "2026-11-20T08:00:00Z",
+      "to": "2026-11-20T10:00:00Z",
+      "bytes": 2048
+    },
+    {
+      "conversation": "c0de-1",
+      "session": "main",
+      "from": "2026-11-30T08:00:00Z",
+      "to": "2026-12-01T09:42:00Z",
+      "bytes": 2048
+    }
+  ]
+}

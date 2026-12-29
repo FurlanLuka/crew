@@ -323,6 +323,7 @@ func AddWorkstream(ref Ref, spec WorkstreamSpec, opts CheckoutOptions) error {
 		if err != nil {
 			return err
 		}
+		clearChangelogName(ref)
 		return addFolderRecord(ref.Workspace, Worktree{Name: ref.Worktree, Dir: dir, Title: spec.Title, Created: time.Now().UTC().Format(time.RFC3339)})
 	}
 	members, overrides, err := workstreamMembers(ref, spec)
@@ -387,6 +388,7 @@ func jobsFor(names []string, opts CheckoutOptions) []ProjectJob {
 // runner's smoke already sees the overrides.
 func addWorktreeRecord(wsName, name string, members []WorkspaceProject, overrides map[string]string) (Ref, error) {
 	ref := Ref{Workspace: wsName, Worktree: name}
+	clearChangelogName(ref)
 	err := Update(wsName, func(ws *Workspace) error {
 		if err := WorktreeAddRefusal(*ws, name); err != nil {
 			return err
@@ -394,7 +396,7 @@ func addWorktreeRecord(wsName, name string, members []WorkspaceProject, override
 		if err := os.MkdirAll(WorktreeDir(ref), 0o755); err != nil {
 			return err
 		}
-		ws.Worktrees = append(ws.Worktrees, Worktree{Name: name, Projects: members, Overrides: overrides})
+		ws.Worktrees = append(ws.Worktrees, Worktree{Name: name, Projects: members, Overrides: overrides, Created: time.Now().UTC().Format(time.RFC3339)})
 		return nil
 	})
 	return ref, err
@@ -483,7 +485,11 @@ func RemoveWorktree(wsName, name string) error {
 	// The disk work above can take a minute on a large checkout, and another
 	// removal may have saved the workspace meanwhile. Drop this entry from
 	// the file as it is now, not from the snapshot taken before.
-	return dropWorktreeRecord(wsName, name)
+	if err := dropWorktreeRecord(wsName, name); err != nil {
+		return err
+	}
+	archiveChangelogs(ref)
+	return nil
 }
 
 func dropWorktreeRecord(wsName, name string) error {

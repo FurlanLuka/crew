@@ -90,6 +90,7 @@ const asksInCrew = (args: string[]): boolean => {
 			return noun === 'empty';
 		case 'task':
 			return noun === 'close';
+		case 'changelog':
 		case 'chat':
 		case 'dev':
 		case 'tool':

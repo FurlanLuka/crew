@@ -1,3 +1,4 @@
+import { ChangelogRecorder } from '../changelog/recorder.js';
 import { describe, expect, it } from 'bun:test';
 import {
 	existsSync,
@@ -20,7 +21,7 @@ import {
 import { SETUP_ORIENTATION, createSetupWorktree } from './setup-session.js';
 import { loadRegistry, recordSession } from './registry.js';
 import { writeSecretFile } from './secrets.js';
-import { VOICE_OS_CONTEXT, appendVoiceContext, versionOf } from './voice-context.js';
+import { appendVoiceContext, chatContextFor, versionOf } from './voice-context.js';
 import { describeAttached, resolveAttachment, storeAttachment } from './attachments.js';
 import { PEER_ALLOWED_TOOLS } from './session-ask-tools.js';
 import { BUDGET_STOP_SUMMARY, FORK_UNAVAILABLE_NOTICE, buildForkCompact } from './task-run.js';
@@ -39,10 +40,10 @@ import { worktree } from '../../test/support/reduce.js';
 import { createFakeQuery, type FakeQueryParams } from '../../test/support/fake-query.js';
 import { createFakeCrew, type FakeMachine } from '../../test/support/fake-crew.js';
 import { createTaskEffects } from '../crew/task-effects.js';
-import { LOCAL_MACHINE } from '../shared/machine-ref.js';
+import { LOCAL_MACHINE, SETUP_REF } from '../shared/machine-ref.js';
 import type { TaskInfo } from '../shared/tasks.js';
 
-const BRIEFING_VERSION = versionOf(VOICE_OS_CONTEXT);
+const BRIEFING_VERSION = versionOf(chatContextFor('store-front/main'));
 
 configureLog({ quiet: true });
 
@@ -87,6 +88,13 @@ const createHarness = () => {
 };
 
 const waitTick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+// For what takes several ticks: a busy machine needs longer than one wait gives
+const waitUntil = async (isDone: () => boolean): Promise<void> => {
+	for (let tries = 0; tries < 100 && !isDone(); tries++) {
+		await waitTick();
+	}
+};
 
 describe('SessionManager', () => {
 	it("every session is told it is driven by crew's server, after crew's orientation", async () => {
@@ -1422,6 +1430,7 @@ describe('a task session', () => {
 		forkMain?: boolean;
 		// The main session's conversation, as this machine's registry has it.
 		mainSession?: string;
+		changelog?: ChangelogRecorder;
 	}
 
 	const createTaskHarness = ({
@@ -1433,6 +1442,7 @@ describe('a task session', () => {
 		forkMain = false,
 		mainSession,
 		costUsd = 0.4,
+		changelog,
 		...query
 	}: TaskHarnessParams = {}) => {
 		const listed = { ...claimed, ...(forkMain ? { fork_main: true } : {}) };
@@ -1532,6 +1542,7 @@ describe('a task session', () => {
 			runCrew,
 			ownerPid: 4242,
 			releaseRetryMs: [0, 0],
+			...(changelog ? { changelog } : {}),
 			spawnHook: async (args, { stdin, env }) => {
 				hookCalls.push({ args, stdin, env });
 
@@ -1746,9 +1757,9 @@ describe('a task session', () => {
 		});
 
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
-		await waitTick();
+		await waitUntil(() => harness.fake.started.length > 0);
 		harness.store.dispatch({ type: 'task_stop', ref: TASK });
-		await waitTick();
+		await waitUntil(() => harness.released.length > 0);
 
 		// Three tries (two retries), all refused: the claim is left, and said released anyway.
 		expect(harness.crewCalls.filter(isStop)).toHaveLength(3);
@@ -1758,7 +1769,7 @@ describe('a task session', () => {
 		refusals = 0;
 		// Words start it again, with a claim.
 		harness.store.dispatch({ type: 'send', ref: TASK, text: 'go on' });
-		await waitTick();
+		await waitUntil(() => harness.crewCalls.length >= 2);
 
 		// The claim it left, by its run; then a fresh run (a new start counts a round).
 		expect(harness.crewCalls.slice(0, 2)).toEqual([
@@ -1779,12 +1790,12 @@ describe('a task session', () => {
 		});
 
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
-		await waitTick();
+		await waitUntil(() => harness.fake.started.length > 0);
 		harness.store.dispatch({ type: 'task_stop', ref: TASK });
-		await waitTick();
+		await waitUntil(() => harness.released.length > 0);
 		harness.crewCalls.length = 0;
 		harness.store.dispatch({ type: 'send', ref: TASK, text: 'go on' });
-		await waitTick();
+		await waitUntil(() => harness.crewCalls.length > 0);
 
 		// Released on the retry: the next start claims at once.
 		expect(harness.crewCalls[0]).toEqual(['task', 'start', TASK, '--owner=4242', '--json']);
@@ -2100,11 +2111,20 @@ describe('a task session', () => {
 
 	it('the next words refused their claim (a limit) → never sent; the session stops saying why', async () => {
 		let starts = 0;
+		const recorded: string[] = [];
 		const harness = createTaskHarness({
 			answer: (args) =>
 				args[1] === 'start' && ++starts === 2
 					? { code: 1, stdout: '', stderr: 'Error: task 3 not started: 3 runs, its limit\n' }
 					: undefined,
+			changelog: new ChangelogRecorder({
+				run: async (_args, options) => {
+					recorded.push(options?.stdin ?? '');
+
+					return { code: 0, stdout: '{}', stderr: '' };
+				},
+				itemsWaitMs: 1,
+			}),
 		});
 
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
@@ -2112,8 +2132,11 @@ describe('a task session', () => {
 		harness.store.dispatch({ type: 'send', ref: TASK, text: 'and the tests' });
 		await waitTick();
 
-		expect(harness.fake.sent).not.toContain('and the tests');
+		expect(harness.fake.sent.join()).not.toContain('and the tests');
 		expect(harness.manager.listRunning()).toEqual([]);
+		// Nor in the changelog, which has the words that were
+		expect(recorded.join()).toContain('Fix the cart total');
+		expect(recorded.join()).not.toContain('and the tests');
 		expect(harness.store.state.sessions[TASK]?.status).toBe('stopped');
 	});
 
@@ -2394,11 +2417,13 @@ describe('the Crew session', () => {
 			expect(sent[0]).toContain('You are Setup');
 			expect(sent[0]?.endsWith('add signals')).toBe(true);
 			expect(sent[1]).toBe('and start it');
-			expect(briefing).toBe(versionOf(appendVoiceContext(SETUP_ORIENTATION)));
+			expect(briefing).toBe(versionOf(appendVoiceContext(SETUP_ORIENTATION, SETUP_REF)));
 		});
 
 		it('told already → its words go as said', async () => {
-			const { sent } = await resumeCrew(versionOf(appendVoiceContext(SETUP_ORIENTATION)));
+			const { sent } = await resumeCrew(
+				versionOf(appendVoiceContext(SETUP_ORIENTATION, SETUP_REF)),
+			);
 
 			expect(sent).toEqual(['add signals', 'and start it']);
 		});

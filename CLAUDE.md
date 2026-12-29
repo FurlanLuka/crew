@@ -46,6 +46,9 @@ The words changed in 8.0 and the Go types did not:
   commit or a voice provider. Names and sources may.
 - **A task's guards and Setup's guard are nudges, not boundaries.** They stop accidents; the agent's shell is
   the developer's. Build nothing that relies on them.
+- **The changelog is the developer's record.** An entry follows a piece of work, not a session, and tasks write to their
+  workstream's. Recording asks no model; only the write-ups do, on the Claude login, and the developer's corrections
+  win over them. Its words never reach a log or voice, and a backup leaves it out, so a restore cannot roll it back.
 - **Comments say why, not what**: a constraint, a product reason, a trap.
 
 ## Between the two halves

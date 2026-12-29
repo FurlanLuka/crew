@@ -20,6 +20,7 @@ import { placeTaskCards } from './task-cards.js';
 import { stateOfTask, toneOfTask } from './look.js';
 import type { ApiTask } from '../../api/schema.js';
 import { mergePages } from './pages.js';
+import { useJumpHere } from './changelog/use-jump-here.js';
 import { useIsDictatingHere } from './use-dictating.js';
 import { useOsClient, useResource } from './use-os.js';
 
@@ -109,9 +110,10 @@ export const SessionStreamView = ({ session, task }: SessionStreamViewProps) => 
 		});
 	}, [newest]);
 
-	const loadEarlier = async () => {
+	// Whether an earlier page came.
+	const loadEarlier = async (): Promise<boolean> => {
 		if (!before) {
-			return;
+			return false;
 		}
 
 		setIsLoadingEarlier(true);
@@ -126,12 +128,23 @@ export const SessionStreamView = ({ session, task }: SessionStreamViewProps) => 
 				items: [...page.stream.items, ...(current?.items ?? newest)],
 				before: page.stream.before,
 			}));
+
+			return true;
 		} catch {
 			// The button stays: another try may reach it.
+			return false;
 		} finally {
 			setIsLoadingEarlier(false);
 		}
 	};
+
+	const markedId = useJumpHere({
+		sessionRef: session.ref,
+		items: items.map(toStreamItem),
+		canLoadEarlier: before !== null,
+		isLoading: isLoadingEarlier,
+		loadEarlier,
+	});
 
 	const peerRunFor = (item: StreamItem) => {
 		if (item.kind !== 'session_ask' || !item.peerRef) {
@@ -209,6 +222,7 @@ export const SessionStreamView = ({ session, task }: SessionStreamViewProps) => 
 				openFor={openFor}
 				peerRunFor={peerRunFor}
 				renderAfter={renderAfter}
+				markedId={markedId}
 				leading={
 					before ? (
 						<button

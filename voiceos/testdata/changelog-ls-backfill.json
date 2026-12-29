@@ -1,0 +1,72 @@
+{
+  "ref": "store-front/main",
+  "removed": false,
+  "paused": "",
+  "backfill": {
+    "at": "2026-12-01T11:00:00Z",
+    "total": 2,
+    "read": 1,
+    "failed": 0,
+    "left": 1,
+    "unreadable": 0
+  },
+  "entries": [
+    {
+      "n": 2,
+      "title": "Settings page",
+      "summary": "",
+      "state": "open",
+      "outcome": "",
+      "started": "2026-12-01T10:05:00Z",
+      "updated": "2026-12-01T10:05:10Z",
+      "done": null,
+      "continues": null,
+      "continued_by": [],
+      "places": [
+        "main"
+      ],
+      "unread": 1,
+      "closing": false,
+      "active": true,
+      "latest": "Now the settings page"
+    },
+    {
+      "n": 1,
+      "title": "Phone alerts for asks",
+      "summary": "",
+      "state": "open",
+      "outcome": "",
+      "started": "2026-12-01T09:30:00Z",
+      "updated": "2026-12-01T09:42:00Z",
+      "done": null,
+      "continues": null,
+      "continued_by": [],
+      "places": [
+        "main"
+      ],
+      "unread": 4,
+      "closing": true,
+      "active": false,
+      "latest": "Send me an alert on the phone when a session asks something"
+    },
+    {
+      "n": 3,
+      "title": "Gift cards",
+      "summary": "",
+      "state": "open",
+      "outcome": "",
+      "started": "2026-11-20T08:00:00Z",
+      "updated": "2026-11-20T09:00:00Z",
+      "done": null,
+      "continues": null,
+      "continued_by": [],
+      "places": [
+        "main"
+      ],
+      "unread": 2,
+      "closing": true,
+      "active": false,
+      "latest": "Customers want gift cards"
+    }
+  ]
+}

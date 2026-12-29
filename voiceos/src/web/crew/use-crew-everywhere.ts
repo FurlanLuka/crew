@@ -13,13 +13,14 @@ export interface MachineRead<T> {
 }
 
 interface Options {
-	pollMs: number;
+	// Left out: read once.
+	pollMs?: number;
 }
 
 export const useCrewEverywhere = <T>(
 	machines: string[],
 	command: SetupCommand,
-	{ pollMs }: Options,
+	{ pollMs }: Options = {},
 ): MachineRead<T>[] => {
 	const [reads, setReads] = useState<Record<string, Omit<MachineRead<T>, 'machine'>>>({});
 	const commandRef = useRef(command);
@@ -43,10 +44,13 @@ export const useCrewEverywhere = <T>(
 				...current,
 				[machine]: { reply, data: keepData(current[machine]?.data ?? null, reply) },
 			}));
-			timers.set(
-				machine,
-				setTimeout(() => void read(machine), pollMs),
-			);
+
+			if (pollMs) {
+				timers.set(
+					machine,
+					setTimeout(() => void read(machine), pollMs),
+				);
+			}
 		};
 
 		for (const machine of listed.split(' ').filter(Boolean)) {

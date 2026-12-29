@@ -82,7 +82,7 @@ interface QueuedCommand {
 	isMeta?: boolean;
 }
 
-type TranscriptLine = TranscriptMessage & {
+export type TranscriptLine = TranscriptMessage & {
 	subtype?: string;
 	forkedFrom?: unknown;
 	parentUuid?: string | null;
@@ -103,7 +103,8 @@ const isPrompt = ({ type, message, isSidechain }: TranscriptMessage): boolean =>
 	);
 };
 
-const messageOf = (line: TranscriptLine): TranscriptMessage | null => {
+/** The message a transcript's line is, words sent mid-turn included; null for any other line. */
+export const readLineMessage = (line: TranscriptLine): TranscriptMessage | null => {
 	if (line.type === 'user' || line.type === 'assistant') {
 		return line;
 	}
@@ -171,7 +172,7 @@ export const readBeforeCompaction = async ({
 				continue;
 			}
 
-			const message = isBefore && line ? messageOf(line) : null;
+			const message = isBefore && line ? readLineMessage(line) : null;
 
 			if (message && !known.has(message.uuid)) {
 				known.add(message.uuid);

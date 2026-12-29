@@ -1,0 +1,83 @@
+{
+  "ref": "store-front/main",
+  "removed": false,
+  "entry": {
+    "n": 1,
+    "title": "Phone alerts for asks",
+    "summary": "A phone gets an alert when a session asks something.",
+    "state": "done",
+    "outcome": "Merged",
+    "started": "2026-12-01T09:30:00Z",
+    "updated": "2026-12-01T09:42:00Z",
+    "done": "2026-12-01T09:42:00Z",
+    "continues": null,
+    "continued_by": [],
+    "places": [
+      "main"
+    ],
+    "unread": 0,
+    "closing": false,
+    "active": false,
+    "latest": "Send me an alert on the phone when a session asks something",
+    "steps": [
+      {
+        "at": "2026-12-01T09:30:00Z",
+        "kind": "asked",
+        "text": "You asked for an alert when a session asks something.",
+        "item": 1
+      },
+      {
+        "at": "2026-12-01T09:42:00Z",
+        "kind": "shipped",
+        "text": "The alerts were merged.",
+        "item": 4
+      }
+    ],
+    "items": [
+      {
+        "seq": 1,
+        "at": "2026-12-01T09:30:00Z",
+        "kind": "you",
+        "text": "Send me an alert on the phone when a session asks something",
+        "session": "main",
+        "conversation": "c0de-1",
+        "message": "m1"
+      },
+      {
+        "seq": 2,
+        "at": "2026-12-01T09:30:20Z",
+        "kind": "said",
+        "text": "I'll add alerts for questions first.",
+        "session": "main",
+        "conversation": "c0de-1",
+        "message": "a1"
+      },
+      {
+        "seq": 3,
+        "at": "2026-12-01T09:41:00Z",
+        "kind": "commit",
+        "text": "Alerts for asks",
+        "session": "main",
+        "conversation": "c0de-1",
+        "message": "a2"
+      },
+      {
+        "seq": 4,
+        "at": "2026-12-01T09:42:00Z",
+        "kind": "merged",
+        "text": "#121 Alerts for asks",
+        "session": "main",
+        "conversation": "c0de-1",
+        "message": "a3"
+      }
+    ],
+    "conversations": [
+      {
+        "session": "main",
+        "conversation": "c0de-1",
+        "from": "2026-12-01T09:30:00Z",
+        "text": "Send me an alert on the phone when a session asks something"
+      }
+    ]
+  }
+}

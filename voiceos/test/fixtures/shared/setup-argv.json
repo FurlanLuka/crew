@@ -287,8 +287,72 @@
 		"argv": ["tool", "rm", "0a1b2c"]
 	},
 	{
+		"type": "changelog_ls",
+		"argv": ["changelog", "ls", "store-front/main", "--json"]
+	},
+	{
+		"type": "changelog_show",
+		"argv": ["changelog", "show", "store-front/main", "3", "--json"]
+	},
+	{
+		"type": "changelog_search",
+		"argv": ["changelog", "search", "phone alerts", "--in=store-front/main", "--project", "--json"]
+	},
+	{
+		"type": "changelog_add",
+		"argv": ["changelog", "add", "store-front/main", "Phone alerts", "--json"]
+	},
+	{
+		"type": "changelog_rename",
+		"argv": ["changelog", "rename", "store-front/main", "3", "Phone alerts", "--json"]
+	},
+	{
+		"type": "changelog_join",
+		"argv": ["changelog", "join", "store-front/main", "5", "3", "--json"]
+	},
+	{
+		"type": "changelog_split",
+		"argv": ["changelog", "split", "store-front/main", "3", "--from=41", "--json"]
+	},
+	{
+		"type": "changelog_unlink",
+		"argv": ["changelog", "unlink", "store-front/main", "3", "--json"]
+	},
+	{
+		"type": "changelog_done",
+		"argv": ["changelog", "done", "store-front/main", "3", "--json"]
+	},
+	{
+		"type": "changelog_continue",
+		"argv": ["changelog", "continue", "store-front/main", "3", "--json"]
+	},
+	{
+		"type": "changelog_undo",
+		"argv": ["changelog", "undo", "store-front/main", "--change=12"]
+	},
+	{
+		"type": "changelog_rm",
+		"argv": ["changelog", "rm", "store-front/main", "4", "--yes"]
+	},
+	{
+		"type": "changelog_backfill",
+		"argv": ["changelog", "backfill", "store-front/main", "--since=30d", "--json"]
+	},
+	{
+		"type": "changelog_backfill_stop",
+		"argv": ["changelog", "backfill", "store-front/main", "--stop"]
+	},
+	{
 		"type": "chat_add",
 		"argv": ["chat", "add", "--json"]
+	},
+	{
+		"type": "changelog_backfill",
+		"argv": ["changelog", "backfill", "store-front/main", "--dry-run", "--json"]
+	},
+	{
+		"type": "changelog_done",
+		"argv": ["changelog", "done", "store-front/main", "5", "--unfinished", "--json"]
 	},
 	{
 		"type": "phones_add",

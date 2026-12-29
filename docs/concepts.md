@@ -53,6 +53,27 @@ task. crew remembers which one it was last.
 Sessions talk to each other in two ways only: they ask (a read-only copy of the other session
 answers from what it knows and its files) and they open tasks.
 
+## The changelog
+
+Each workstream has a **changelog**: one entry per piece of work, whichever session did it, the main one or
+a task. crew's server records what Chat's sessions do as they do it (your words, what the session told
+you, commits, pull requests, merges, releases), with no model. Each session says with every
+reply which piece of work the reply belongs to, and crew takes that mark out before you see it. When the work changes, goes quiet or
+ends, Claude Sonnet writes the entry's title, summary and steps on your own Claude login.
+
+An entry is in progress, left unfinished or done. It follows the work and not the session: a task handed
+over goes on in the main session's hands as the same entry. Finished work picked up again is a new entry that names the one it
+continues. `crew changelog search` finds old ones, in the workstream, its project or everything on the
+machine, and sessions use it when you mean something from before.
+
+What was done before the changelog began can be added: `crew changelog backfill` has Claude Sonnet read the
+conversations Claude Code still has of the workstream and make entries of them.
+
+Your corrections win over what Claude writes. The files are in `~/.crew/changelog/`, readable by
+you only, one folder per workstream. They stay until you delete them (`crew changelog rm`, **Delete** on
+the page, or `crew uninstall --purge`): a renamed workstream takes its changelog along, and a removed one
+leaves it behind, read-only and still searchable.
+
 ## What a repo needs
 
 crew stays out of your code. Two things:
@@ -300,7 +321,7 @@ trash. `crew clean [--dry-run]` runs it now and adds `git worktree prune` on eve
 
 `crew backup` copies crew's records and binaries to `~/.crew/backups/<id>/`: the pool, the
 project files, tasks, tools, settings and the server's state, never clones, checkouts, trash, logs,
-media or secrets. `crew ls backups` lists them. The 8.0 migration takes one before it changes
+media, secrets or the changelog, which a restore leaves as it is. `crew ls backups` lists them. The 8.0 migration takes one before it changes
 anything, and every `crew update` keeps the binaries it replaces under `~/.crew/bin/previous/`
 (the last three).
 

@@ -7,6 +7,8 @@ import { createLogger } from '../log.js';
 import { createMapContext, mapMessage, type MediaHooks, type RawMessage } from './events.js';
 import { createMediaHooks, type ImageSource } from './media.js';
 import { splitAttachedNote, toPastAttachment } from './attachments.js';
+import { stripReminder } from '../changelog/reminder.js';
+import { stripBriefing } from './voice-context.js';
 import { HAND_NOTE } from '../state/tasks.js';
 import { findTranscript, readBeforeCompaction } from './transcript-tail.js';
 
@@ -48,6 +50,42 @@ const extractPromptText = (message: TranscriptMessage): string | null => {
 		.join('\n');
 };
 
+export interface TypedWords {
+	text: string;
+	paths: string[];
+	// A task's hand-over: the server's words, in that task's name
+	from?: string;
+}
+
+const readPrompt = (message: TranscriptMessage): string | null => {
+	const said = message.type === 'user' ? extractPromptText(message) : null;
+
+	// What crew put ahead of the words is no part of them.
+	return said === null ? null : stripReminder(stripBriefing(said));
+};
+
+const readWords = (prompt: string): TypedWords | null => {
+	// Harness text is what Claude Code adds to the user's turn that the developer never typed.
+	if (!prompt.trim() || HARNESS_TEXT_PATTERN.test(prompt)) {
+		return null;
+	}
+
+	const handed = readHandOver(prompt);
+
+	// The files' note is the server's, never the developer's words: it comes back as chips.
+	return {
+		...splitAttachedNote(handed?.text ?? prompt),
+		...(handed ? { from: handed.from } : {}),
+	};
+};
+
+/** The developer's own words in a transcript's message; null when it holds none. */
+export const readTyped = (message: TranscriptMessage): TypedWords | null => {
+	const words = readWords(readPrompt(message) ?? '');
+
+	return words?.text.trim() && !words.from && !isRetryText(words.text) ? words : null;
+};
+
 export interface ConvertHistoryToStreamParams {
 	messages: TranscriptMessage[];
 	ref: string;
@@ -74,16 +112,13 @@ export const convertHistoryToStream = ({
 
 		const parsedAt = message.timestamp ? Date.parse(message.timestamp) : Number.NaN;
 		const at = Number.isNaN(parsedAt) ? now : parsedAt;
-		const prompt = message.type === 'user' ? extractPromptText(message) : null;
+		const prompt = readPrompt(message);
 
 		if (prompt !== null) {
-			// Harness text is what Claude Code adds to the user's turn that the developer never typed.
-			if (prompt.trim() && !HARNESS_TEXT_PATTERN.test(prompt)) {
-				// The files' note is the server's, never the developer's words: it comes back as chips.
-				const handed = readHandOver(prompt);
-				const attached = splitAttachedNote(handed?.text ?? prompt);
-				const { text } = attached;
-				const paths = attached.paths;
+			const words = readWords(prompt);
+
+			if (words) {
+				const { text, paths, from } = words;
 
 				items.push({
 					id: `h:${message.uuid}`,
@@ -91,7 +126,7 @@ export const convertHistoryToStream = ({
 					kind: 'user',
 					text,
 					// A task's hand-over comes back as its card, labelled as live, never as the developer's.
-					...(handed ? { from: handed.from } : {}),
+					...(from ? { from } : {}),
 					// The transcript keeps no flag: the retry's own words are what mark it.
 					...(isRetryText(text) ? { isApproval: true as const } : {}),
 					...(paths.length > 0 ? { attachments: paths.map(toPastAttachment) } : {}),

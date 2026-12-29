@@ -575,6 +575,7 @@ describe('denials', () => {
 				type: 'worker_send',
 				ref: 'store/main',
 				text: 'The user allows this once: retry "run git push" now.',
+				isInfo: true,
 			},
 		]);
 		expect(state.sessions['store/main']?.queue).toEqual([]);
@@ -682,7 +683,9 @@ describe('denials', () => {
 			text: RETRY,
 			isApproval: true,
 		});
-		expect(retrySends(effects)).toEqual([{ type: 'worker_send', ref: 'store/main', text: RETRY }]);
+		expect(retrySends(effects)).toEqual([
+			{ type: 'worker_send', ref: 'store/main', text: RETRY, isInfo: true },
+		]);
 	});
 
 	it("allow it on a running session → an approval in the turn; the running request is still the developer's", () => {
@@ -691,7 +694,9 @@ describe('denials', () => {
 
 		expect(session?.stream.at(-1)).toMatchObject({ kind: 'user', text: RETRY, isApproval: true });
 		expect(session?.requests.at(-1)?.text).toBe('push it');
-		expect(retrySends(effects)).toEqual([{ type: 'worker_send', ref: 'store/main', text: RETRY }]);
+		expect(retrySends(effects)).toEqual([
+			{ type: 'worker_send', ref: 'store/main', text: RETRY, isInfo: true },
+		]);
 	});
 
 	it('allow it on a starting session → queued; once drained it shows as the approval', () => {
@@ -707,7 +712,9 @@ describe('denials', () => {
 			text: RETRY,
 			isApproval: true,
 		});
-		expect(retrySends(effects)).toEqual([{ type: 'worker_send', ref: 'store/main', text: RETRY }]);
+		expect(retrySends(effects)).toEqual([
+			{ type: 'worker_send', ref: 'store/main', text: RETRY, isInfo: true },
+		]);
 	});
 
 	it("the developer's own words → no approval flag", () => {

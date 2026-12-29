@@ -199,6 +199,7 @@ export const sendNow = ({
 				text,
 				...(note ? { note } : {}),
 				...(attachments?.length ? { attachments } : {}),
+				...(info || isApproval ? { isInfo: true as const } : {}),
 			},
 		],
 	};

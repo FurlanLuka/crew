@@ -84,6 +84,11 @@ export const SAY_GROUPS: SayGroup[] = [
 				action: onSession('open_page'),
 			},
 			{ says: 'show the agents', does: 'Lists its sub-agents', action: onSession('runs') },
+			{
+				says: 'show the changelog',
+				does: 'What was done here, by piece of work',
+				action: onSession('changelog'),
+			},
 			{ says: 'stop', does: 'Ends what it is doing', action: onSession('interrupt') },
 		],
 	},

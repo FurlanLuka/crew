@@ -20,7 +20,7 @@ import {
 import { isChangingWork, runSideAnswer } from './side-answer.js';
 import { Worker, buildWorkerEnv, type WorkerOptions } from './worker.js';
 import { INSTALL_COMMAND, SIGN_IN_COMMAND } from '../shared/claude-commands.js';
-import { VOICE_OS_CONTEXT, appendVoiceContext, versionOf } from './voice-context.js';
+import { appendVoiceContext, chatContextFor, versionOf } from './voice-context.js';
 import { describeAttached, resolveAttachment, writeChunk } from './attachments.js';
 import { baseRef, isTaskRef, SETUP_REF } from '../shared/machine-ref.js';
 import { readBudgetLeft, type TaskInfo } from '../shared/tasks.js';
@@ -34,6 +34,9 @@ import {
 	type SpawnCrew,
 } from './task-run.js';
 import { TaskClaims } from './task-claims.js';
+import type { ChangelogRecorder } from '../changelog/recorder.js';
+import { readGuardedCommand } from '../state/commands.js';
+import { readHandedTask } from '../state/tasks.js';
 
 const log = createLogger('sessions');
 
@@ -85,6 +88,8 @@ export interface SessionManagerOptions {
 	onTasksChanged?: () => void;
 	// The waits before each retry of a task's release that crew refused (tests shorten them).
 	releaseRetryMs?: number[];
+	// What happens in the sessions, told to crew for its changelog (unset: nothing is recorded).
+	changelog?: ChangelogRecorder;
 	// Whether a session's folder is there to start in (tests with made-up paths say yes).
 	hasFolder?: (path: string) => boolean;
 }
@@ -208,13 +213,38 @@ export class SessionManager {
 		this.firstInputs.delete(ref);
 
 		const compacted = first?.worker === worker ? this.deliver(ref, worker, first.text) : undefined;
-		const sent = this.deliver(ref, worker, effect.text, this.noteFor(effect));
+		const sent = this.deliver(ref, worker, effect.text, this.noteFor(effect), (id) =>
+			this.recordSent(effect, id),
+		);
 
 		return compacted || sent ? Promise.all([compacted, sent]).then(() => undefined) : undefined;
 	}
 
-	private deliver(ref: string, worker: Worker, text: string, note?: string): void | Promise<void> {
-		const deliver = () => worker.send(text, note);
+	// Once it is on its way: words a refused claim held back were never said to the session.
+	private recordSent(effect: Extract<Effect, { type: 'worker_send' }>, id: string): void {
+		const { changelog } = this.options;
+		const { ref, text, note } = effect;
+		const task = readHandedTask({ text, note });
+
+		if (task !== null) {
+			changelog?.handed(ref, task);
+		} else if (!effect.isInfo && readGuardedCommand(text) === null) {
+			changelog?.told(ref, { id, text });
+		}
+	}
+
+	private deliver(
+		ref: string,
+		worker: Worker,
+		text: string,
+		note?: string,
+		onSent?: (id: string) => void,
+	): void | Promise<void> {
+		const deliver = () => {
+			const id = worker.send(text, note);
+
+			onSent?.(id);
+		};
 
 		return isTaskRef(ref)
 			? this.tasks.send(ref, deliver, () => this.workers.get(ref) === worker)
@@ -239,7 +269,16 @@ export class SessionManager {
 	}
 
 	// The words' note and where their files are on this machine, read ahead of the words.
-	private noteFor({ ref, note, attachments }: Extract<Effect, { type: 'worker_send' }>) {
+	private noteFor(effect: Extract<Effect, { type: 'worker_send' }>): string | undefined {
+		const { ref, text, isInfo } = effect;
+		const note = this.filesNoteFor(effect);
+		// A command is read as one only from the start of a message.
+		const reminder = isInfo || text.startsWith('/') ? '' : this.options.changelog?.reminderFor(ref);
+
+		return reminder ? [reminder.trimEnd(), note].filter(Boolean).join('\n\n') : note;
+	}
+
+	private filesNoteFor({ ref, note, attachments }: Extract<Effect, { type: 'worker_send' }>) {
 		const dir = this.options.attachmentsDir;
 
 		if (!attachments?.length || !dir) {
@@ -484,7 +523,14 @@ export class SessionManager {
 		});
 		const record = loadRegistry(registryFile)[ref];
 		const resumeId = record?.sessionId ?? null;
+		// Read beside the orientation: the first words get their reminder too.
+		const briefed = this.options.changelog?.refresh(ref);
 		const orientation = await this.loadOrientation(ref);
+
+		if (briefed) {
+			await briefed;
+		}
+
 		const costTotal = record?.costTotal ?? 0;
 		const task = isTaskRef(ref)
 			? await this.tasks.prepare({ ref, generation, env, costTotal, isIdle })
@@ -565,7 +611,7 @@ export class SessionManager {
 
 		// What a session made before today's prompt is told once. Crew's orientation is crew's own words,
 		// so a change to it reaches the conversation it already has; another's is read from its repos.
-		const context = session.isPinned ? appendVoiceContext(orientation) : VOICE_OS_CONTEXT;
+		const context = session.isPinned ? appendVoiceContext(orientation, ref) : chatContextFor(ref);
 		const briefing = versionOf(context);
 
 		let claudeVersion: string | null = null;
@@ -576,7 +622,10 @@ export class SessionManager {
 			...(this.options.mediaDir ? { mediaDir: this.options.mediaDir } : {}),
 			isPinned: session.isPinned,
 			// Even without crew's orientation, a session must know it runs in crew's Chat.
-			orientation: appendVoiceContext([orientation, taskOrientation].filter(Boolean).join('\n\n')),
+			orientation: appendVoiceContext(
+				[orientation, taskOrientation].filter(Boolean).join('\n\n'),
+				ref,
+			),
 			resumeId,
 			...(forkFrom ? { forkFrom } : {}),
 			env,
@@ -612,6 +661,12 @@ export class SessionManager {
 				onBriefed: () => markBriefed(registryFile, ref, briefing),
 			},
 			onResumeFailed: () => forgetSession(registryFile, ref),
+			onMessage: (message) => {
+				// One stopped and started again may still have a last word: it is not the new one's.
+				if (this.workers.get(ref) === worker) {
+					this.options.changelog?.read(ref, message);
+				}
+			},
 			runQuery: this.options.runQuery,
 			model: this.options.model,
 			// A task's budget is crew's: what is left of it caps this run (never 0: refused above).
@@ -693,6 +748,7 @@ export class SessionManager {
 	private ended(ref: string): void {
 		this.firstInputs.delete(ref);
 		this.folders.delete(ref);
+		this.options.changelog?.exited(ref);
 		this.peers.settleRef(ref, 'The session ended.');
 
 		if (isTaskRef(ref)) {

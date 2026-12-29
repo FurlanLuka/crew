@@ -19,6 +19,7 @@ import {
 	readAttachmentBytes,
 	sweepAttachments,
 } from '../sessions/attachments.js';
+import { createChangelog } from '../changelog/changelog.js';
 import { listRecordsOf, loadRegistry } from '../sessions/registry.js';
 import { SETUP_ORIENTATION, SETUP_REF, createSetupWorktree } from '../sessions/setup-session.js';
 import { VERSION } from '../version.js';
@@ -79,7 +80,13 @@ const serve = async (): Promise<void> => {
 	const crew = new CrewAdapter();
 	const startedAt = new Date().toISOString();
 
+	let isStopping = false;
+
 	const writeDaemonFile = (isBusy: boolean): void => {
+		if (isStopping) {
+			return;
+		}
+
 		writeFileSync(
 			remote.daemonFile,
 			JSON.stringify(
@@ -109,6 +116,11 @@ const serve = async (): Promise<void> => {
 		createSetupWorktree(paths.home),
 		...(await crew.listWorktrees()),
 	];
+	const changelog = createChangelog({
+		voiceDir: remote.dir,
+		home: paths.home,
+		findClaude: () => findClaude(paths.home),
+	});
 	let manager: SessionManager | null = null;
 	const endRemoved = followRemovals({
 		crew,
@@ -120,6 +132,7 @@ const serve = async (): Promise<void> => {
 		host: hostname(),
 		createManager: ({ readSession, emit, sendSecret }) => {
 			manager = new SessionManager({
+				changelog: changelog.recorder,
 				readSession,
 				emit,
 				registryFile: remote.registryFile,
@@ -161,6 +174,7 @@ const serve = async (): Promise<void> => {
 			});
 		},
 		onBusyChanged: writeDaemonFile,
+		onRan: changelog.noteRan,
 	});
 
 	await host.refreshWorktrees();
@@ -211,21 +225,29 @@ const serve = async (): Promise<void> => {
 	const pollTimer = setInterval(() => void host.refreshWorktrees(), WORKTREE_POLL_MS);
 	const silenceTimer = setInterval(() => host.dropSilent(), SILENCE_CHECK_MS);
 
-	const shutdown = (signal: string): void => {
+	const shutdown = async (signal: string): Promise<void> => {
+		// The files are the next one's by now: neither a second signal nor a late exit touches them
+		if (isStopping) {
+			return;
+		}
+
+		isStopping = true;
 		log.info('remote shutting down', { signal });
 		clearInterval(pollTimer);
 		clearInterval(silenceTimer);
 		host.stopAll();
+		// Out of the way of the next one first: handing over the changelog can take a few seconds
 		server.stop(true);
 		querySocket.stop();
 		rmSync(remote.socket, { force: true });
 		rmSync(remote.daemonFile, { force: true });
+		await changelog.stop();
 		process.exit(0);
 	};
 
-	process.on('SIGHUP', () => shutdown('SIGHUP'));
-	process.on('SIGTERM', () => shutdown('SIGTERM'));
-	process.on('SIGINT', () => shutdown('SIGINT'));
+	process.on('SIGHUP', () => void shutdown('SIGHUP'));
+	process.on('SIGTERM', () => void shutdown('SIGTERM'));
+	process.on('SIGINT', () => void shutdown('SIGINT'));
 };
 
 // Bridges stdin/stdout (the SSH session) to the daemon's socket, and ends with either side.

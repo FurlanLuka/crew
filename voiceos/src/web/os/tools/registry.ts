@@ -10,6 +10,7 @@ import { HOME_ROOT, type Screen } from '../nav.js';
 import { allTasks, FIND_PARAMS, findSession, needsYou, sessionsList } from './list-tools.js';
 import { home } from './home-tools.js';
 import { CREW_ROOTS, CREW_TOOLS, crewRoots } from './crew-tools.js';
+import { CHANGELOG_MUTATIONS, changelogView } from './changelog-tools.js';
 import { MANAGE_MUTATIONS } from './manage-mutations.js';
 import { MANAGE_ROOTS, manageSession, sessionDetails, startSession } from './manage-tools.js';
 import { MUTATIONS } from './mutations.js';
@@ -35,6 +36,7 @@ export const TOOLS = [
 	closeTasksView,
 	closedTasks,
 	taskDetails,
+	changelogView,
 	sessionDetails,
 	startSession,
 	manageSession,
@@ -44,6 +46,7 @@ export const TOOLS = [
 	...MUTATIONS,
 	...MANAGE_MUTATIONS,
 	...TASK_MUTATIONS,
+	...CHANGELOG_MUTATIONS,
 ];
 
 export const ROOT = {
