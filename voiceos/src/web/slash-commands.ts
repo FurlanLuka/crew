@@ -1,5 +1,6 @@
 // The box's "/" commands: the session's own (from Claude Code, sent to it as words) and Chat's,
 // which run here instead. Pure, so the menu and what Enter does are tested without a page.
+// docs/guides/chat-commands.md lists Chat's by hand: change it with them.
 import { z } from 'zod';
 import {
 	MAX_TEXT_CHARS,

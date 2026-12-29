@@ -14,7 +14,8 @@ import (
 // The 8.0 nouns. A workstream is a line of work — its repos, one checkout,
 // its ports — ref <project>/<workstream>; a project is only the name
 // workstreams are grouped under. The pre-8.0 workspace/worktree commands
-// stay as aliases and print one note at a terminal.
+// stay as aliases and print one note at a terminal: a 7.x server keeps calling
+// the new binary until it restarts, so their --json shapes never change either.
 
 // oldWordNote is the one line an old spelling prints at a terminal. The server
 // and scripts get nothing extra on stdout or stderr.

@@ -72,8 +72,9 @@ func textFlag(flags map[string][]string, k string) (string, bool, error) {
 }
 
 // ownedFlags are what a task's own session may not set on itself: its
-// limits and spend are the developer's, reports and the open session Voice
-// OS's. A nudge, not a boundary — the agent could edit the file itself.
+// limits and spend are the developer's, reports and the open session crew's
+// server's. A nudge, not a boundary — the agent could edit the file itself, an
+// accepted risk: nothing crew must enforce may rest on it.
 var ownedFlags = []struct{ flag, what string }{
 	{"budget", "budget"},
 	{"rounds", "rounds"},

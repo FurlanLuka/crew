@@ -1,6 +1,6 @@
 // The prompt before anything destructive in the Crew session: a PreToolUse hook that sends the call
 // to the developer, whatever the permission mode. It stops accidents and misheard words, not a
-// hostile model (the accepted risk CLAUDE.md records), so the reading errs towards asking: the line is
+// hostile model (an accepted risk: its shell is the developer's), so the reading errs towards asking: the line is
 // read with its quotes ignored and with them kept, either is enough, and a crew command counts wherever
 // it stands (behind ssh, inside a command run from a string, after xargs, even in an echo). A command
 // built by expansion is out of its reach; one whose arguments hold an expansion is not.

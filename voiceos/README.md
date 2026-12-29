@@ -224,7 +224,7 @@ Chat (src/web/os) ── /api/v1, /events ──▶ gateway ──▶ api/act �
   from the page is a `TaskAction` (`shared/protocol.ts`) that becomes one `crew_task` effect on the
   workstream's machine, answered by `crew_task_done`; the next listing is the truth, and a refusal
   is a notice on the session. The manager claims the task (`task start --owner=<pid>`) before Claude
-  starts, in the workstream's folder, with `CREW_TASK`, `maxBudgetUsd` set to what is left, the
+  starts, in the task's own copy (a workstream with no repos: its folder; no copy, no start), with `CREW_TASK`, `maxBudgetUsd` set to what is left, the
   WorktreeCreate and WorktreeRemove hooks calling `crew task worktree …` and a PreToolUse rule
   (`refuseInTask`, `sessions/task-shell.ts`) keeping installs and `crew dev` with the main session,
   refusing root, obvious writes into the main checkout (a `>`/`>>` into it, `cd` into it, `git -C` it
@@ -372,7 +372,7 @@ socket. `voiceos remote attach` bridges an SSH login to it, and `crew voice _att
 - A remote on another release refuses the main. When the remote is behind, the main runs `crew update`
   there over SSH (`ssh.ts` `updateRemoteCrew`, `versions.ts` `decideVersionFix`), once per remote
   version per run, and reconnects; the daemon switches release on that connect, at once. A newer
-  remote is never downgraded, and a `dev` build on either side updates nothing.
+  remote is never downgraded, a main on a `dev` build updates nothing, and a remote on one is put on the main's release.
 - Either side may run the other's crew with a `call` / `result` pair (`protocol.ts`). Calls are
   never effects: not queued in the outbox, not replayed after a reconnect. `pending-calls.ts` keeps
   the ids and timers on both ends, and rejects what is in flight when the link goes.

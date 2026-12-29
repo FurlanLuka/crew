@@ -12,9 +12,7 @@ import (
 )
 
 // buildClaudeParts assembles the claude invocation. withPrompt is decided by
-// the caller, which has written PromptFilePath(res.Ref) first: the
-// orientation prompt for multi-project and direct-mode worktrees, the fix
-// prompt always.
+// the caller, which has written PromptFilePath(res.Ref) first.
 func buildClaudeParts(res *Resolved, withPrompt bool) ([]string, string) {
 	multiProject := res.MultiProject()
 

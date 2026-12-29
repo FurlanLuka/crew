@@ -29,6 +29,7 @@ import {
 	toMoment,
 } from '../../crew/changelog.js';
 import { ResultLine } from '../../crew/common.js';
+import { countOf } from '../../count.js';
 import { useNow } from '../../use-now.js';
 import { useOsActions, useOverview, usePane } from '../os-context.js';
 import { SideFrame } from '../SideFrame.js';
@@ -154,7 +155,7 @@ const Steps = ({ entry, at, now, openMoment, onSplit }: StepsProps) => {
 					{folded > 0 && (
 						<span>
 							{isUnfolded
-								? `${steps.length} steps`
+								? countOf(steps.length, 'step')
 								: `last ${steps.length - folded} of ${steps.length}`}
 						</span>
 					)}
