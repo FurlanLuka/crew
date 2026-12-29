@@ -4,7 +4,7 @@
 import { listTasks } from '../api/read.js';
 import { splitSentences } from '../announce/speech-text.js';
 import { toolWords } from '../os/ask-lines.js';
-import type { PendingAsk, State, StreamItem } from '../shared/protocol.js';
+import type { PendingAsk, State } from '../shared/protocol.js';
 import { endsInQuestion, stripTags } from '../shared/spoken.js';
 import { readSpokenTag, stripSpokenTag } from '../shared/spoken-tags.js';
 import type { Alert } from './push-track.js';
@@ -16,30 +16,27 @@ export interface About {
 	context: string | null;
 }
 
-// A name or a file reads on; anything longer may be a command.
-const CODE_NAME_PATTERN = /^[\w./#-]{1,40}$/;
+// Never anything marked as code: it may be the command, or a key. Marks that do not pair up leave no way
+// to tell which side is code, so then there are no words at all.
+const toPlainLine = (text: string): string => {
+	const [prose = ''] = stripTags(text).split(/^[ \t]*(?:`{3}|~{3})/m);
+	const plain = prose.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, '…');
 
-const toPlainLine = (text: string): string =>
-	stripTags(text)
-		.replace(/```[\s\S]*?(?:```|$)/g, ' ')
-		.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_code, _marks, code: string) =>
-			CODE_NAME_PATTERN.test(code.trim()) ? code.trim() : '…',
-		)
-		.replace(/!?\[([^[\]]*)\]\([^()\s]*\)/g, '$1')
-		.replace(/^\s*(?:[#>]+|[-*])\s+/gm, '')
-		.replace(/\*\*|`/g, '')
-		.replace(/\s+/g, ' ')
-		.trim();
-
-// Words handed to it on the way (a secret's path, an approval) go on with the same work.
-const isDevelopersWords = (item: StreamItem): boolean =>
-	item.kind === 'user' && !item.isApproval && !item.from;
+	return (prose.match(/`+/g)?.length ?? 0) % 2 === 1 || plain.includes('`')
+		? ''
+		: plain
+				.replace(/!?\[([^[\]]*)\]\([^()\s]*\)/g, '$1')
+				.replace(/^\s*(?:[#>]+|[-*])\s+/gm, '')
+				.replace(/\*\*/g, '')
+				.replace(/\s+/g, ' ')
+				.trim();
+};
 
 // The last line it wrote to be heard in the work at hand, never what it said of the work before. Its other
 // messages are its own notes, which may spell out the very call it asks for.
 const lastLine = (state: State, ref: string): string | null => {
 	const stream = state.sessions[ref]?.stream ?? [];
-	const asked = stream.findLastIndex(isDevelopersWords);
+	const asked = stream.findLastIndex((item) => item.kind === 'user' && !item.isApproval);
 	const line = stream.slice(asked + 1).findLast((item) => item.kind === 'text' && item.spoken);
 
 	return line?.kind === 'text' && line.spoken ? toPlainLine(line.spoken) || null : null;

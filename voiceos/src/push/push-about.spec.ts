@@ -124,6 +124,18 @@ describe('aboutOf', () => {
 			'Should I use a cache, e.g. Redis?',
 		);
 		expect(lead('Should I push it? npm test still runs.')).toBe('Should I push it?');
+		expect(lead('The work is done. npm test passes, should I push it?')).toBe(
+			'npm test passes, should I push it?',
+		);
+
+		for (const whole of [
+			'Should I run it at 9 a.m. or at noon?',
+			'Should I delete the caches (logs, etc.) and push?',
+			'Should I drop the "Saved!" toast now?',
+		]) {
+			expect(lead(whole)).toBe(whole);
+		}
+
 		expect(lead('Done. Should I run `curl -H secret` now?')).toBe('Should I run … now?');
 	});
 
@@ -135,8 +147,25 @@ describe('aboutOf', () => {
 		]);
 
 		expect(about(state, 'permission', 'ask:ask-1').context).toBe(
-			'Trying … and … on staging, see deploy.md.',
+			'Trying … and … on staging, see ….',
 		);
+	});
+
+	it('a block of code → the words before it; marks that do not pair → no words of its own', () => {
+		const finished = (reply: string) =>
+			aboutOf(createFixtureState(), { id: 'finished:1', ref: REF, kind: 'finished', reply }).lead;
+
+		for (const block of ['```sh\nx\n```', '~~~sh\nx\n~~~', '````md\n```sh\nx\n```\n````']) {
+			expect(finished(`Use this:\n${block}\nThen push.`)).toBe('Use this:');
+		}
+
+		expect(finished('The ` key was lost. I ran `curl -H secret`.')).toBe(
+			'Open it to read the reply.',
+		);
+		expect(
+			about(createFixtureState({ needs: REF, asked: '&& git push -f origin main`?' }), 'reply')
+				.lead,
+		).toBe('It stopped to ask you something.');
 	});
 
 	it('said of the work before → not said of this one; an approval is the same work', () => {
@@ -146,9 +175,10 @@ describe('aboutOf', () => {
 
 		expect(after({ kind: 'user', text: 'Deploy to staging' })).toBeNull();
 
-		for (const more of [{ isApproval: true as const }, { from: 'checkout-api/main' }]) {
-			expect(after({ kind: 'user', text: 'Go on', ...more })).toBe('The login test is fixed.');
-		}
+		expect(after({ kind: 'user', text: 'Merge it', from: `${REF}#3` })).toBeNull();
+		expect(after({ kind: 'user', text: 'Go on', isApproval: true })).toBe(
+			'The login test is fixed.',
+		);
 	});
 
 	describe('a task', () => {

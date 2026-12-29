@@ -830,9 +830,9 @@ several wait at once, one notification counts them and opens Home. If the sessio
 tap, crew opens anyway and says what became of it.
 
 A notification says what the session wants, its question first, and under it what it was working on, in
-the words the session wrote. For several sessions there's a line for each. It never shows the command a
-session wants to run, a secret or what's in a plan beyond its title. The text can still be read on a
-locked phone: to hide it, set **Show Previews** to **When Unlocked** on an iPhone, or hide sensitive
+the words the session wrote. For several sessions there's a line for each. The command a
+session wants to run, anything it wrote as code, the name of a wanted secret and a plan beyond its title
+are left out. The rest can be read on a locked phone: to hide it, set **Show Previews** to **When Unlocked** on an iPhone, or hide sensitive
 notifications in Android's lock screen settings.
 
 A notification goes out about five seconds after a session starts waiting, so one you answer at once

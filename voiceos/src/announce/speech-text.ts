@@ -41,6 +41,10 @@ const FALSE_SENTENCE_END_PATTERN =
 const isSentenceEnd = (word: string): boolean =>
 	SENTENCE_END_PATTERN.test(word) && !FALSE_SENTENCE_END_PATTERN.test(word);
 
+// Before a lower-case word most marks end nothing: "at 9 a.m. or", "(logs, etc.) and", 'the "Saved!" toast'.
+// A bare "?" or "!" does, and a whole word's period: "is done. npm test passes".
+const ENDS_ANYWAY_PATTERN = /^[^"'“‘([]*[?!]$|^[\p{L}\p{N}-]{4,}\.$/u;
+
 export const splitSentences = (text: string): string[] => {
 	const words = text.split(/\s+/).filter(Boolean);
 	const sentences: string[][] = [[]];
@@ -50,8 +54,7 @@ export const splitSentences = (text: string): string[] => {
 
 		const next = words[index + 1];
 
-		// "logs, etc. and push" goes on; any other may start in lower case: "npm test passes."
-		if (next && isSentenceEnd(word) && !(/\betc\.$/i.test(word) && /^\p{Ll}/u.test(next))) {
+		if (next && isSentenceEnd(word) && (!/^\p{Ll}/u.test(next) || ENDS_ANYWAY_PATTERN.test(word))) {
 			sentences.push([]);
 		}
 	}

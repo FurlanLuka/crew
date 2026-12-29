@@ -433,8 +433,8 @@ until it restarts.
   the push service refuses it, and is told once a phone, over a restart too (`told` and `heard` in
   `~/.config/crew-voiceos/push.json`, 0600, outside what a backup copies). A notification says what is
   wanted, then what the session was at, in the session's own words (`push/push-about.ts`: its question, its last
-  `<spoken>` line, a task's summary; no model); never a permission's or a blocked call's command, a wanted
-  secret's name, or a plan past its title. `isRevoked` forgets a phone only once phones.json could be read and lacks it.
+  `<spoken>` line, a task's summary; no model); never a permission's or a blocked call's command, anything marked
+  as code, a wanted secret's name, or a plan past its title. `isRevoked` forgets a phone only once phones.json could be read and lacks it.
   An address may name a session that is gone or not listed yet: `use-address.ts` waits, then says why and lands on Home.
   A phone gets the same Chat, laid out by the window (`web/small-screen.ts`, below); its address never
   follows the screen, whose back is a mark on the history entry (`use-phone-history.ts`).
