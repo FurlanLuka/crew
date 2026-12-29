@@ -1,51 +1,85 @@
 import { describe, expect, it } from 'bun:test';
-import { takeOver } from './hot-reload.js';
+import { type Kept, keepPort, onEnd, readPort, runAnew } from './hot-reload.js';
 
-describe('takeOver', () => {
-	it('the first run → nothing to end', async () => {
-		const setEnd = await takeOver({ kept: {} });
-
-		expect(setEnd).toBeFunction();
-	});
-
-	it('each run → the one before it ended first, once', async () => {
-		const kept = {};
-		const log: string[] = [];
-
-		for (const name of ['one', 'two', 'three']) {
-			const setEnd = await takeOver({ kept });
-
+const setup = () => {
+	const kept: Kept = {};
+	const log: string[] = [];
+	const starts =
+		(name: string, startMs = 0) =>
+		async () => {
 			log.push(`${name} starts`);
-			setEnd(async () => {
+			onEnd(async () => {
 				await Bun.sleep(1);
 				log.push(`${name} ended`);
-			});
+			}, kept);
+			await Bun.sleep(startMs);
+		};
+
+	return { kept, log, starts };
+};
+
+describe('runAnew', () => {
+	it('each run → the one before it ended first, once', async () => {
+		const { kept, log, starts } = setup();
+
+		for (const name of ['one', 'two', 'three']) {
+			await runAnew(starts(name), kept);
 		}
 
 		expect(log).toEqual(['one starts', 'one ended', 'two starts', 'two ended', 'three starts']);
 	});
 
-	it('an edit while the run before still starts → waits for it, then ends it', async () => {
-		const kept = {};
-		const log: string[] = [];
-		const setFirst = await takeOver({ kept });
-		const second = takeOver({ kept }).then(() => log.push('two starts'));
+	it('edits while the run before still starts → it is ended once up, and only the last one starts', async () => {
+		const { kept, log, starts } = setup();
 
-		await Bun.sleep(5);
-		expect(log).toEqual([]);
+		await Promise.all([
+			runAnew(starts('one', 10), kept),
+			runAnew(starts('two'), kept),
+			runAnew(starts('three'), kept),
+		]);
 
-		setFirst(async () => {
-			log.push('one ended');
-		});
-		await second;
-		expect(log).toEqual(['one ended', 'two starts']);
+		expect(log).toEqual(['one starts', 'one ended', 'three starts']);
 	});
 
-	it('the run before failed as it started → goes on without it', async () => {
-		const kept = {};
+	it('a run that fails as it starts → what it had started is ended by the next', async () => {
+		const { kept, log, starts } = setup();
+		const failing = async () => {
+			await starts('one')();
 
-		await takeOver({ kept });
+			throw new Error('typo');
+		};
 
-		expect(await takeOver({ kept, startMs: 5 })).toBeFunction();
+		await expect(runAnew(failing, kept)).rejects.toThrow('typo');
+		await runAnew(starts('two'), kept);
+
+		expect(log).toEqual(['one starts', 'one ended', 'two starts']);
+	});
+
+	it('a step that fails → the others go on, and the next run starts', async () => {
+		const { kept, log, starts } = setup();
+
+		await runAnew(async () => {
+			onEnd(() => {
+				throw new Error('gone');
+			}, kept);
+			await starts('one')();
+		}, kept);
+		await runAnew(starts('two'), kept);
+
+		expect(log).toEqual(['one starts', 'one ended', 'two starts']);
+	});
+
+	it('the port it got → the next run asks for the same', async () => {
+		const { kept } = setup();
+		const ports: number[] = [];
+
+		for (const port of [4100, 4200]) {
+			await runAnew(async () => {
+				ports.push(readPort(kept));
+				keepPort(port, kept);
+			}, kept);
+		}
+
+		expect(ports).toEqual([0, 4100]);
 	});
 });

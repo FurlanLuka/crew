@@ -144,6 +144,17 @@ describe('SessionManager', () => {
 		harness.manager.stopAll();
 	});
 
+	it('all stopped → what still comes in starts nothing', async () => {
+		const harness = createHarness();
+
+		harness.manager.stopAll();
+		harness.store.dispatch({ type: 'activate', ref: 'store-front/main' });
+		harness.orientation.resolve('orientation');
+		await waitTick();
+
+		expect(harness.started).toEqual([]);
+	});
+
 	it('its checkout folder is gone → nothing starts; the session says so and how to fix it', async () => {
 		const store = new Store();
 		const missing = join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'store-front');

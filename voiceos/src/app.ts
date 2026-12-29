@@ -6,7 +6,7 @@ import { readMediaFile, sweepMedia } from './sessions/media.js';
 import { ATTACHMENTS_KEPT_MS, storeAttachment, sweepAttachments } from './sessions/attachments.js';
 import index from './web/index.html';
 import { ensureToken, resolvePaths, shouldRecordState } from './config.js';
-import { takeOver } from './hot-reload.js';
+import { endRun, keepPort, onEnd, readPort } from './hot-reload.js';
 import { watchKeys } from './key-watcher.js';
 import { CrewAdapter, spawnRunner, startDetached } from './crew/adapter.js';
 import { createSetupRunner } from './crew/api.js';
@@ -44,7 +44,6 @@ import { createPush } from './push/push-service.js';
 
 const WORKTREE_POLL_MS = 10_000;
 
-const setEnd = await takeOver();
 const paths = resolvePaths();
 
 configureLog({ file: paths.logFile });
@@ -109,8 +108,12 @@ const manager = new SessionManager({
 	onTasksChanged: () => void machines.refreshWorktrees(),
 });
 
+onEnd(() => manager.stopAll());
+
 // A key saved while crew's server runs (Settings, crew server keys set) is used from the next request.
 const keys = watchKeys({ paths });
+
+onEnd(() => keys.stop());
 
 connectTimers(store);
 
@@ -120,6 +123,9 @@ const os = createOs({
 	saveNote: (text) => store.dispatch({ type: 'save_debug_note', text }),
 	canSimulate: isSpeechSimulated,
 });
+
+// Before the sockets go: an open voice line is billed until it hangs up.
+onEnd(() => os.stop());
 
 // Made again when the Anthropic key changes, so one set while crew runs words the next turn's news.
 // Asked only while a tab could show it and that key is set (os.canAnnounce).
@@ -208,6 +214,7 @@ const machines = connectMachines({
 	onStatusesChanged: () => recordState(),
 });
 
+onEnd(() => machines.stop());
 deliverSecret = machines.deliverSecret;
 
 persistFirstRun({ store, file: paths.onboardedFile });
@@ -260,6 +267,8 @@ const pollTimer = setInterval(async () => {
 	await machines.monitorDevServers();
 }, WORKTREE_POLL_MS);
 
+onEnd(() => clearInterval(pollTimer));
+
 const proxyPort = Number(process.env.VOICEOS_PROXY_PORT) || null;
 const proxyHttpsPort = Number(process.env.VOICEOS_PROXY_HTTPS_PORT) || null;
 
@@ -292,6 +301,8 @@ const push = createPush({
 	isRevoked: phones.isRevoked,
 });
 
+onEnd(() => push.stop());
+
 gateway = startGateway({
 	store,
 	token,
@@ -299,7 +310,7 @@ gateway = startGateway({
 	hasPhone: phones.hasPhone,
 	recordPhoneSeen: phones.recordSeen,
 	push,
-	port: Number(process.env.PORT) || 0,
+	port: Number(process.env.PORT) || readPort(),
 	index,
 	readMedia: (name) => readMediaFile({ name, dir: mediaDir }),
 	runCrew: async (machine, command) => {
@@ -347,6 +358,9 @@ gateway = startGateway({
 
 const port = gateway.port;
 
+onEnd(() => gateway?.stop());
+keepPort(port);
+
 if (shouldRecordState(process.env)) {
 	recordState();
 } else {
@@ -359,36 +373,14 @@ log.info('voice os ready', { port, url: `http://localhost:${port}/login?token=â€
 
 void restore(loadRegistry(paths.sessionsFile));
 
-const end = async (): Promise<void> => {
-	clearInterval(pollTimer);
-	manager.stopAll();
-	machines.stop();
-	keys.stop();
-	push.stop();
-	// Before the sockets go: an open voice line is billed until it hangs up.
-	await os.stop();
-	gateway?.stop();
-};
-
 const shutdown = async (signal: string): Promise<void> => {
 	log.info('shutting down', { signal });
-	await end();
+	await endRun();
 	process.exit(0);
 };
 
 // crew server stop kills the tmux session, which delivers SIGHUP.
-const SIGNALS = ['SIGHUP', 'SIGTERM', 'SIGINT'] as const;
-
-for (const signal of SIGNALS) {
+for (const signal of ['SIGHUP', 'SIGTERM', 'SIGINT'] as const) {
 	process.on(signal, shutdown);
+	onEnd(() => process.off(signal, shutdown));
 }
-
-setEnd(async () => {
-	log.info('reloaded: the run before this one ends');
-
-	for (const signal of SIGNALS) {
-		process.off(signal, shutdown);
-	}
-
-	await end();
-});
